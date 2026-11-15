@@ -1,0 +1,13 @@
+# Pre-commit gates. A failed check blocks the commit and prints its errors,
+# so whoever commits (human or agent) reads the output and fixes before retrying.
+pre-commit:
+  parallel: true
+  commands:
+    types:
+      run: bun run check
+    tests:
+      run: bun run test
+    format:
+      glob: "*.{ts,tsx,js,json,md}"
+      run: bun fmt --write {staged_files}
+      stage_fixed: true
