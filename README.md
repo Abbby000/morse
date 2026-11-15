@@ -48,6 +48,17 @@ When a session grows past the model's context window, the harness summarizes the
 handover note instead of dropping it, so the agent keeps the facts it needs and the paths it
 touched.
 
+## Approvals
+
+`morse` asks before running any command that can execute code. A command runs on its own only when
+every segment of it is a known read-only command, so `ls`, `cat`, and `grep` never prompt, while
+`bun`, `node`, `python`, `git`, and anything else ask first. Chained commands are checked segment
+by segment, so `ls && rm -rf dist` still asks.
+
+When it asks, you can allow the command once, allow that exact command for the rest of the session,
+or deny it. A denied command is reported back to the model, so it can pick a different approach
+instead of retrying. `--yes` allows everything, for a run you trust.
+
 ## Commands
 
 | Command                          | Does                                                      |

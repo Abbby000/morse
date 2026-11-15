@@ -189,6 +189,18 @@ Each unit ends in a real proof, not a proxy.
 5. CLI: a real session in a real terminal.
 6. End to end: a real task on a real repo, completed by the agent.
 
+## Approvals
+
+Core owns the policy, the CLI owns the human.
+
+- A command runs without asking only when every segment of it is a known read-only command.
+  Interpreters and version control tools can execute arbitrary code, so they always ask.
+- The command is split on shell operators, respecting quotes, and each segment's command word is
+  checked. A leading environment assignment is not the command.
+- The bash tool asks through `ToolContext.approve`. A refusal is a tool result, not an exception,
+  and the message tells the model not to retry.
+- Without an approver configured, anything that is not read-only is denied. The default is safe.
+
 ## Alternatives rejected
 
 - **Event-stream core** (a `run()` generator of domain events). Rejected as the base. It leaks the
