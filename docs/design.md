@@ -201,6 +201,24 @@ Core owns the policy, the CLI owns the human.
   and the message tells the model not to retry.
 - Without an approver configured, anything that is not read-only is denied. The default is safe.
 
+## CLI output
+
+The transcript is append-only. Nothing is redrawn and nothing animates, so scrolling back always
+shows what really happened.
+
+- One line per tool: a marker, the tool name, and the single argument a person reads. The path for
+  `read`, `edit`, and `list`, the command for `bash`.
+- One dim summary line under it: a line count for `read`, the message for `edit`, the output and
+  exit code for `bash`, the tree for `list`. Long output is cut at eight lines with a count of
+  what was hidden.
+- The answer prints as it streams, in plain text.
+- A status line closes the run: turns, tokens in and out, and elapsed time.
+- Reasoning is hidden unless `--reasoning` is passed, because it is not part of the answer.
+- Colors are used only on a terminal, and `NO_COLOR` is respected. Lines are truncated to the
+  terminal width.
+- The duration is part of the `run_complete` event, so a replayed session shows the timing of the
+  original run rather than the replay.
+
 ## Alternatives rejected
 
 - **Event-stream core** (a `run()` generator of domain events). Rejected as the base. It leaks the
