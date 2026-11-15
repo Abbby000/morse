@@ -1,5 +1,10 @@
 import { createTokenSource, type TokenSource } from "./auth";
-import { compact, createContextTracker, estimateTokens } from "./context";
+import {
+  createContextTracker,
+  digest,
+  estimateTokens,
+  planCompaction,
+} from "./context";
 import { MorseError } from "./errors";
 import { baseInstructions } from "./instructions";
 import {
@@ -127,6 +132,45 @@ export function createAgent(config: AgentConfig = {}): Agent {
     return runTool(call.name, call.args, context);
   }
 
+  /**
+   * Compresses dropped history into a handover note. Returns null when the
+   * model cannot be reached, and the caller falls back to plain truncation.
+   */
+  async function summarize(
+    items: readonly HistoryItem[],
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    if (items.length === 0) return null;
+    const source = tokens as TokenSource;
+    const current = model as ModelInfo;
+    try {
+      const { bearer, account } = await source.access();
+      const output = await requestTurn({
+        history: [
+          {
+            role: "user",
+            text: `Compress this session transcript into a handover note.\n\n${digest(items)}`,
+          },
+        ],
+        model: { slug: current.slug },
+        effort: "low",
+        summaries: false,
+        tools: [],
+        instructions:
+          "You write handover notes for a coding agent that will continue this work. Keep file paths, commands, decisions, and results exact. Drop everything else.",
+        cacheKey,
+        bearer,
+        account,
+        signal,
+        onDelta: () => {},
+      });
+      const text = output.text.trim();
+      return text.length > 0 ? text : null;
+    } catch {
+      return null;
+    }
+  }
+
   return {
     async run(prompt: string, options: RunOptions = {}): Promise<RunResult> {
       if (running) throw new Error("agent is already running");
@@ -145,9 +189,15 @@ export function createAgent(config: AgentConfig = {}): Agent {
             estimateTokens(history),
           );
           if (size > budget) {
-            const compacted = compact(history, budget);
-            history = compacted.items;
-            onEvent?.({ type: "compaction", removed: compacted.removed });
+            const plan = planCompaction(history, budget);
+            if (!plan) {
+              return { text: "", stopReason: "context_limit", usage };
+            }
+            const summary = await summarize(plan.drop, signal);
+            history = summary
+              ? [{ role: "summary", text: summary }, ...plan.keep]
+              : plan.keep;
+            onEvent?.({ type: "compaction", removed: plan.drop.length });
           }
 
           const output = await turn(signal, onEvent);

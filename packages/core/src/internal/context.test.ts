@@ -1,0 +1,52 @@
+import { expect, test } from "bun:test";
+import { digest, groupHistory, planCompaction } from "./context";
+import type { HistoryItem } from "./types";
+
+function exchange(label: string): HistoryItem[] {
+  return [
+    { role: "user", text: label },
+    {
+      kind: "tool_round",
+      call: { id: `call-${label}`, name: "read", args: { path: label } },
+      result: { ok: true, output: `output of ${label}` },
+    },
+  ];
+}
+
+test("planCompaction keeps the newest group and drops the older ones whole", () => {
+  const history = [...exchange("first"), ...exchange("second")];
+  const plan = planCompaction(history, 1);
+  expect(plan).not.toBeNull();
+  expect(plan!.drop.length).toBe(2);
+  expect(plan!.keep.length).toBe(2);
+  expect(plan!.drop[0]).toEqual({ role: "user", text: "first" });
+});
+
+test("planCompaction returns null when everything fits", () => {
+  const history = exchange("only");
+  expect(planCompaction(history, 100000)).toBeNull();
+});
+
+test("a tool call is never separated from its result", () => {
+  const history = [...exchange("first"), ...exchange("second")];
+  const plan = planCompaction(history, 1)!;
+  const droppedRounds = plan.drop.filter((item) => "kind" in item);
+  const keptRounds = plan.keep.filter((item) => "kind" in item);
+  expect(droppedRounds.length).toBe(1);
+  expect(keptRounds.length).toBe(1);
+});
+
+test("a summary starts its own group", () => {
+  const history: HistoryItem[] = [
+    { role: "summary", text: "earlier work" },
+    { role: "user", text: "next task" },
+  ];
+  const groups = groupHistory(history);
+  expect(groups.length).toBe(2);
+});
+
+test("digest reports what happened, including tool outcomes", () => {
+  const text = digest(exchange("first"));
+  expect(text).toContain("user: first");
+  expect(text).toContain("tool read: output of first");
+});

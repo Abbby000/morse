@@ -31,7 +31,8 @@ export type HistoryItem =
       text: string;
       continuation?: readonly OpaqueReasoning[];
     }
-  | { kind: "tool_round"; call: ToolCall; result: ToolResult };
+  | { kind: "tool_round"; call: ToolCall; result: ToolResult }
+  | { role: "summary"; text: string };
 
 export type ToolContext = {
   cwd: AbsolutePath;

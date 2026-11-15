@@ -43,7 +43,8 @@ export function estimateTokens(history: readonly HistoryItem[]): number {
 export function groupHistory(history: readonly HistoryItem[]): HistoryItem[][] {
   const groups: HistoryItem[][] = [];
   for (const item of history) {
-    const startsGroup = !("kind" in item) && item.role === "user";
+    const startsGroup =
+      !("kind" in item) && (item.role === "user" || item.role === "summary");
     if (startsGroup || groups.length === 0) {
       groups.push([item]);
       continue;
@@ -53,16 +54,57 @@ export function groupHistory(history: readonly HistoryItem[]): HistoryItem[][] {
   return groups;
 }
 
-/** Drops whole groups from the oldest end, so a tool call never loses its result. */
-export function compact(
+export type CompactionPlan = {
+  keep: HistoryItem[];
+  drop: HistoryItem[];
+};
+
+/**
+ * Keeps the newest groups that fit the budget and hands the rest to the
+ * summarizer. The newest group is always kept, so a tool call never loses its
+ * result and the current task survives.
+ */
+export function planCompaction(
   history: readonly HistoryItem[],
   budgetTokens: number,
-): { items: HistoryItem[]; removed: number } {
+  summaryAllowance = 2000,
+): CompactionPlan | null {
   const groups = groupHistory(history);
-  let removed = 0;
-  while (groups.length > 1 && estimateTokens(groups.flat()) > budgetTokens) {
-    groups.shift();
-    removed += 1;
+  const keep: HistoryItem[][] = [];
+  let size = 0;
+  for (let index = groups.length - 1; index >= 0; index -= 1) {
+    const group = groups[index]!;
+    const cost = estimateTokens(group);
+    const allowance = keep.length > 0 ? summaryAllowance : 0;
+    if (keep.length > 0 && size + cost + allowance > budgetTokens) break;
+    keep.unshift(group);
+    size += cost;
   }
-  return { items: groups.flat(), removed };
+  if (keep.length === groups.length) return null;
+  const drop = groups.slice(0, groups.length - keep.length).flat();
+  return { keep: keep.flat(), drop };
+}
+
+/** Plain-text transcript, used as the input to the summarizer. */
+export function digest(history: readonly HistoryItem[]): string {
+  const lines: string[] = [];
+  for (const item of history) {
+    if ("kind" in item) {
+      const outcome = item.result.ok
+        ? item.result.output
+        : `ERROR ${item.result.error}`;
+      lines.push(`tool ${item.call.name}: ${outcome}`);
+      continue;
+    }
+    if (item.role === "assistant") {
+      lines.push(`assistant: ${item.text}`);
+      continue;
+    }
+    if (item.role === "summary") {
+      lines.push(`summary: ${item.text}`);
+      continue;
+    }
+    lines.push(`user: ${item.text}`);
+  }
+  return lines.join("\n");
 }

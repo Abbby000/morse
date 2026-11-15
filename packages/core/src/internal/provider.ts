@@ -235,6 +235,19 @@ export function encodeHistory(history: readonly HistoryItem[]): WireItem[] {
       });
       continue;
     }
+    if (item.role === "summary") {
+      items.push({
+        type: "message",
+        role: "user",
+        content: [
+          {
+            type: "input_text",
+            text: `Summary of the earlier work in this session:\n${item.text}`,
+          },
+        ],
+      });
+      continue;
+    }
     if (item.role === "user") {
       items.push({
         type: "message",

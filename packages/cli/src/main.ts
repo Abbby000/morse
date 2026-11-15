@@ -1,11 +1,15 @@
-import { createAgent, listModels } from "@morse/core";
+#!/usr/bin/env bun
+import { createAgent, listModels, type AgentEvent } from "@morse/core";
 import { repl } from "./repl";
 import { render } from "./render";
+import { createRecorder, replayFile } from "./record";
 
 type Options = {
   model?: string;
   effort?: string;
   showModels: boolean;
+  record?: string;
+  replay?: string;
   task: string;
 };
 
@@ -27,6 +31,18 @@ function parseArgs(argv: readonly string[]): Options {
       index += 1;
       continue;
     }
+    if (arg === "--record") {
+      const value = argv[index + 1];
+      if (value !== undefined) options.record = value;
+      index += 1;
+      continue;
+    }
+    if (arg === "--replay") {
+      const value = argv[index + 1];
+      if (value !== undefined) options.replay = value;
+      index += 1;
+      continue;
+    }
     if (arg === "--models") {
       options.showModels = true;
       continue;
@@ -38,6 +54,12 @@ function parseArgs(argv: readonly string[]): Options {
 }
 
 const options = parseArgs(process.argv.slice(2));
+
+if (options.replay) {
+  const count = await replayFile(options.replay);
+  process.stderr.write(`replayed ${count} events from ${options.replay}\n`);
+  process.exit(0);
+}
 
 if (options.showModels) {
   for (const model of await listModels()) {
@@ -53,10 +75,20 @@ const agent = createAgent({
   reasoning: options.effort ? { effort: options.effort } : undefined,
 });
 
+const recorder = options.record
+  ? createRecorder(options.record, options.task === "")
+  : null;
+
 if (options.task) {
-  const result = await agent.run(options.task, { onEvent: render });
+  const onEvent = recorder
+    ? (event: AgentEvent) => {
+        render(event);
+        recorder(event);
+      }
+    : render;
+  const result = await agent.run(options.task, { onEvent });
   process.stdout.write("\n");
   process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
 } else {
-  await repl(agent);
+  await repl(agent, recorder);
 }

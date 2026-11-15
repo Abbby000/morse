@@ -1,9 +1,12 @@
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { MorseError, type Agent } from "@morse/core";
+import { MorseError, type Agent, type AgentEvent } from "@morse/core";
 import { render } from "./render";
 
-export async function repl(agent: Agent): Promise<void> {
+export async function repl(
+  agent: Agent,
+  recorder?: ((event: AgentEvent) => void) | null,
+): Promise<void> {
   const reader = createInterface({ input: stdin, output: stdout });
   let controller: AbortController | null = null;
   let lastInterrupt = 0;
@@ -30,7 +33,13 @@ export async function repl(agent: Agent): Promise<void> {
 
       controller = new AbortController();
       try {
-        await agent.run(line, { onEvent: render, signal: controller.signal });
+        const onEvent = recorder
+          ? (event: AgentEvent) => {
+              render(event);
+              recorder(event);
+            }
+          : render;
+        await agent.run(line, { onEvent, signal: controller.signal });
         process.stdout.write("\n");
       } catch (error) {
         if (error instanceof MorseError && error.kind === "cancelled") continue;
