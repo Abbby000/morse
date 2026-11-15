@@ -19,6 +19,17 @@ See `docs/design.md` for the contract and the measurements behind it.
   API. The package `exports` map keeps core internals unimportable, so the boundary is enforced by
   the resolver.
 
+## Installing it globally
+
+```
+cd packages/cli
+bun link
+```
+
+Then, from any project, `bun link @morse/cli`. That puts `morse` in `~/.bun/bin`, which needs to be on
+your PATH. After that, `morse` runs in any directory and works on the files there, the same way `codex`
+does. The linked build always runs your current source, so there is nothing to rebuild after an edit.
+
 ## Using it
 
 ```
@@ -26,10 +37,16 @@ morse "fix the failing test in src/parse.test.ts"   # one task
 morse                                               # interactive session
 morse --models                                      # the live catalog for your account
 morse --model luna --think high "add a test for the parser"
+morse --record session.jsonl "add a test for the parser"
+morse --replay session.jsonl                        # re-render a recorded session, no model call
 ```
 
 In the session, `/reset` starts a fresh conversation and `/exit` leaves. The first Ctrl+C aborts
 the running task and the second exits.
+
+When a session grows past the model's context window, the harness summarizes the older part into a
+handover note instead of dropping it, so the agent keeps the facts it needs and the paths it
+touched.
 
 ## Commands
 

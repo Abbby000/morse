@@ -57,7 +57,7 @@ const options = parseArgs(process.argv.slice(2));
 
 if (options.replay) {
   const count = await replayFile(options.replay);
-  process.stderr.write(`replayed ${count} events from ${options.replay}\n`);
+  process.stdout.write(`\nreplayed ${count} events from ${options.replay}\n`);
   process.exit(0);
 }
 
