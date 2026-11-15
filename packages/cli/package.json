@@ -1,0 +1,11 @@
+{
+  "name": "@morse/cli",
+  "version": "0.0.0",
+  "type": "module",
+  "bin": {
+    "morse": "./src/index.ts"
+  },
+  "dependencies": {
+    "@morse/core": "workspace:*"
+  }
+}
