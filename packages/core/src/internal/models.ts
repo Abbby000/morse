@@ -1,10 +1,8 @@
 import { MorseError } from "./errors";
 import { createTokenSource } from "./auth";
-import { CLIENT_VERSION, defaultAuthFile } from "./platform";
+import { CLIENT_VERSION, CODEX_BASE_URL, defaultAuthFile } from "./platform";
 import type { AbsolutePath } from "./types";
 import type { TokenSource } from "./auth";
-
-const MODELS_URL = "https://chatgpt.com/backend-api/codex/models";
 
 export type ModelInfo = {
   slug: string;
@@ -31,9 +29,10 @@ type CatalogModel = {
 export async function fetchModels(
   tokens: TokenSource,
   clientVersion: string,
+  baseUrl: string = CODEX_BASE_URL,
 ): Promise<readonly ModelInfo[]> {
   const { bearer, account } = await tokens.access();
-  const url = `${MODELS_URL}?client_version=${encodeURIComponent(clientVersion)}`;
+  const url = `${baseUrl}/models?client_version=${encodeURIComponent(clientVersion)}`;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -121,9 +120,9 @@ export function resolveModel(
 }
 
 export function contextBudget(model: ModelInfo, headroom = 8000): number {
-  return (
-    model.autoCompactTokenLimit ?? Math.max(0, model.contextWindow - headroom)
-  );
+  if (model.autoCompactTokenLimit !== null) return model.autoCompactTokenLimit;
+  const margin = Math.min(headroom, Math.floor(model.contextWindow * 0.1));
+  return Math.max(0, model.contextWindow - margin);
 }
 
 export type ModelSummary = {
@@ -135,11 +134,12 @@ export type ModelSummary = {
 
 export async function listModels(
   authFile?: string,
+  baseUrl?: string,
 ): Promise<readonly ModelSummary[]> {
   const source = createTokenSource(
     authFile ? (authFile as AbsolutePath) : defaultAuthFile(),
   );
-  const models = await fetchModels(source, CLIENT_VERSION);
+  const models = await fetchModels(source, CLIENT_VERSION, baseUrl);
   return models.map((model) => ({
     slug: model.slug,
     displayName: model.displayName,

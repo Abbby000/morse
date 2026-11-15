@@ -45,3 +45,5 @@ export function defaultAuthFile(): AbsolutePath {
 }
 
 export const CLIENT_VERSION: string = pkg.version;
+
+export const CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex";

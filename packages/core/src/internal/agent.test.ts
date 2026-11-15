@@ -1,0 +1,170 @@
+import { expect, test } from "bun:test";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAgent } from "./agent";
+
+function fakeToken(expiresInSeconds: number): string {
+  const header = Buffer.from(JSON.stringify({ alg: "none" })).toString(
+    "base64url",
+  );
+  const payload = Buffer.from(
+    JSON.stringify({ exp: Math.floor(Date.now() / 1000) + expiresInSeconds }),
+  ).toString("base64url");
+  return `${header}.${payload}.signature`;
+}
+
+const CATALOG = {
+  models: [
+    {
+      slug: "test-model",
+      display_name: "Test Model",
+      context_window: 272000,
+      auto_compact_token_limit: null,
+      base_instructions: "",
+      supported_reasoning_levels: [{ effort: "low" }],
+      priority: 1,
+      supported_in_api: true,
+    },
+  ],
+};
+
+function sse(events: readonly unknown[]): Response {
+  const body = events
+    .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+    .join("");
+  return new Response(body, {
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
+test("the loop runs a tool, feeds the result back, and returns the final answer", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  await writeFile(join(workspace, "note.txt"), "the file says hello\n");
+  const authFile = join(workspace, "auth.json");
+  await writeFile(
+    authFile,
+    JSON.stringify({
+      auth_mode: "chatgpt",
+      tokens: {
+        access_token: fakeToken(3600),
+        refresh_token: "unused",
+        account_id: "acct_test",
+      },
+    }),
+  );
+
+  const bodies: string[] = [];
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/models")) {
+        return Response.json(CATALOG);
+      }
+      if (url.pathname.endsWith("/responses")) {
+        bodies.push(await request.text());
+        if (bodies.length === 1) {
+          return sse([
+            {
+              type: "response.output_item.done",
+              item: {
+                type: "function_call",
+                call_id: "call_1",
+                name: "read",
+                arguments: JSON.stringify({ path: "note.txt" }),
+              },
+            },
+            {
+              type: "response.completed",
+              response: { usage: { input_tokens: 10, output_tokens: 5 } },
+            },
+          ]);
+        }
+        return sse([
+          {
+            type: "response.output_text.delta",
+            delta: "the note says hello",
+          },
+          {
+            type: "response.completed",
+            response: { usage: { input_tokens: 20, output_tokens: 6 } },
+          },
+        ]);
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      authFile,
+      baseUrl: `http://localhost:${server.port}/backend-api/codex`,
+      reasoning: { effort: "low" },
+      approve: async () => true,
+    });
+
+    const result = await agent.run("read note.txt");
+
+    expect(result.stopReason).toBe("end_turn");
+    expect(result.text).toBe("the note says hello");
+    expect(result.usage.inputTokens).toBe(30);
+    expect(result.usage.outputTokens).toBe(11);
+
+    expect(bodies.length).toBe(2);
+    expect(bodies[0]).toContain("read note.txt");
+    expect(bodies[0]).toContain('"name":"read"');
+    expect(bodies[1]).toContain('"type":"function_call"');
+    expect(bodies[1]).toContain('"type":"function_call_output"');
+    expect(bodies[1]).toContain("the file says hello");
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("the loop stops when the model asks for no tools", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const authFile = join(workspace, "auth.json");
+  await writeFile(
+    authFile,
+    JSON.stringify({
+      auth_mode: "chatgpt",
+      tokens: {
+        access_token: fakeToken(3600),
+        refresh_token: "unused",
+        account_id: "acct_test",
+      },
+    }),
+  );
+
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
+      return sse([
+        { type: "response.output_text.delta", delta: "nothing to do" },
+        {
+          type: "response.completed",
+          response: { usage: { input_tokens: 3, output_tokens: 2 } },
+        },
+      ]);
+    },
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      authFile,
+      baseUrl: `http://localhost:${server.port}/backend-api/codex`,
+      reasoning: { effort: "low" },
+    });
+
+    const result = await agent.run("say nothing");
+    expect(result.stopReason).toBe("end_turn");
+    expect(result.text).toBe("nothing to do");
+  } finally {
+    server.stop(true);
+  }
+});

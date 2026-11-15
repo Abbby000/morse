@@ -1,4 +1,5 @@
 import { MorseError } from "./errors";
+import { CODEX_BASE_URL } from "./platform";
 import { parseSse } from "./sse";
 import type {
   AccountId,
@@ -7,8 +8,6 @@ import type {
   ToolCall,
   Usage,
 } from "./types";
-
-const RESPONSES_URL = "https://chatgpt.com/backend-api/codex/responses";
 
 export type ToolSchema = {
   name: string;
@@ -27,6 +26,8 @@ export type TurnRequest = {
   bearer: string;
   account: AccountId;
   signal: AbortSignal;
+  /** Overrides the Codex backend, used by the offline loop test. */
+  baseUrl?: string;
   onDelta: (delta: { kind: "text" | "reasoning"; text: string }) => void;
 };
 
@@ -62,7 +63,7 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
 
   let response: Response;
   try {
-    response = await fetch(RESPONSES_URL, {
+    response = await fetch(`${request.baseUrl ?? CODEX_BASE_URL}/responses`, {
       method: "POST",
       headers: {
         "content-type": "application/json",

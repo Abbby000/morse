@@ -76,6 +76,8 @@ export type AgentConfig = {
   shell?: string;
   maxTurns?: number;
   authFile?: string;
+  /** Overrides the Codex backend. Used by the offline loop test. */
+  baseUrl?: string;
   /** Decides whether a command may run. Without one, anything that is not a known read-only command is denied. */
   approve?: (request: ApprovalRequest) => Promise<boolean>;
 };

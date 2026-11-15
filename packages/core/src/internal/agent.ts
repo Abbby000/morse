@@ -68,7 +68,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
     const source = createTokenSource(
       config.authFile ? absolutePath(config.authFile) : defaultAuthFile(),
     );
-    const catalog = await fetchModels(source, CLIENT_VERSION);
+    const catalog = await fetchModels(source, CLIENT_VERSION, config.baseUrl);
     const chosen = resolveModel(catalog, config.model);
     const addendum = config.extraInstructions
       ? `\n\n${config.extraInstructions}`
@@ -96,6 +96,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
       bearer,
       account,
       signal,
+      baseUrl: config.baseUrl,
       onDelta: (delta) => {
         if (delta.kind === "text")
           onEvent?.({ type: "assistant_text_delta", text: delta.text });
