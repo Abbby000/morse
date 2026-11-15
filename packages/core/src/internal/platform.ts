@@ -13,15 +13,17 @@ const GIT_BASH_CANDIDATES = [
 
 let cachedShell: ShellKind | undefined;
 
+function gitBashPath(): string | undefined {
+  return GIT_BASH_CANDIDATES.find((candidate) => existsSync(candidate));
+}
+
 export function resolveShell(): ShellKind {
   if (cachedShell) return cachedShell;
   if (process.platform !== "win32") {
     cachedShell = "git-bash";
     return cachedShell;
   }
-  cachedShell = GIT_BASH_CANDIDATES.some((candidate) => existsSync(candidate))
-    ? "git-bash"
-    : "powershell";
+  cachedShell = gitBashPath() ? "git-bash" : "powershell";
   return cachedShell;
 }
 
@@ -29,7 +31,9 @@ export function shellInvocation(
   shell: ShellKind,
   command: string,
 ): { file: string; args: string[] } {
-  if (shell === "git-bash") return { file: "bash.exe", args: ["-c", command] };
+  if (shell === "git-bash") {
+    return { file: gitBashPath() ?? "bash.exe", args: ["-c", command] };
+  }
   return {
     file: "powershell.exe",
     args: ["-NoProfile", "-NonInteractive", "-Command", command],

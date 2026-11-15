@@ -77,8 +77,17 @@ export async function fetchModels(
     }));
 }
 
+/** Review-specialized models are not general coding models. */
+const REVIEW_SLUG = /review/;
+
+function generalModels(models: readonly ModelInfo[]): readonly ModelInfo[] {
+  return models.filter(
+    (model) => model.supportedInApi && !REVIEW_SLUG.test(model.slug),
+  );
+}
+
 export function pickDefault(models: readonly ModelInfo[]): ModelInfo {
-  const usable = models.filter((model) => model.supportedInApi);
+  const usable = generalModels(models);
   if (usable.length === 0) {
     throw new MorseError(
       "provider",
@@ -104,7 +113,11 @@ export function resolveModel(
       `unknown model "${slug}". Available: ${models.map((model) => model.slug).join(", ")}`,
     );
   }
-  return pickDefault(matches);
+  const general = generalModels(matches);
+  if (general.length === 0) return matches[0]!;
+  return general.reduce((best, model) =>
+    model.priority > best.priority ? model : best,
+  );
 }
 
 export function contextBudget(model: ModelInfo, headroom = 8000): number {

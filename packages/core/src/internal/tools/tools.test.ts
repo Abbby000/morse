@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { absolutePath } from "../types";
 import type { ShellKind } from "../platform";
+import { MorseError } from "../errors";
 import { runTool, TOOLS, toolDefinitions, toolNames } from "./index";
 import type { ToolContext } from "../types";
 
@@ -80,6 +81,20 @@ describe("read", () => {
     if (result.ok) return;
     expect(result.error).toContain("no such file");
   });
+
+  test("pages with offset and limit", async () => {
+    await writeFile(join(root, "page.txt"), "a\nb\nc\nd\ne\n", "utf8");
+
+    const result = await runTool(
+      "read",
+      { path: "page.txt", offset: 2, limit: 2 },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toBe("    2| b\n    3| c\n[showing lines 2-3 of 5]");
+  });
 });
 
 describe("edit", () => {
@@ -137,6 +152,26 @@ describe("edit", () => {
     expect(all.ok).toBe(true);
     expect(await Bun.file(join(root, "twice.txt")).text()).toBe("x\nx\n");
   });
+
+  test("keeps a byte-order mark in place", async () => {
+    const target = join(root, "bom.txt");
+    const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+    await writeFile(
+      target,
+      Buffer.concat([bom, Buffer.from("hello\r\nworld\r\n", "utf8")]),
+    );
+
+    const result = await runTool(
+      "edit",
+      { path: "bom.txt", oldString: "world", newString: "WORLD" },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    const bytes = Buffer.from(await Bun.file(target).arrayBuffer());
+    expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(bytes.subarray(3).toString("utf8")).toBe("hello\r\nWORLD\r\n");
+  });
 });
 
 describe("bash", () => {
@@ -161,25 +196,57 @@ describe("bash", () => {
     expect(result.output).toContain("exit code: 3");
   });
 
-  test("runs a git-bash command when bash.exe is reachable", async () => {
+  test("runs a git-bash command from its absolute path", async () => {
     const bashExe = join(GIT_BIN, "bash.exe");
     if (!existsSync(bashExe)) return;
 
-    const originalPath = process.env["PATH"] ?? "";
-    process.env["PATH"] = `${GIT_BIN};${originalPath}`;
-    try {
-      const result = await runTool(
-        "bash",
-        { command: "echo morse-git-bash-ok" },
-        context("git-bash"),
-      );
-      expect(result.ok).toBe(true);
-      if (!result.ok) return;
-      expect(result.output).toContain("morse-git-bash-ok");
-      expect(result.output).toContain("exit code: 0");
-    } finally {
-      process.env["PATH"] = originalPath;
-    }
+    const result = await runTool(
+      "bash",
+      { command: "echo morse-git-bash-ok" },
+      context("git-bash"),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("morse-git-bash-ok");
+    expect(result.output).toContain("exit code: 0");
+  });
+
+  test("caps the output at 100000 characters", async () => {
+    const result = await runTool(
+      "bash",
+      { command: "[Console]::Out.Write('x' * 120000)" },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("[output truncated at 100000 characters]");
+    expect(result.output.length).toBeLessThan(100000 + 200);
+    expect(result.output).toContain("exit code: 0");
+  });
+
+  test("kills the child and reports cancellation when aborted", async () => {
+    const controller = new AbortController();
+    const ctx: ToolContext = {
+      cwd: absolutePath(root),
+      shell: "powershell",
+      signal: controller.signal,
+    };
+    const started = Date.now();
+    setTimeout(() => controller.abort(), 250);
+
+    const error = await runTool(
+      "bash",
+      { command: "Start-Sleep -Seconds 30" },
+      ctx,
+    ).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
+
+    expect(error).toBeInstanceOf(MorseError);
+    expect((error as MorseError).kind).toBe("cancelled");
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 });
 

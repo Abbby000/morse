@@ -115,7 +115,7 @@ function describeIssues(name: string, error: z.ZodError): string {
         : "(root)";
     return `${where}: ${issue.message}`;
   });
-  return `${name}: invalid arguments — ${details.join("; ")}`;
+  return `${name}: invalid arguments - ${details.join("; ")}`;
 }
 
 function describe(cause: unknown): string {

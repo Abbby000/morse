@@ -1,20 +1,48 @@
-# morse_code
+# morse
 
-A 4-tool coding agent harness in TypeScript. pi-agent style loop, four tools (`read`, `edit`, `bash`, `list`), OpenAI Codex backend authenticated with your ChatGPT login.
+A 4-tool coding agent harness in TypeScript. A pi-agent style loop, four tools (`read`, `edit`,
+`bash`, `list`), and the OpenAI Codex backend authenticated with your existing ChatGPT login.
 
-Status: scaffold plus design. See `docs/design.md` for the contract.
+See `docs/design.md` for the contract and the measurements behind it.
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.4 or newer.
+- A Codex login. Run `codex login` once. The harness reads `%USERPROFILE%\.codex\auth.json`,
+  refreshes the token when it is stale, and writes back only when the provider rotates it.
 
 ## Layout
 
-- `packages/core` (`@morse/core`) — agent loop, Codex OAuth provider, the four tools.
-- `packages/cli` (`@morse/cli`, bin `morse`) — interactive terminal session built on core's public API.
+- `packages/core` (`@morse/core`) — the agent loop, the Codex OAuth token source, the model
+  catalog, the stream-only provider, compaction, and the four tools.
+- `packages/cli` (`@morse/cli`, bin `morse`) — the terminal session, built only on core's public
+  API. The package `exports` map keeps core internals unimportable, so the boundary is enforced by
+  the resolver.
+
+## Using it
+
+```
+morse "fix the failing test in src/parse.test.ts"   # one task
+morse                                               # interactive session
+morse --models                                      # the live catalog for your account
+morse --model luna --think high "add a test for the parser"
+```
+
+In the session, `/reset` starts a fresh conversation and `/exit` leaves. The first Ctrl+C aborts
+the running task and the second exits.
 
 ## Commands
 
-| Command         | Does                                             |
-| --------------- | ------------------------------------------------ |
-| `bun run check` | Type-check all packages (`bun check`, all cores) |
-| `bun run fmt`   | Format everything (`bun fmt --write`)            |
-| `bun run test`  | Run tests (`bun test`)                           |
-| `bun run dev`   | Run the CLI under watch mode                     |
-| `bun run build` | Compile the CLI to a single executable           |
+| Command                          | Does                                                      |
+| -------------------------------- | --------------------------------------------------------- |
+| `bun run check`                  | Type-check all packages (`bun check`, all cores)          |
+| `bun run fmt`                    | Format everything (`bun fmt --write`)                     |
+| `bun run test`                   | Run tests (`bun test`)                                    |
+| `bun run dev`                    | Run the CLI under watch mode                              |
+| `bun run build`                  | Compile the CLI to `dist/morse.exe`                       |
+| `bun run scripts/verify-auth.ts` | Prove auth and the model catalog against the real account |
+
+## Gates
+
+`lefthook.yml` runs on every commit and blocks it when a check fails: type errors, failing tests,
+format drift, and any staged file over 50KB.
