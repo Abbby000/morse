@@ -1,0 +1,124 @@
+import { z } from "zod";
+import { MorseError } from "../errors";
+import { bashTool } from "./bash";
+import { editTool } from "./edit";
+import { listTool } from "./list";
+import { readTool } from "./read";
+import type { Tool, ToolContext, ToolResult } from "../types";
+
+/**
+ * A tool as the registry sees it: the tool's identity, its Zod schema, and one
+ * validating entry point. The schema is the only argument parser, so the JSON
+ * schema sent to the model and the validation applied to the arguments can
+ * never drift apart.
+ */
+export type ToolEntry = {
+  name: string;
+  description: string;
+  schema: z.ZodType;
+  execute(args: unknown, ctx: ToolContext): Promise<ToolResult>;
+};
+
+/** One tool in the function format the Responses API expects. */
+export type ToolDefinition = {
+  type: "function";
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+};
+
+/**
+ * Turns a typed tool into a registry entry. The arguments are parsed here,
+ * once, with the same Zod schema that produces the JSON schema for the model.
+ */
+export function defineTool<A>(tool: Tool<A>): ToolEntry {
+  return {
+    name: tool.name,
+    description: tool.description,
+    schema: tool.schema,
+    execute(args: unknown, ctx: ToolContext): Promise<ToolResult> {
+      return tool.execute(tool.schema.parse(args), ctx);
+    },
+  };
+}
+
+/** The single list of tools. The registry and the wire payload both come from it. */
+export const TOOLS: readonly ToolEntry[] = [
+  defineTool(readTool),
+  defineTool(editTool),
+  defineTool(bashTool),
+  defineTool(listTool),
+];
+
+const REGISTRY = new Map<string, ToolEntry>(
+  TOOLS.map((tool) => [tool.name, tool]),
+);
+
+export function toolNames(): string[] {
+  return TOOLS.map((tool) => tool.name);
+}
+
+export function findTool(name: string): ToolEntry | undefined {
+  return REGISTRY.get(name);
+}
+
+/** The tool payload sent to the model, derived from TOOLS and its Zod schemas. */
+export function toolDefinitions(): ToolDefinition[] {
+  return TOOLS.map((tool) => ({
+    type: "function",
+    name: tool.name,
+    description: tool.description,
+    parameters: z.toJSONSchema(tool.schema, {
+      target: "draft-2020-12",
+      io: "input",
+    }),
+  }));
+}
+
+/**
+ * Runs one tool. Arguments are parsed here, once, and a parse failure is a
+ * result the model can correct, not an exception.
+ */
+export async function runTool(
+  name: string,
+  args: unknown,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const tool = REGISTRY.get(name);
+  if (!tool) {
+    return {
+      ok: false,
+      error: `unknown tool "${name}". Available tools: ${toolNames().join(", ")}`,
+    };
+  }
+
+  try {
+    return await tool.execute(args, ctx);
+  } catch (cause) {
+    if (ctx.signal.aborted) throw cause;
+    if (cause instanceof MorseError && cause.kind === "cancelled") throw cause;
+    if (cause instanceof z.ZodError) {
+      return { ok: false, error: describeIssues(tool.name, cause) };
+    }
+    return {
+      ok: false,
+      error: `tool "${tool.name}" failed: ${describe(cause)}`,
+    };
+  }
+}
+
+function describeIssues(name: string, error: z.ZodError): string {
+  const details = error.issues.map((issue) => {
+    const where =
+      issue.path.length > 0
+        ? issue.path.map((part) => String(part)).join(".")
+        : "(root)";
+    return `${where}: ${issue.message}`;
+  });
+  return `${name}: invalid arguments — ${details.join("; ")}`;
+}
+
+function describe(cause: unknown): string {
+  if (cause instanceof Error) return cause.message;
+  return String(cause);
+}

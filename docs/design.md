@@ -53,21 +53,21 @@ the resolver, not in discipline.
 
 ## Measured facts (probed on this machine, 2026-11-15)
 
-| Fact                       | Value                                                                 |
-| -------------------------- | --------------------------------------------------------------------- |
-| Auth file                  | `%USERPROFILE%\.codex\auth.json`, `auth_mode: chatgpt`                |
-| Token keys                 | `id_token`, `access_token`, `refresh_token`, `account_id`             |
-| Account id                 | `tokens.account_id`, equal to the JWT claim `chatgpt_account_id`      |
-| Token lifetimes            | access 10 days, id_token 1 hour                                       |
-| Inference endpoint         | `POST https://chatgpt.com/backend-api/codex/responses`, stream-only   |
-| Auth headers               | `Authorization: Bearer <access>`, `ChatGPT-Account-ID: <account_id>`  |
-| Catalog endpoint           | `GET https://chatgpt.com/backend-api/codex/models?client_version=<v>` |
-| Catalog                    | `gpt-reserve`, `gpt-5.6-terra`, `gpt-5.6-luna`, `codex-auto-review`   |
-| Context window             | 272000 on every model the plan exposes                                |
-| `auto_compact_token_limit` | **null** on every model                                               |
-| Reasoning levels           | low, medium, high, xhigh, max; terra adds ultra                       |
-| Git Bash                   | `C:\Program Files\Git\bin\bash.exe`, nothing named `bash` on PATH     |
-| PowerShell                 | `powershell.exe` present, `pwsh` absent                               |
+| Fact                       | Value                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------- |
+| Auth file                  | `%USERPROFILE%\.codex\auth.json`, `auth_mode: chatgpt`                              |
+| Token keys                 | `id_token`, `access_token`, `refresh_token`, `account_id`                           |
+| Account id                 | `tokens.account_id`, equal to the JWT claim `chatgpt_account_id`                    |
+| Token lifetimes            | access 10 days, id_token 1 hour                                                     |
+| Inference endpoint         | `POST https://chatgpt.com/backend-api/codex/responses`, stream-only                 |
+| Auth headers               | `Authorization: Bearer <access>`, `ChatGPT-Account-ID: <account_id>`                |
+| Catalog endpoint           | `GET https://chatgpt.com/backend-api/codex/models?client_version=<v>`               |
+| Catalog                    | `gpt-reserve` (1), `gpt-5.6-terra` (2), `gpt-5.6-luna` (3), `codex-auto-review` (4) |
+| Context window             | 272000 on every model the plan exposes                                              |
+| `auto_compact_token_limit` | **null** on every model                                                             |
+| Reasoning levels           | low, medium, high, xhigh, max; terra adds ultra                                     |
+| Git Bash                   | `C:\Program Files\Git\bin\bash.exe`, nothing named `bash` on PATH                   |
+| PowerShell                 | `powershell.exe` present, `pwsh` absent                                             |
 
 Consequences that are now design rules rather than guesses:
 
@@ -75,8 +75,18 @@ Consequences that are now design rules rather than guesses:
   `auto_compact_token_limit` is null here.
 - Reasoning effort is validated against the model's advertised levels. No hardcoded effort enum,
   or the agent would forbid `xhigh`, `max`, and `ultra`.
-- Model slugs are never hardcoded. The default is picked from the live catalog.
+- Model slugs are never hardcoded. The default is the highest-priority model whose slug is not a
+  review specialization, which is `gpt-5.6-luna`. The raw priority order would pick
+  `codex-auto-review`, which is a review model. The user's own Codex config runs `gpt-5.6-luna`
+  at effort `high`, which is also our default effort.
+- The harness supplies its own instructions and ignores the catalog's `base_instructions`. Those
+  17730 characters describe Codex's tools and sandbox rules, and this agent has four different
+  tools and no sandbox.
 - The shell decision is Git Bash first (found at a known path), then `powershell.exe`.
+- A reasoning item is emitted at effort `high` and carries `encrypted_content`. A follow-up turn
+  was measured to succeed both with and without replaying it, so the continuation payload is
+  insurance rather than a hard requirement. It is carried anyway, because it is cheap and the
+  other models in the catalog may be stricter.
 
 ## Auth policy
 

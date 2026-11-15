@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "bin": {
-    "morse": "./src/index.ts"
+    "morse": "./src/main.ts"
   },
   "dependencies": {
     "@morse/core": "workspace:*"

@@ -1,0 +1,245 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { absolutePath } from "../types";
+import type { ShellKind } from "../platform";
+import { runTool, TOOLS, toolDefinitions, toolNames } from "./index";
+import type { ToolContext } from "../types";
+
+const GIT_BIN = "C:\\Program Files\\Git\\bin";
+
+let root = "";
+let loopPath = "";
+
+function context(shell: ShellKind = "powershell"): ToolContext {
+  return {
+    cwd: absolutePath(root),
+    shell,
+    signal: new AbortController().signal,
+  };
+}
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "morse-tools-"));
+});
+
+afterAll(async () => {
+  if (loopPath !== "" && existsSync(loopPath)) {
+    await unlink(loopPath).catch(() => undefined);
+  }
+  if (root !== "") await rm(root, { recursive: true, force: true });
+});
+
+describe("read", () => {
+  test("returns numbered lines", async () => {
+    await writeFile(join(root, "lines.txt"), "alpha\nbeta\ngamma\n", "utf8");
+
+    const result = await runTool("read", { path: "lines.txt" }, context());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toBe("    1| alpha\n    2| beta\n    3| gamma");
+  });
+
+  test("keeps CRLF verbatim in the output", async () => {
+    await writeFile(join(root, "crlf.txt"), "alpha\r\nbeta\r\n", "utf8");
+
+    const result = await runTool("read", { path: "crlf.txt" }, context());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toBe("    1| alpha\r\n    2| beta\r");
+  });
+
+  test("refuses a binary file", async () => {
+    await writeFile(
+      join(root, "blob.bin"),
+      Buffer.from([0x41, 0x00, 0x42, 0x43]),
+    );
+
+    const result = await runTool("read", { path: "blob.bin" }, context());
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("binary");
+  });
+
+  test("reports a missing file as a result, not an exception", async () => {
+    const result = await runTool("read", { path: "nope.txt" }, context());
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("no such file");
+  });
+});
+
+describe("edit", () => {
+  test("replaces exactly one occurrence and preserves CRLF", async () => {
+    const target = join(root, "crlf-edit.txt");
+    await writeFile(
+      target,
+      "one\r\nTARGET\r\ntwo\r\nkeep\r\nkeep\r\nthree\r\n",
+      "utf8",
+    );
+
+    const result = await runTool(
+      "edit",
+      { path: "crlf-edit.txt", oldString: "TARGET", newString: "REPLACED" },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    const content = await Bun.file(target).text();
+    expect(content).toBe("one\r\nREPLACED\r\ntwo\r\nkeep\r\nkeep\r\nthree\r\n");
+    expect((content.match(/\r\n/g) ?? []).length).toBe(6);
+    expect(content.includes("\n\n")).toBe(false);
+  });
+
+  test("reports zero matches as an error", async () => {
+    await writeFile(join(root, "no-match.txt"), "alpha\nbeta\n", "utf8");
+
+    const result = await runTool(
+      "edit",
+      { path: "no-match.txt", oldString: "gamma", newString: "delta" },
+      context(),
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("not found");
+  });
+
+  test("refuses an ambiguous match unless replaceAll is set", async () => {
+    await writeFile(join(root, "twice.txt"), "dup\ndup\n", "utf8");
+
+    const ambiguous = await runTool(
+      "edit",
+      { path: "twice.txt", oldString: "dup", newString: "x" },
+      context(),
+    );
+    expect(ambiguous.ok).toBe(false);
+    if (!ambiguous.ok) expect(ambiguous.error).toContain("matched 2 times");
+
+    const all = await runTool(
+      "edit",
+      { path: "twice.txt", oldString: "dup", newString: "x", replaceAll: true },
+      context(),
+    );
+    expect(all.ok).toBe(true);
+    expect(await Bun.file(join(root, "twice.txt")).text()).toBe("x\nx\n");
+  });
+});
+
+describe("bash", () => {
+  test("runs a command and reports exit code 0", async () => {
+    const result = await runTool(
+      "bash",
+      { command: "echo morse-tools-ok" },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("morse-tools-ok");
+    expect(result.output).toContain("exit code: 0");
+  });
+
+  test("reports a non-zero exit code", async () => {
+    const result = await runTool("bash", { command: "exit 3" }, context());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("exit code: 3");
+  });
+
+  test("runs a git-bash command when bash.exe is reachable", async () => {
+    const bashExe = join(GIT_BIN, "bash.exe");
+    if (!existsSync(bashExe)) return;
+
+    const originalPath = process.env["PATH"] ?? "";
+    process.env["PATH"] = `${GIT_BIN};${originalPath}`;
+    try {
+      const result = await runTool(
+        "bash",
+        { command: "echo morse-git-bash-ok" },
+        context("git-bash"),
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.output).toContain("morse-git-bash-ok");
+      expect(result.output).toContain("exit code: 0");
+    } finally {
+      process.env["PATH"] = originalPath;
+    }
+  });
+});
+
+describe("list", () => {
+  test("does not follow a junction or symlink", async () => {
+    const base = join(root, "list-case");
+    await mkdir(join(base, "sub"), { recursive: true });
+    await writeFile(join(base, "a.txt"), "a\n", "utf8");
+    await writeFile(join(base, "sub", "b.txt"), "b\n", "utf8");
+
+    // A junction that points at its own parent: following it would never end.
+    const selfLoop = join(base, "loop");
+    loopPath = selfLoop;
+    await symlink(
+      base,
+      selfLoop,
+      process.platform === "win32" ? "junction" : "dir",
+    );
+
+    const result = await runTool("list", { path: "list-case" }, context());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("loop@");
+    expect(result.output).not.toContain("loop/");
+    expect((result.output.match(/b\.txt/g) ?? []).length).toBe(1);
+    expect(result.output).toBe("sub/\n  b.txt\na.txt\nloop@");
+  });
+});
+
+describe("registry", () => {
+  test("the tool list drives both the registry and the wire payload", () => {
+    expect(toolNames()).toEqual(["read", "edit", "bash", "list"]);
+    expect(TOOLS.length).toBe(4);
+
+    const definitions = toolDefinitions();
+    expect(definitions.map((definition) => definition.name)).toEqual(
+      toolNames(),
+    );
+    for (const definition of definitions) {
+      expect(definition.type).toBe("function");
+      expect(definition.description.length).toBeGreaterThan(0);
+      expect(definition.parameters).toMatchObject({ type: "object" });
+    }
+  });
+
+  test("a bad argument is a correctable result, not an exception", async () => {
+    const result = await runTool("read", { path: 42 }, context());
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("read");
+    expect(result.error).toContain("path");
+  });
+
+  test("an unknown tool is a result, not an exception", async () => {
+    const result = await runTool("nope", {}, context());
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("unknown tool");
+  });
+});
