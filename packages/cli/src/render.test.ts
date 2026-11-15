@@ -67,9 +67,13 @@ test("the run summary lands on its own line", () => {
       stopReason: "end_turn",
       usage: { inputTokens: 10, outputTokens: 5 },
       durationMs: 1500,
+      model: "test-model",
+      contextPercent: 12,
     },
   ]);
-  expect(output).toContain("done\n  1 turn · 10 in / 5 out · 1.5s");
+  expect(output).toContain(
+    "done\n  test-model · ctx 12% · 1 turn · 10 in / 5 out · 1.5s",
+  );
 });
 
 test("reasoning is hidden unless it is asked for", () => {

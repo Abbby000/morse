@@ -87,6 +87,9 @@ function parseArgs(argv: readonly string[]): Options {
 
 const options = parseArgs(process.argv.slice(2));
 setReasoningVisible(options.reasoning);
+// Keep the stable session hook pointed at the current renderer (also used by
+// hot reload and the interactive REPL).
+session.render = render;
 
 if (options.replay) {
   const count = await replayFile(options.replay);

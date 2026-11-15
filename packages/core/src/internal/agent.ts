@@ -132,6 +132,13 @@ export function createAgent(config: AgentConfig = {}): Agent {
     }
   }
 
+  function contextPercent(): number {
+    const budget = contextBudget(model as ModelInfo);
+    if (budget <= 0) return 0;
+    const used = Math.max(tracker.lastInputTokens(), estimateTokens(history));
+    return Math.min(100, Math.round((used / budget) * 100));
+  }
+
   function dispatch(call: ToolCall, signal: AbortSignal): Promise<ToolResult> {
     if (!("args" in call)) {
       return Promise.resolve({
@@ -209,6 +216,8 @@ export function createAgent(config: AgentConfig = {}): Agent {
                 stopReason: "context_limit",
                 usage,
                 durationMs: Date.now() - startedAt,
+                model: (model as ModelInfo).slug,
+                contextPercent: contextPercent(),
               });
               return { text: "", stopReason: "context_limit", usage };
             }
@@ -242,6 +251,8 @@ export function createAgent(config: AgentConfig = {}): Agent {
               stopReason: "end_turn",
               usage,
               durationMs: Date.now() - startedAt,
+              model: (model as ModelInfo).slug,
+              contextPercent: contextPercent(),
             });
             return { text: output.text, stopReason: "end_turn", usage };
           }
@@ -260,6 +271,8 @@ export function createAgent(config: AgentConfig = {}): Agent {
           stopReason: "turn_limit",
           usage,
           durationMs: Date.now() - startedAt,
+          model: (model as ModelInfo).slug,
+          contextPercent: contextPercent(),
         });
         return { text: "", stopReason: "turn_limit", usage };
       } finally {

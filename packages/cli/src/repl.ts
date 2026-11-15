@@ -1,6 +1,6 @@
 import type { Interface } from "node:readline/promises";
 import { MorseError, type Agent, type AgentEvent } from "@morse/core";
-import { session } from "./session";
+import { session, style } from "./session";
 
 export async function repl(
   agent: Agent,
@@ -21,16 +21,29 @@ export async function repl(
   process.on("SIGINT", onInterrupt);
 
   try {
+    process.stdout.write(`${style.dim(`morse · ${process.cwd()}`)}\n`);
+    process.stdout.write(
+      `${style.dim("Type a message to begin · /help for commands · /exit to quit")}\n`,
+    );
     for (;;) {
       let line: string;
       try {
-        line = (await reader.question("> ")).trim();
+        line = (
+          await reader.question(`${style.accent("morse")} ${style.bold("›")} `)
+        ).trim();
       } catch {
         return;
       }
       if (line === "/exit") return;
+      if (line === "/help") {
+        process.stdout.write(
+          `${style.dim("  /reset  clear conversation\n  /help   show this help\n  /exit   quit\n")}\n`,
+        );
+        continue;
+      }
       if (line === "/reset") {
         agent.reset();
+        process.stdout.write(`${style.dim("  conversation reset")}\n`);
         continue;
       }
       if (line === "") continue;

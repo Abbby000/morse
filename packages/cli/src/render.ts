@@ -1,8 +1,10 @@
 import type { AgentEvent } from "@morse/core";
+import "./format";
 import { session, style } from "./session";
 
 const MARKER = "●";
-const BRANCH = "⎿";
+const BRANCH = "└─";
+const FRAME = "│";
 const MAX_RESULT_LINES = 8;
 
 export function setReasoningVisible(value: boolean): void {
@@ -15,7 +17,9 @@ export function render(event: AgentEvent): void {
       session.turns = 0;
       session.startedAt = Date.now();
       session.atLineStart = true;
-      write(`${style.dim("· working")}\n`);
+      write(
+        `${style.accent("╭─")} ${style.bold("MORSE")} ${style.dim("· working")}\n`,
+      );
       break;
     case "reasoning_delta":
       if (session.reasoning) write(style.dim(event.text));
@@ -34,7 +38,7 @@ export function render(event: AgentEvent): void {
       break;
     case "compaction":
       write(
-        `${style.dim(`  ${BRANCH}  compacted ${event.removed} older items`)}\n`,
+        `${style.dim(`  ${FRAME} ${BRANCH}  compacted ${event.removed} older items`)}\n`,
       );
       break;
     case "run_complete":
@@ -54,10 +58,11 @@ function write(text: string): void {
 
 function toolLine(name: string, args: Record<string, unknown>): string {
   const summary = style.toolSummary(name, args);
-  const head = `${style.accent(MARKER)} ${style.bold(name)}`;
-  if (summary.length === 0) return `${head}\n`;
-  const room = Math.max(20, style.terminalWidth() - name.length - 5);
-  return `${head}  ${style.truncate(summary, room)}\n`;
+  const head = `${style.accent(`${FRAME} ${MARKER}`)} ${style.bold(name)}`;
+  const prefix = session.atLineStart ? "" : "\n";
+  if (summary.length === 0) return `${prefix}${head}\n`;
+  const room = Math.max(20, style.terminalWidth() - name.length - 8);
+  return `${prefix}${head}  ${style.truncate(summary, room)}\n`;
 }
 
 function resultBlock(
@@ -70,11 +75,11 @@ function resultBlock(
   const hidden = lines.length - shown.length;
   const paint = result.ok ? style.dim : style.failure;
   const body = shown
-    .map((line) => `  ${style.dim(BRANCH)}  ${paint(line)}`)
+    .map((line) => `  ${style.dim(`${FRAME} ${BRANCH}`)}  ${paint(line)}`)
     .join("\n");
   const more =
     hidden > 0
-      ? `\n  ${style.dim(BRANCH)}  ${style.dim(`… ${hidden} more lines`)}`
+      ? `\n  ${style.dim(`${FRAME} ${BRANCH}`)}  ${style.dim(`… ${hidden} more lines`)}`
       : "";
   return `${body}${more}\n`;
 }
@@ -83,14 +88,20 @@ function runSummary(event: {
   stopReason: string;
   usage: { inputTokens: number; outputTokens: number };
   durationMs: number;
+  model: string;
+  contextPercent: number;
 }): string {
   const seconds = (event.durationMs / 1000).toFixed(1);
   const parts = [
+    event.model,
+    `ctx ${event.contextPercent}%`,
     `${session.turns} ${session.turns === 1 ? "turn" : "turns"}`,
     `${style.formatTokens(event.usage.inputTokens)} in / ${style.formatTokens(event.usage.outputTokens)} out`,
     `${seconds}s`,
   ];
   if (event.stopReason !== "end_turn") parts.push(event.stopReason);
   const prefix = session.atLineStart ? "" : "\n";
-  return `${prefix}${style.dim(`  ${parts.join(" · ")}`)}\n`;
+  return (
+    `${prefix}${style.dim(`  ${parts.join(" · ")}`)}\n${style.dim("╰─")}` + "\n"
+  );
 }

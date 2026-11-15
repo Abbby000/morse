@@ -53,6 +53,20 @@ When a session grows past the model's context window, the harness summarizes the
 handover note instead of dropping it, so the agent keeps the facts it needs and the paths it
 touched.
 
+## Font
+
+morse is drawn for Geist Mono. Every glyph it renders is verified against the font, because a
+missing glyph becomes a tofu box and quietly breaks the layout.
+
+```
+bun run scripts/check-font.ts          # verify the installed Geist Mono
+bun run scripts/check-font.ts other.ttf # verify any other font
+```
+
+Get Geist Mono from <https://vercel.com/font>, install it, and point your terminal at it. The font
+is installed per user on Windows, under `%LOCALAPPDATA%\Microsoft\Windows\Fonts`. A WezTerm config
+and a VS Code terminal setting are in the README of this repository's setup notes.
+
 ## Approvals
 
 `morse` asks before running any command that can execute code. A command runs on its own only when

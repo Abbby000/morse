@@ -66,6 +66,8 @@ export type AgentEvent =
       stopReason: StopReason;
       usage: Usage;
       durationMs: number;
+      model: string;
+      contextPercent: number;
     };
 
 export type RunOptions = {
