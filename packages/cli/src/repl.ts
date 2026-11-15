@@ -22,7 +22,12 @@ export async function repl(
 
   try {
     for (;;) {
-      const line = (await reader.question("> ")).trim();
+      let line: string;
+      try {
+        line = (await reader.question("> ")).trim();
+      } catch {
+        return;
+      }
       if (line === "/exit") return;
       if (line === "/reset") {
         agent.reset();
@@ -39,7 +44,6 @@ export async function repl(
             }
           : render;
         await agent.run(line, { onEvent, signal: controller.signal });
-        process.stdout.write("\n");
       } catch (error) {
         if (error instanceof MorseError && error.kind === "cancelled") continue;
         process.stderr.write(

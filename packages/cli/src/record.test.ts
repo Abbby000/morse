@@ -10,7 +10,7 @@ const events: AgentEvent[] = [
   { type: "assistant_text_delta", text: "world" },
   {
     type: "tool_result",
-    call: { name: "read", argsPreview: "{}" },
+    call: { name: "read", args: { path: "note.txt" } },
     result: { ok: true, output: "file contents" },
   },
 ];

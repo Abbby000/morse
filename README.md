@@ -39,10 +39,15 @@ morse --models                                      # the live catalog for your 
 morse --model luna --think high "add a test for the parser"
 morse --record session.jsonl "add a test for the parser"
 morse --replay session.jsonl                        # re-render a recorded session, no model call
+morse --reasoning "add a test for the parser"       # show the model's reasoning
 ```
 
 In the session, `/reset` starts a fresh conversation and `/exit` leaves. The first Ctrl+C aborts
 the running task and the second exits.
+
+The output is a stable transcript: one line per tool with the argument you care about, a dim
+summary of what it produced, the answer, and a status line with the turn count, token use, and
+elapsed time. Nothing is redrawn, so scrolling back always shows the real history.
 
 When a session grows past the model's context window, the harness summarizes the older part into a
 handover note instead of dropping it, so the agent keeps the facts it needs and the paths it

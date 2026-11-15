@@ -183,6 +183,8 @@ export function createAgent(config: AgentConfig = {}): Agent {
       try {
         if (!tokens || !model) await ensureReady();
         history.push({ role: "user", text: prompt });
+        onEvent?.({ type: "run_start" });
+        const startedAt = Date.now();
 
         for (let turnIndex = 0; turnIndex < maxTurns; turnIndex += 1) {
           const budget = contextBudget(model as ModelInfo);
@@ -193,6 +195,12 @@ export function createAgent(config: AgentConfig = {}): Agent {
           if (size > budget) {
             const plan = planCompaction(history, budget);
             if (!plan) {
+              onEvent?.({
+                type: "run_complete",
+                stopReason: "context_limit",
+                usage,
+                durationMs: Date.now() - startedAt,
+              });
               return { text: "", stopReason: "context_limit", usage };
             }
             const summary = await summarize(plan.drop, signal);
@@ -220,6 +228,12 @@ export function createAgent(config: AgentConfig = {}): Agent {
           }
 
           if (output.calls.length === 0) {
+            onEvent?.({
+              type: "run_complete",
+              stopReason: "end_turn",
+              usage,
+              durationMs: Date.now() - startedAt,
+            });
             return { text: output.text, stopReason: "end_turn", usage };
           }
 
@@ -232,6 +246,12 @@ export function createAgent(config: AgentConfig = {}): Agent {
           }
         }
 
+        onEvent?.({
+          type: "run_complete",
+          stopReason: "turn_limit",
+          usage,
+          durationMs: Date.now() - startedAt,
+        });
         return { text: "", stopReason: "turn_limit", usage };
       } finally {
         running = false;
@@ -247,7 +267,8 @@ export function createAgent(config: AgentConfig = {}): Agent {
 }
 
 function preview(call: ToolCall): ToolCallInfo {
-  const args = "args" in call ? JSON.stringify(call.args) : call.argsError;
-  const text = args.length > 120 ? `${args.slice(0, 117)}...` : args;
-  return { name: call.name, argsPreview: text };
+  return {
+    name: call.name,
+    args: "args" in call ? call.args : { error: call.argsError },
+  };
 }

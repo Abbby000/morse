@@ -4,7 +4,7 @@ import type { Interface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { createAgent, listModels, type AgentEvent } from "@morse/core";
 import { repl } from "./repl";
-import { render } from "./render";
+import { render, setReasoningVisible } from "./render";
 import { createRecorder, replayFile } from "./record";
 import { createApprover } from "./approve";
 
@@ -13,13 +13,19 @@ type Options = {
   effort?: string;
   showModels: boolean;
   yes: boolean;
+  reasoning: boolean;
   record?: string;
   replay?: string;
   task: string;
 };
 
 function parseArgs(argv: readonly string[]): Options {
-  const options: Options = { showModels: false, yes: false, task: "" };
+  const options: Options = {
+    showModels: false,
+    yes: false,
+    reasoning: false,
+    task: "",
+  };
   const words: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -56,6 +62,10 @@ function parseArgs(argv: readonly string[]): Options {
       options.yes = true;
       continue;
     }
+    if (arg === "--reasoning") {
+      options.reasoning = true;
+      continue;
+    }
     words.push(arg);
   }
   options.task = words.join(" ").trim();
@@ -63,6 +73,7 @@ function parseArgs(argv: readonly string[]): Options {
 }
 
 const options = parseArgs(process.argv.slice(2));
+setReasoningVisible(options.reasoning);
 
 if (options.replay) {
   const count = await replayFile(options.replay);
@@ -111,7 +122,6 @@ if (options.task) {
     : render;
   try {
     const result = await agent.run(options.task, { onEvent });
-    process.stdout.write("\n");
     process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
   } finally {
     session.reader?.close();

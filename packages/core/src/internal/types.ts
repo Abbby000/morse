@@ -47,15 +47,26 @@ export type ToolContext = {
   approve: (request: ApprovalRequest) => Promise<boolean>;
 };
 
-export type ToolCallInfo = { name: string; argsPreview: string };
+export type ToolCallInfo = {
+  name: string;
+  /** The parsed arguments. The CLI formats them for the human. */
+  args: Record<string, unknown>;
+};
 
 export type AgentEvent =
+  | { type: "run_start" }
   | { type: "reasoning_delta"; text: string }
   | { type: "assistant_text_delta"; text: string }
   | { type: "tool_call"; call: ToolCallInfo }
   | { type: "tool_result"; call: ToolCallInfo; result: ToolResult }
   | { type: "usage"; usage: Usage }
-  | { type: "compaction"; removed: number };
+  | { type: "compaction"; removed: number }
+  | {
+      type: "run_complete";
+      stopReason: StopReason;
+      usage: Usage;
+      durationMs: number;
+    };
 
 export type RunOptions = {
   onEvent?: (event: AgentEvent) => void;
