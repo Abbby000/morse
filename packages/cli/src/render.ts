@@ -1,44 +1,24 @@
 import type { AgentEvent } from "@morse/core";
-import {
-  accent,
-  bold,
-  dim,
-  failure,
-  formatTokens,
-  resultLines,
-  terminalWidth,
-  toolSummary,
-  truncate,
-} from "./format";
+import { session, style } from "./session";
 
 const MARKER = "●";
 const BRANCH = "⎿";
 const MAX_RESULT_LINES = 8;
 
-const options = { reasoning: false };
-
-type RunState = { turns: number; startedAt: number; atLineStart: boolean };
-const state: RunState = { turns: 0, startedAt: 0, atLineStart: true };
-
-function write(text: string): void {
-  process.stdout.write(text);
-  state.atLineStart = text.endsWith("\n");
-}
-
 export function setReasoningVisible(value: boolean): void {
-  options.reasoning = value;
+  session.reasoning = value;
 }
 
 export function render(event: AgentEvent): void {
   switch (event.type) {
     case "run_start":
-      state.turns = 0;
-      state.startedAt = Date.now();
-      state.atLineStart = true;
-      write(`${dim("· working")}\n`);
+      session.turns = 0;
+      session.startedAt = Date.now();
+      session.atLineStart = true;
+      write(`${style.dim("· working")}\n`);
       break;
     case "reasoning_delta":
-      if (options.reasoning) write(dim(event.text));
+      if (session.reasoning) write(style.dim(event.text));
       break;
     case "assistant_text_delta":
       write(event.text);
@@ -50,10 +30,12 @@ export function render(event: AgentEvent): void {
       write(resultBlock(event.call.name, event.result));
       break;
     case "usage":
-      state.turns += 1;
+      session.turns += 1;
       break;
     case "compaction":
-      write(`${dim(`  ${BRANCH}  compacted ${event.removed} older items`)}\n`);
+      write(
+        `${style.dim(`  ${BRANCH}  compacted ${event.removed} older items`)}\n`,
+      );
       break;
     case "run_complete":
       write(runSummary(event));
@@ -65,28 +47,35 @@ export function render(event: AgentEvent): void {
   }
 }
 
+function write(text: string): void {
+  process.stdout.write(text);
+  session.atLineStart = text.endsWith("\n");
+}
+
 function toolLine(name: string, args: Record<string, unknown>): string {
-  const summary = toolSummary(name, args);
-  const head = `${accent(MARKER)} ${bold(name)}`;
+  const summary = style.toolSummary(name, args);
+  const head = `${style.accent(MARKER)} ${style.bold(name)}`;
   if (summary.length === 0) return `${head}\n`;
-  const room = Math.max(20, terminalWidth() - name.length - 5);
-  return `${head}  ${truncate(summary, room)}\n`;
+  const room = Math.max(20, style.terminalWidth() - name.length - 5);
+  return `${head}  ${style.truncate(summary, room)}\n`;
 }
 
 function resultBlock(
   name: string,
   result: { ok: true; output: string } | { ok: false; error: string },
 ): string {
-  const lines = resultLines(name, result);
+  const lines = style.resultLines(name, result);
   if (lines.length === 0) return "";
   const shown = lines.slice(0, MAX_RESULT_LINES);
   const hidden = lines.length - shown.length;
-  const paint = result.ok ? dim : failure;
+  const paint = result.ok ? style.dim : style.failure;
   const body = shown
-    .map((line) => `  ${dim(BRANCH)}  ${paint(line)}`)
+    .map((line) => `  ${style.dim(BRANCH)}  ${paint(line)}`)
     .join("\n");
   const more =
-    hidden > 0 ? `\n  ${dim(BRANCH)}  ${dim(`… ${hidden} more lines`)}` : "";
+    hidden > 0
+      ? `\n  ${style.dim(BRANCH)}  ${style.dim(`… ${hidden} more lines`)}`
+      : "";
   return `${body}${more}\n`;
 }
 
@@ -97,11 +86,11 @@ function runSummary(event: {
 }): string {
   const seconds = (event.durationMs / 1000).toFixed(1);
   const parts = [
-    `${state.turns} ${state.turns === 1 ? "turn" : "turns"}`,
-    `${formatTokens(event.usage.inputTokens)} in / ${formatTokens(event.usage.outputTokens)} out`,
+    `${session.turns} ${session.turns === 1 ? "turn" : "turns"}`,
+    `${style.formatTokens(event.usage.inputTokens)} in / ${style.formatTokens(event.usage.outputTokens)} out`,
     `${seconds}s`,
   ];
   if (event.stopReason !== "end_turn") parts.push(event.stopReason);
-  const prefix = state.atLineStart ? "" : "\n";
-  return `${prefix}${dim(`  ${parts.join(" · ")}`)}\n`;
+  const prefix = session.atLineStart ? "" : "\n";
+  return `${prefix}${style.dim(`  ${parts.join(" · ")}`)}\n`;
 }

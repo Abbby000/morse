@@ -6,21 +6,16 @@ import {
   planCompaction,
 } from "./context";
 import { MorseError } from "./errors";
-import { baseInstructions } from "./instructions";
-import {
-  contextBudget,
-  fetchModels,
-  resolveModel,
-  type ModelInfo,
-} from "./models";
-import { requestTurn, type ToolSchema, type TurnOutput } from "./provider";
+import { hot } from "./hot";
+import { contextBudget, resolveModel, type ModelInfo } from "./models";
+import { type ToolSchema, type TurnOutput } from "./provider";
 import {
   CLIENT_VERSION,
   defaultAuthFile,
   resolveShell,
   type ShellKind,
 } from "./platform";
-import { runTool, toolDefinitions } from "./tools/index";
+import { runToolIn, toolDefinitions } from "./tools/index";
 import {
   absolutePath,
   type AbsolutePath,
@@ -50,11 +45,21 @@ export function createAgent(config: AgentConfig = {}): Agent {
   const shell: ShellKind = resolveShell();
   const maxTurns = config.maxTurns ?? DEFAULT_MAX_TURNS;
   const approve = config.approve ?? (async () => false);
-  const schemas: readonly ToolSchema[] = toolDefinitions().map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    parameters: tool.parameters,
-  }));
+
+  let schemas: readonly ToolSchema[] = [];
+  let toolsVersion = -1;
+
+  function currentSchemas(): readonly ToolSchema[] {
+    if (toolsVersion !== hot.toolsVersion) {
+      toolsVersion = hot.toolsVersion;
+      schemas = toolDefinitions(hot.tools).map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        parameters: tool.parameters,
+      }));
+    }
+    return schemas;
+  }
 
   let history: HistoryItem[] = [];
   let tokens: TokenSource | null = null;
@@ -68,14 +73,18 @@ export function createAgent(config: AgentConfig = {}): Agent {
     const source = createTokenSource(
       config.authFile ? absolutePath(config.authFile) : defaultAuthFile(),
     );
-    const catalog = await fetchModels(source, CLIENT_VERSION, config.baseUrl);
+    const catalog = await hot.fetchModels(
+      source,
+      CLIENT_VERSION,
+      config.baseUrl,
+    );
     const chosen = resolveModel(catalog, config.model);
     const addendum = config.extraInstructions
       ? `\n\n${config.extraInstructions}`
       : "";
     tokens = source;
     model = chosen;
-    instructions = `${baseInstructions(shell)}${addendum}`;
+    instructions = `${hot.instructions(shell)}${addendum}`;
   }
 
   async function requestOnce(
@@ -85,12 +94,12 @@ export function createAgent(config: AgentConfig = {}): Agent {
     onEvent: ((event: AgentEvent) => void) | undefined,
   ): Promise<TurnOutput> {
     const current = model as ModelInfo;
-    return requestTurn({
+    return hot.requestTurn({
       history,
       model: { slug: current.slug },
       effort: config.reasoning?.effort ?? "high",
       summaries: config.reasoning?.summaries ?? false,
-      tools: schemas,
+      tools: currentSchemas(),
       instructions,
       cacheKey,
       bearer,
@@ -131,7 +140,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
       });
     }
     const context: ToolContext = { cwd, shell, signal, approve };
-    return runTool(call.name, call.args, context);
+    return runToolIn(hot.tools, call.name, call.args, context);
   }
 
   /**
@@ -147,7 +156,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
     const current = model as ModelInfo;
     try {
       const { bearer, account } = await source.access();
-      const output = await requestTurn({
+      const output = await hot.requestTurn({
         history: [
           {
             role: "user",

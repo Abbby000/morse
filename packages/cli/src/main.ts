@@ -2,11 +2,18 @@
 import { createInterface } from "node:readline/promises";
 import type { Interface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { createAgent, listModels, type AgentEvent } from "@morse/core";
+import {
+  createAgent,
+  listModels,
+  startHotReload,
+  type AgentEvent,
+} from "@morse/core";
 import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
 import { createRecorder, replayFile } from "./record";
 import { createApprover } from "./approve";
+import { startCliHotReload } from "./hot";
+import { session, style } from "./session";
 
 type Options = {
   model?: string;
@@ -14,6 +21,7 @@ type Options = {
   showModels: boolean;
   yes: boolean;
   reasoning: boolean;
+  watch: boolean;
   record?: string;
   replay?: string;
   task: string;
@@ -24,6 +32,7 @@ function parseArgs(argv: readonly string[]): Options {
     showModels: false,
     yes: false,
     reasoning: false,
+    watch: false,
     task: "",
   };
   const words: string[] = [];
@@ -66,6 +75,10 @@ function parseArgs(argv: readonly string[]): Options {
       options.reasoning = true;
       continue;
     }
+    if (arg === "--watch" || arg === "-w") {
+      options.watch = true;
+      continue;
+    }
     words.push(arg);
   }
   options.task = words.join(" ").trim();
@@ -90,11 +103,24 @@ if (options.showModels) {
   process.exit(0);
 }
 
-const session: { reader: Interface | null } = { reader: null };
+const emit = (event: AgentEvent): void => session.render(event);
+
+const stops: Array<() => void> = [];
+if (options.watch) {
+  const notice = (what: string): void => {
+    process.stdout.write(`${style.dim(`· reloaded ${what}`)}\n`);
+  };
+  stops.push(startHotReload(notice), startCliHotReload(notice));
+  process.on("exit", () => {
+    for (const stop of stops) stop();
+  });
+}
+
+const sessionState = { reader: null as Interface | null };
 
 function ensureReader(): Interface {
-  session.reader ??= createInterface({ input: stdin, output: stdout });
-  return session.reader;
+  sessionState.reader ??= createInterface({ input: stdin, output: stdout });
+  return sessionState.reader;
 }
 
 const approve = createApprover({
@@ -116,20 +142,20 @@ const recorder = options.record
 if (options.task) {
   const onEvent = recorder
     ? (event: AgentEvent) => {
-        render(event);
+        emit(event);
         recorder(event);
       }
-    : render;
+    : emit;
   try {
     const result = await agent.run(options.task, { onEvent });
     process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
   } finally {
-    session.reader?.close();
+    sessionState.reader?.close();
   }
 } else {
   try {
     await repl(agent, ensureReader(), recorder);
   } finally {
-    session.reader?.close();
+    sessionState.reader?.close();
   }
 }

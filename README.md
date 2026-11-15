@@ -64,6 +64,18 @@ When it asks, you can allow the command once, allow that exact command for the r
 or deny it. A denied command is reported back to the model, so it can pick a different approach
 instead of retrying. `--yes` allows everything, for a run you trust.
 
+## Hot reload
+
+`morse --watch` watches the sources of both packages and swaps in whatever changed, without
+restarting the session and without losing the conversation.
+
+- Change the prompt, a tool, the provider, the model catalog, or the renderer. The new code is in
+  effect from the next turn.
+- The renderer is replaced, never restarted. The turn count, the timing, and the transcript stay
+  exactly where they were, and nothing on screen is redrawn.
+- A file that fails to load is reported and the code that is already running stays in place.
+- The compiled `morse.exe` has no sources to watch, so the flag reports that and does nothing.
+
 ## Commands
 
 | Command                          | Does                                                      |

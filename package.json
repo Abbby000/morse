@@ -9,7 +9,7 @@
     "check": "bun check",
     "fmt": "bun fmt --write",
     "test": "bun test",
-    "dev": "bun run --watch packages/cli/src/main.ts",
+    "dev": "bun run packages/cli/src/main.ts --watch",
     "build": "bun build --compile packages/cli/src/main.ts --outfile dist/morse.exe"
   },
   "devDependencies": {

@@ -63,8 +63,10 @@ export function findTool(name: string): ToolEntry | undefined {
 }
 
 /** The tool payload sent to the model, derived from TOOLS and its Zod schemas. */
-export function toolDefinitions(): ToolDefinition[] {
-  return TOOLS.map((tool) => ({
+export function toolDefinitions(
+  tools: readonly ToolEntry[] = TOOLS,
+): ToolDefinition[] {
+  return tools.map((tool) => ({
     type: "function",
     name: tool.name,
     description: tool.description,
@@ -76,19 +78,20 @@ export function toolDefinitions(): ToolDefinition[] {
 }
 
 /**
- * Runs one tool. Arguments are parsed here, once, and a parse failure is a
- * result the model can correct, not an exception.
+ * Runs one tool from a given list. Arguments are parsed here, once, and a parse
+ * failure is a result the model can correct, not an exception.
  */
-export async function runTool(
+export async function runToolIn(
+  tools: readonly ToolEntry[],
   name: string,
   args: unknown,
   ctx: ToolContext,
 ): Promise<ToolResult> {
-  const tool = REGISTRY.get(name);
+  const tool = tools.find((entry) => entry.name === name);
   if (!tool) {
     return {
       ok: false,
-      error: `unknown tool "${name}". Available tools: ${toolNames().join(", ")}`,
+      error: `unknown tool "${name}". Available tools: ${tools.map((entry) => entry.name).join(", ")}`,
     };
   }
 
@@ -105,6 +108,18 @@ export async function runTool(
       error: `tool "${tool.name}" failed: ${describe(cause)}`,
     };
   }
+}
+
+/**
+ * Runs one tool from the registry as it stands. Hot reload replaces entries in
+ * that list, so a running agent picks up a changed tool.
+ */
+export async function runTool(
+  name: string,
+  args: unknown,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  return runToolIn(TOOLS, name, args, ctx);
 }
 
 function describeIssues(name: string, error: z.ZodError): string {

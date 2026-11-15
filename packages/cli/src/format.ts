@@ -1,3 +1,4 @@
+import { colorEnabled, style } from "./session";
 import type { ToolResult } from "@morse/core";
 
 const ESC = String.fromCharCode(27);
@@ -6,9 +7,6 @@ const DIM = `${ESC}[2m`;
 const BOLD = `${ESC}[1m`;
 const CYAN = `${ESC}[36m`;
 const RED = `${ESC}[31m`;
-
-export const colorEnabled =
-  process.stdout.isTTY === true && process.env["NO_COLOR"] === undefined;
 
 export function paint(text: string, code: string): string {
   return colorEnabled ? `${code}${text}${RESET}` : text;
@@ -63,8 +61,9 @@ export function toolSummary(
 
 /** The lines worth showing under a tool line. */
 export function resultLines(name: string, result: ToolResult): string[] {
-  if (!result.ok)
+  if (!result.ok) {
     return result.error.split("\n").filter((line) => line.trim().length > 0);
+  }
   const output = result.output;
   switch (name) {
     case "read": {
@@ -90,3 +89,25 @@ export function formatTokens(count: number): string {
   if (count < 1000) return String(count);
   return `${(count / 1000).toFixed(1)}k`;
 }
+
+/**
+ * Copies the current implementations into the stable slot the renderer reads.
+ * A reloaded module runs this again, so the renderer picks up the new code
+ * without the renderer itself being reloaded.
+ */
+export function installStyle(): void {
+  Object.assign(style, {
+    paint,
+    dim,
+    bold,
+    accent,
+    failure,
+    terminalWidth,
+    truncate,
+    toolSummary,
+    resultLines,
+    formatTokens,
+  });
+}
+
+installStyle();

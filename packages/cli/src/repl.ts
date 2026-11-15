@@ -1,6 +1,6 @@
 import type { Interface } from "node:readline/promises";
 import { MorseError, type Agent, type AgentEvent } from "@morse/core";
-import { render } from "./render";
+import { session } from "./session";
 
 export async function repl(
   agent: Agent,
@@ -39,10 +39,10 @@ export async function repl(
       try {
         const onEvent = recorder
           ? (event: AgentEvent) => {
-              render(event);
+              session.render(event);
               recorder(event);
             }
-          : render;
+          : (event: AgentEvent) => session.render(event);
         await agent.run(line, { onEvent, signal: controller.signal });
       } catch (error) {
         if (error instanceof MorseError && error.kind === "cancelled") continue;

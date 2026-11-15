@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAgent } from "./agent";
+import { hot } from "./hot";
 
 function fakeToken(expiresInSeconds: number): string {
   const header = Buffer.from(JSON.stringify({ alg: "none" })).toString(
@@ -165,6 +166,64 @@ test("the loop stops when the model asks for no tools", async () => {
     expect(result.stopReason).toBe("end_turn");
     expect(result.text).toBe("nothing to do");
   } finally {
+    server.stop(true);
+  }
+});
+
+test("the agent calls the provider through the hot slot, so a reloaded provider takes effect", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const authFile = join(workspace, "auth.json");
+  await writeFile(
+    authFile,
+    JSON.stringify({
+      auth_mode: "chatgpt",
+      tokens: {
+        access_token: fakeToken(3600),
+        refresh_token: "unused",
+        account_id: "acct_test",
+      },
+    }),
+  );
+
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
+      return sse([
+        { type: "response.output_text.delta", delta: "unused" },
+        {
+          type: "response.completed",
+          response: { usage: { input_tokens: 1, output_tokens: 1 } },
+        },
+      ]);
+    },
+  });
+
+  const original = hot.requestTurn;
+  let calls = 0;
+  hot.requestTurn = (async () => {
+    calls += 1;
+    return {
+      text: "from the reloaded provider",
+      calls: [],
+      continuation: [],
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  }) as typeof hot.requestTurn;
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      authFile,
+      baseUrl: `http://localhost:${server.port}/backend-api/codex`,
+      reasoning: { effort: "low" },
+    });
+    const result = await agent.run("hello");
+    expect(calls).toBe(1);
+    expect(result.text).toBe("from the reloaded provider");
+  } finally {
+    hot.requestTurn = original;
     server.stop(true);
   }
 });

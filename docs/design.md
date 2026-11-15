@@ -219,6 +219,24 @@ shows what really happened.
 - The duration is part of the `run_complete` event, so a replayed session shows the timing of the
   original run rather than the replay.
 
+## Hot reload
+
+Bun's own `--hot` was measured and rejected. It re-runs the entrypoint, so a session ends up with
+two copies of itself and two readers on one terminal. Hot reload here is an in-process module swap.
+
+- The parts that can change live are reached through a slot object whose identity never changes.
+  The core reads the provider, the model catalog, the tools, and the prompt through `hot`; the
+  renderer reads its style helpers and its run state through `session`.
+- A changed file is re-imported with a cache-busting query, so the new module is a new object, and
+  its exports are copied into the slot. Code already running keeps its reference to the slot and
+  therefore sees the new implementation.
+- The run state lives in the session module, which is never reloaded, so replacing the renderer
+  cannot lose the turn count or the timing.
+- A file that fails to import is reported and the running code stays. The session survives a
+  broken edit.
+- The renderer is append-only, so a swap changes what later lines look like without touching what
+  is already on screen.
+
 ## Alternatives rejected
 
 - **Event-stream core** (a `run()` generator of domain events). Rejected as the base. It leaks the
