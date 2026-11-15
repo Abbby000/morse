@@ -4,6 +4,7 @@ export { listModels, type ModelSummary } from "./internal/models";
 export type {
   AgentConfig,
   AgentEvent,
+  ApprovalRequest,
   RunOptions,
   RunResult,
   StopReason,

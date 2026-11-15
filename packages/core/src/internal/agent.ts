@@ -49,6 +49,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
   const cwd: AbsolutePath = absolutePath(config.cwd ?? process.cwd());
   const shell: ShellKind = resolveShell();
   const maxTurns = config.maxTurns ?? DEFAULT_MAX_TURNS;
+  const approve = config.approve ?? (async () => false);
   const schemas: readonly ToolSchema[] = toolDefinitions().map((tool) => ({
     name: tool.name,
     description: tool.description,
@@ -128,7 +129,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
         error: `invalid arguments: ${call.argsError}`,
       });
     }
-    const context: ToolContext = { cwd, shell, signal };
+    const context: ToolContext = { cwd, shell, signal, approve };
     return runTool(call.name, call.args, context);
   }
 

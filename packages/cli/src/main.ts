@@ -1,20 +1,25 @@
 #!/usr/bin/env bun
+import { createInterface } from "node:readline/promises";
+import type { Interface } from "node:readline/promises";
+import { stdin, stdout } from "node:process";
 import { createAgent, listModels, type AgentEvent } from "@morse/core";
 import { repl } from "./repl";
 import { render } from "./render";
 import { createRecorder, replayFile } from "./record";
+import { createApprover } from "./approve";
 
 type Options = {
   model?: string;
   effort?: string;
   showModels: boolean;
+  yes: boolean;
   record?: string;
   replay?: string;
   task: string;
 };
 
 function parseArgs(argv: readonly string[]): Options {
-  const options: Options = { showModels: false, task: "" };
+  const options: Options = { showModels: false, yes: false, task: "" };
   const words: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -47,6 +52,10 @@ function parseArgs(argv: readonly string[]): Options {
       options.showModels = true;
       continue;
     }
+    if (arg === "--yes" || arg === "-y") {
+      options.yes = true;
+      continue;
+    }
     words.push(arg);
   }
   options.task = words.join(" ").trim();
@@ -70,9 +79,23 @@ if (options.showModels) {
   process.exit(0);
 }
 
+const session: { reader: Interface | null } = { reader: null };
+
+function ensureReader(): Interface {
+  session.reader ??= createInterface({ input: stdin, output: stdout });
+  return session.reader;
+}
+
+const approve = createApprover({
+  yes: options.yes,
+  allowed: new Set<string>(),
+  ask: (prompt) => ensureReader().question(prompt),
+});
+
 const agent = createAgent({
   model: options.model,
   reasoning: options.effort ? { effort: options.effort } : undefined,
+  approve,
 });
 
 const recorder = options.record
@@ -86,9 +109,17 @@ if (options.task) {
         recorder(event);
       }
     : render;
-  const result = await agent.run(options.task, { onEvent });
-  process.stdout.write("\n");
-  process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
+  try {
+    const result = await agent.run(options.task, { onEvent });
+    process.stdout.write("\n");
+    process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
+  } finally {
+    session.reader?.close();
+  }
 } else {
-  await repl(agent, recorder);
+  try {
+    await repl(agent, ensureReader(), recorder);
+  } finally {
+    session.reader?.close();
+  }
 }

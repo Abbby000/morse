@@ -34,10 +34,17 @@ export type HistoryItem =
   | { kind: "tool_round"; call: ToolCall; result: ToolResult }
   | { role: "summary"; text: string };
 
+export type ApprovalRequest = {
+  command: string;
+  cwd: string;
+};
+
 export type ToolContext = {
   cwd: AbsolutePath;
   shell: ShellKind;
   signal: AbortSignal;
+  /** Asks the human whether a command may run. Resolving false denies it. */
+  approve: (request: ApprovalRequest) => Promise<boolean>;
 };
 
 export type ToolCallInfo = { name: string; argsPreview: string };
@@ -69,6 +76,8 @@ export type AgentConfig = {
   shell?: string;
   maxTurns?: number;
   authFile?: string;
+  /** Decides whether a command may run. Without one, anything that is not a known read-only command is denied. */
+  approve?: (request: ApprovalRequest) => Promise<boolean>;
 };
 
 export type Tool<A = unknown> = {

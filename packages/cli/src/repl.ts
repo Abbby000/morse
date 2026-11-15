@@ -1,13 +1,12 @@
-import { createInterface } from "node:readline/promises";
-import { stdin, stdout } from "node:process";
+import type { Interface } from "node:readline/promises";
 import { MorseError, type Agent, type AgentEvent } from "@morse/core";
 import { render } from "./render";
 
 export async function repl(
   agent: Agent,
+  reader: Interface,
   recorder?: ((event: AgentEvent) => void) | null,
 ): Promise<void> {
-  const reader = createInterface({ input: stdin, output: stdout });
   let controller: AbortController | null = null;
   let lastInterrupt = 0;
 
@@ -52,6 +51,5 @@ export async function repl(
     }
   } finally {
     process.off("SIGINT", onInterrupt);
-    reader.close();
   }
 }

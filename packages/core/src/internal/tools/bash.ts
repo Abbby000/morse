@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { z } from "zod";
 import { MorseError } from "../errors";
+import { needsApproval } from "../approval";
 import { shellInvocation } from "../platform";
 import type { Tool, ToolContext, ToolResult } from "../types";
 
@@ -19,6 +20,19 @@ export const bashTool: Tool<BashArgs> = {
     "Run one shell command in the platform shell (Git Bash or PowerShell) and return its combined stdout and stderr followed by the exit code. The command is handed to the shell as a single argument, so nothing in it is reinterpreted as a flag. An aborted run kills the child process.",
   schema: BashArgsSchema,
   async execute(args, ctx) {
+    if (needsApproval(args.command)) {
+      const allowed = await ctx.approve({
+        command: args.command,
+        cwd: ctx.cwd,
+      });
+      if (!allowed) {
+        return {
+          ok: false,
+          error:
+            "the user denied permission to run this command. Do not retry it. Ask the user, or choose an approach that does not need it.",
+        };
+      }
+    }
     const { file, args: shellArgs } = shellInvocation(ctx.shell, args.command);
     return await runCommand(file, shellArgs, ctx);
   },

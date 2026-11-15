@@ -26,6 +26,7 @@ function context(shell: ShellKind = "powershell"): ToolContext {
     cwd: absolutePath(root),
     shell,
     signal: new AbortController().signal,
+    approve: async () => true,
   };
 }
 
@@ -231,6 +232,7 @@ describe("bash", () => {
       cwd: absolutePath(root),
       shell: "powershell",
       signal: controller.signal,
+      approve: async () => true,
     };
     const started = Date.now();
     setTimeout(() => controller.abort(), 250);
@@ -247,6 +249,34 @@ describe("bash", () => {
     expect(error).toBeInstanceOf(MorseError);
     expect((error as MorseError).kind).toBe("cancelled");
     expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  test("a denied command never runs", async () => {
+    let asked = 0;
+    const ctx = context("powershell");
+    ctx.approve = async () => {
+      asked += 1;
+      return false;
+    };
+
+    const result = await runTool("bash", { command: "bun run build" }, ctx);
+    expect(asked).toBe(1);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("denied");
+  });
+
+  test("a read-only command runs without asking", async () => {
+    let asked = 0;
+    const ctx = context("powershell");
+    ctx.approve = async () => {
+      asked += 1;
+      return true;
+    };
+
+    const result = await runTool("bash", { command: "echo hello" }, ctx);
+    expect(asked).toBe(0);
+    expect(result.ok).toBe(true);
   });
 });
 
