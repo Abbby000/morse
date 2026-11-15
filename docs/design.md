@@ -1,0 +1,201 @@
+# morse design
+
+Synthesized from two parallel design candidates, then corrected against live probes on this
+machine. This document is the contract for implementation.
+
+## Shape
+
+One deep module. `createAgent(config)` returns an agent that owns the conversation, and
+`agent.run(prompt, options)` advances it to completion.
+
+```ts
+const agent = createAgent();
+const result = await agent.run("fix the failing test in src/parse.test.ts");
+result.text; // last assistant message
+result.stopReason; // "end_turn" | "turn_limit" | "context_limit"
+result.usage; // { inputTokens, outputTokens }
+```
+
+Progress is observed on the same call: `run(prompt, { onEvent, signal })`. The CLI is the first
+consumer, and core's public surface is exactly what the CLI session needs.
+
+Why this shape won. Ten policy systems sit behind three callable things: OAuth token lifecycle,
+model discovery, stream-only SSE folding, wire encoding, the turn loop, four Windows-correct
+tools, compaction, event delivery, path handling, and shell selection. The alternatives each moved
+two or more of those into the caller's hands.
+
+## Module map
+
+```
+packages/core/src/
+  index.ts          PUBLIC. createAgent, MorseError, domain types.
+  internal/
+    agent.ts        the loop; the single owner of history and run state
+    provider.ts     Codex request assembly and SSE folding; the only wire-aware file
+    sse.ts          pure SSE frame parser, bytes in, frames out
+    auth.ts         token source: read, refresh, compare-and-swap write-back
+    models.ts       catalog fetch, default pick, slug resolution, budget numbers
+    context.ts      usage tracking and compaction policy, pure functions
+    platform.ts     the one place that branches on win32
+    types.ts        domain types shared by internals
+    tools/
+      index.ts      TOOLS, the single list; registry and wire payload derive from it
+      read.ts edit.ts bash.ts list.ts
+packages/cli/src/
+  main.ts           entry: one-shot with a task, REPL otherwise
+  repl.ts           session loop, slash commands, interrupt handling
+  render.ts         events to terminal, exhaustive switch
+```
+
+Core's `exports` map exposes one subpath, so `@morse/core/src/...` does not resolve. Verified on
+this machine: `bun check` reports TS2307 and `bun run` refuses to resolve it. The boundary is in
+the resolver, not in discipline.
+
+## Measured facts (probed on this machine, 2026-11-15)
+
+| Fact                       | Value                                                                 |
+| -------------------------- | --------------------------------------------------------------------- |
+| Auth file                  | `%USERPROFILE%\.codex\auth.json`, `auth_mode: chatgpt`                |
+| Token keys                 | `id_token`, `access_token`, `refresh_token`, `account_id`             |
+| Account id                 | `tokens.account_id`, equal to the JWT claim `chatgpt_account_id`      |
+| Token lifetimes            | access 10 days, id_token 1 hour                                       |
+| Inference endpoint         | `POST https://chatgpt.com/backend-api/codex/responses`, stream-only   |
+| Auth headers               | `Authorization: Bearer <access>`, `ChatGPT-Account-ID: <account_id>`  |
+| Catalog endpoint           | `GET https://chatgpt.com/backend-api/codex/models?client_version=<v>` |
+| Catalog                    | `gpt-reserve`, `gpt-5.6-terra`, `gpt-5.6-luna`, `codex-auto-review`   |
+| Context window             | 272000 on every model the plan exposes                                |
+| `auto_compact_token_limit` | **null** on every model                                               |
+| Reasoning levels           | low, medium, high, xhigh, max; terra adds ultra                       |
+| Git Bash                   | `C:\Program Files\Git\bin\bash.exe`, nothing named `bash` on PATH     |
+| PowerShell                 | `powershell.exe` present, `pwsh` absent                               |
+
+Consequences that are now design rules rather than guesses:
+
+- The compaction budget falls back to `context_window` minus headroom, because
+  `auto_compact_token_limit` is null here.
+- Reasoning effort is validated against the model's advertised levels. No hardcoded effort enum,
+  or the agent would forbid `xhigh`, `max`, and `ultra`.
+- Model slugs are never hardcoded. The default is picked from the live catalog.
+- The shell decision is Git Bash first (found at a known path), then `powershell.exe`.
+
+## Auth policy
+
+Read-only until a refresh actually happens, then a narrow, conditional write.
+
+1. Read `auth.json`. Account id from `tokens.account_id`, falling back to the id_token JWT claim.
+2. Use `tokens.access_token` if its `exp` is more than 60 seconds away.
+3. Otherwise refresh: `POST https://auth.openai.com/oauth/token` with
+   `grant_type=refresh_token`, `client_id=app_EMoamEEZ73f0CkXaXp7hrann`, and the file's
+   `refresh_token`. Refreshes are single-flight: concurrent callers await one promise.
+4. If the refresh response carries a **new** `refresh_token`, write the tokens object back
+   atomically (write to a temp file, then rename), preserving `auth_mode`, `OPENAI_API_KEY`, and
+   every other top-level key. Write only if the file still holds the same `refresh_token` we used,
+   so a concurrent Codex CLI refresh is never clobbered. If the response carries no new refresh
+   token, write nothing.
+5. On HTTP 401: drop the cached token, re-read the file, refresh once, retry the request once.
+
+The harness and the Codex CLI share one file. The harness writes only when rotation actually
+happens, and only through a compare-and-swap, so the CLI's own login stays valid.
+
+## Wire contract
+
+Request body: `model`, `stream: true` (mandatory, the backend never returns a non-streaming body),
+`instructions`, `input` (Responses items derived from history), `tools` (function format),
+`tool_choice: "auto"`, `parallel_tool_calls: false`, `reasoning: { effort, summary }`,
+`store: false`, `prompt_cache_key` (one per conversation).
+
+The response is SSE. Frames are parsed by `sse.ts` and folded in `provider.ts` into domain events.
+Tool arguments are parsed exactly once, at that boundary. A malformed argument becomes an
+`argsError` on the call, which is fed back to the model as a failed tool result.
+
+Reasoning items are opaque. The provider keeps the encrypted reasoning payload on the assistant
+history item so it can be replayed on the next turn, which the Responses API requires when
+`store: false`. Whether the backend actually enforces that replay is an open question, and the
+type carries the payload either way.
+
+## History and the atomic tool pair
+
+```ts
+type HistoryItem =
+  | { role: "user"; text: string }
+  | {
+      role: "assistant";
+      text: string;
+      continuation?: readonly OpaqueReasoning[];
+    }
+  | { kind: "tool_round"; call: ToolCall; result: ToolResult };
+```
+
+A tool call and its result are one item, so a half-committed exchange is unrepresentable. A failed
+run leaves history valid. Tool failures are data fed back to the model; only auth, network,
+provider, and cancel failures throw `MorseError`.
+
+## Tools
+
+Four tools, one file each, one list in `tools/index.ts`. The registry and the request payload are
+derived from that list, so tool five is one file plus one entry.
+
+Each tool's schema comes from a single Zod type, which yields both the JSON schema sent to the
+model and the validation applied at the tool boundary. Schema and parser cannot drift.
+
+- `read` returns numbered lines so `edit` has stable anchors. Binary files are refused.
+- `edit` replaces an exact string. It detects the file's EOL and BOM once, matches against a
+  normalized copy, and restores the original on write. Paths are data, never shell strings.
+- `bash` spawns the platform shell with an argument array, never `shell: true`, so nothing in a
+  command string can be reinterpreted as a flag.
+- `list` walks with `lstat` and never descends into symlinks or junctions, so Windows cycles
+  cannot trap it.
+
+## Context and compaction
+
+Server-reported input tokens are the truth about history size. Before the first report, tokens
+are estimated at 4 characters per token.
+
+The budget is `auto_compact_token_limit` when present, otherwise `context_window` minus headroom.
+Over budget, the oldest whole items are dropped, cutting only at item boundaries so a
+`tool_round` is never split. The event that fires reports how many items went. Truncation only.
+No summarization model call in v1.
+
+## CLI
+
+`morse "task"` runs one task. `morse` opens a session. Flags: `--model <substring>`,
+`--think <level>` validated against the model's advertised levels, `--models` prints the live
+catalog. Slash commands are `/reset` and `/exit`.
+
+First Ctrl+C aborts the active run, which cancels the fetch and kills an in-flight bash child.
+A second Ctrl+C within a second exits. Committed history stays valid through an interrupt.
+
+The renderer switches on the event union exhaustively, with a `never` check, so a new event type
+is a compile error in the CLI rather than a silently ignored line.
+
+## Verification units
+
+Each unit ends in a real proof, not a proxy.
+
+1. Auth and catalog: read the real file, refresh when stale, list the real catalog.
+2. Provider: one live streamed turn against the real endpoint.
+3. Tools: real files, real shell, real CRLF file, real junction.
+4. Loop: a full turn with a tool call and a tool result, against a recorded fixture.
+5. CLI: a real session in a real terminal.
+6. End to end: a real task on a real repo, completed by the agent.
+
+## Alternatives rejected
+
+- **Event-stream core** (a `run()` generator of domain events). Rejected as the base. It leaks the
+  provider seam into public API, pushes model selection and tool assembly to the caller, keeps raw
+  JSON arguments in the domain history, and splits ownership of the transcript between core and
+  consumer.
+- **Provider injection** (`new Agent({ provider })`). One provider exists by product definition, so
+  the interface is speculative and invalid combinations become representable.
+- **Functional core with threaded history.** The caller would learn to arrange auth, wiring, and
+  compaction, which is the complexity this design hides.
+- **Stepper API** (`step()` in a caller-driven loop). Loop policy leaks into every caller.
+
+## Open questions
+
+- Does the backend require replaying reasoning items when `store: false`? One live capture settles
+  it. The type carries the payload either way.
+- Is `prompt_cache_key` honored per conversation?
+- Does the refresh grant rotate the refresh token? Handled both ways, but the write path deserves a
+  real test.
+- Which catalog entry wins the default? `priority` was not captured in the probe.

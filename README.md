@@ -2,7 +2,7 @@
 
 A 4-tool coding agent harness in TypeScript. pi-agent style loop, four tools (`read`, `edit`, `bash`, `list`), OpenAI Codex backend authenticated with your ChatGPT login.
 
-Status: scaffold. Design doc and implementation pending.
+Status: scaffold plus design. See `docs/design.md` for the contract.
 
 ## Layout
 
