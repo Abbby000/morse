@@ -14,6 +14,7 @@ import { createRecorder, replayFile } from "./record";
 import { createApprover } from "./approve";
 import { startCliHotReload } from "./hot";
 import { session, style } from "./session";
+import { startTui } from "./tui/app";
 
 type Options = {
   model?: string;
@@ -22,6 +23,7 @@ type Options = {
   yes: boolean;
   reasoning: boolean;
   watch: boolean;
+  classic: boolean;
   record?: string;
   replay?: string;
   task: string;
@@ -33,6 +35,7 @@ function parseArgs(argv: readonly string[]): Options {
     yes: false,
     reasoning: false,
     watch: false,
+    classic: false,
     task: "",
   };
   const words: string[] = [];
@@ -77,6 +80,10 @@ function parseArgs(argv: readonly string[]): Options {
     }
     if (arg === "--watch" || arg === "-w") {
       options.watch = true;
+      continue;
+    }
+    if (arg === "--classic") {
+      options.classic = true;
       continue;
     }
     words.push(arg);
@@ -126,39 +133,78 @@ function ensureReader(): Interface {
   return sessionState.reader;
 }
 
-const approve = createApprover({
-  yes: options.yes,
-  allowed: new Set<string>(),
-  ask: (prompt) => ensureReader().question(prompt),
-});
-
-const agent = createAgent({
-  model: options.model,
-  reasoning: options.effort ? { effort: options.effort } : undefined,
-  approve,
-});
-
 const recorder = options.record
   ? createRecorder(options.record, options.task === "")
   : null;
 
-if (options.task) {
-  const onEvent = recorder
-    ? (event: AgentEvent) => {
-        emit(event);
-        recorder(event);
-      }
-    : emit;
-  try {
-    const result = await agent.run(options.task, { onEvent });
-    process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
-  } finally {
-    sessionState.reader?.close();
-  }
+const canUseTui =
+  !options.classic &&
+  !options.task &&
+  stdout.isTTY === true &&
+  stdin.isTTY === true;
+
+if (canUseTui) {
+  const approvalBridge: {
+    request?: (request: { command: string; cwd: string }) => Promise<boolean>;
+  } = {};
+  const approve = createApprover({
+    yes: options.yes,
+    allowedPatterns: new Set<string>(),
+    ask: async () => "n",
+  });
+  const tuiApprove = async (request: { command: string; cwd: string }) => {
+    if (options.yes) return true;
+    return approvalBridge.request
+      ? approvalBridge.request(request)
+      : approve(request as any);
+  };
+  const agent = createAgent({
+    model: options.model,
+    reasoning: options.effort ? { effort: options.effort } : undefined,
+    approve: tuiApprove,
+  });
+  await startTui({
+    agent,
+    model: options.model ?? "default",
+    effort: options.effort,
+    cwd: process.cwd(),
+    watch: options.watch,
+    recordPath: options.record,
+    recorder,
+    reasoning: options.reasoning,
+    approvalBridge,
+  } as any);
 } else {
-  try {
-    await repl(agent, ensureReader(), recorder);
-  } finally {
-    sessionState.reader?.close();
+  const approve = createApprover({
+    yes: options.yes,
+    allowedPatterns: new Set<string>(),
+    ask: (prompt) => ensureReader().question(prompt),
+  });
+
+  const agent = createAgent({
+    model: options.model,
+    reasoning: options.effort ? { effort: options.effort } : undefined,
+    approve,
+  });
+
+  if (options.task) {
+    const onEvent = recorder
+      ? (event: AgentEvent) => {
+          emit(event);
+          recorder(event);
+        }
+      : emit;
+    try {
+      const result = await agent.run(options.task, { onEvent });
+      process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
+    } finally {
+      sessionState.reader?.close();
+    }
+  } else {
+    try {
+      await repl(agent, ensureReader(), recorder);
+    } finally {
+      sessionState.reader?.close();
+    }
   }
 }

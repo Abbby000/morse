@@ -21,6 +21,8 @@ export function render(event: AgentEvent): void {
         `${style.accent("╭─")} ${style.bold("MORSE")} ${style.dim("· working")}\n`,
       );
       break;
+    case "user_message":
+      break;
     case "reasoning_delta":
       if (session.reasoning) write(style.dim(event.text));
       break;
@@ -75,7 +77,18 @@ function resultBlock(
   const hidden = lines.length - shown.length;
   const paint = result.ok ? style.dim : style.failure;
   const body = shown
-    .map((line) => `  ${style.dim(`${FRAME} ${BRANCH}`)}  ${paint(line)}`)
+    .map((line) => {
+      const text = typeof line === "string" ? line : line.text;
+      const linePaint =
+        typeof line === "string"
+          ? paint
+          : line.tone === "failure"
+            ? style.failure
+            : line.tone === "success"
+              ? ((style as any).success ?? style.accent)
+              : style.dim;
+      return `  ${style.dim(`${FRAME} ${BRANCH}`)}  ${linePaint(text)}`;
+    })
     .join("\n");
   const more =
     hidden > 0

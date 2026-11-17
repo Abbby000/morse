@@ -6,6 +6,9 @@
     "morse": "./src/main.ts"
   },
   "dependencies": {
-    "@morse/core": "workspace:*"
+    "@morse/core": "workspace:*",
+    "@types/react": "^19.3.0",
+    "ink": "^8.0.0",
+    "react": "^19.3.1"
   }
 }

@@ -1,4 +1,14 @@
 import type { AgentEvent, ToolResult } from "@morse/core";
+import type { MarkdownStream } from "./markdown";
+
+/** How one line of tool output is painted. */
+export type Tone = "plain" | "dim" | "failure" | "success";
+
+/** A line of tool output and the color it earns. */
+export type ResultLine = {
+  text: string;
+  tone: Tone;
+};
 
 /**
  * The parts of the CLI that stay put while modules are replaced.
@@ -13,10 +23,11 @@ export type Style = {
   bold(text: string): string;
   accent(text: string): string;
   failure(text: string): string;
+  success(text: string): string;
   terminalWidth(): number;
   truncate(text: string, width: number): string;
   toolSummary(name: string, args: Record<string, unknown>): string;
-  resultLines(name: string, result: ToolResult): string[];
+  resultLines(name: string, result: ToolResult): ResultLine[];
   formatTokens(count: number): string;
 };
 
@@ -28,6 +39,7 @@ export const style: Style = {
   bold: plain,
   accent: plain,
   failure: plain,
+  success: plain,
   terminalWidth: () => 80,
   truncate: (text: string) => text,
   toolSummary: () => "",
@@ -45,4 +57,10 @@ export const session = {
   turns: 0,
   startedAt: 0,
   atLineStart: true,
+  /**
+   * The markdown state machine for the answer being streamed right now. It
+   * lives here because a reloaded renderer must not lose the half-printed
+   * answer.
+   */
+  markdown: null as MarkdownStream | null,
 };

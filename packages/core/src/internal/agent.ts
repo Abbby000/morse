@@ -36,6 +36,8 @@ import {
 export type Agent = {
   run(prompt: string, options?: RunOptions): Promise<RunResult>;
   reset(): void;
+  /** Continue an earlier conversation from a reconstructed history. */
+  resume(items: readonly HistoryItem[]): void;
 };
 
 const DEFAULT_MAX_TURNS = 200;
@@ -199,6 +201,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
       try {
         if (!tokens || !model) await ensureReady();
         history.push({ role: "user", text: prompt });
+        onEvent?.({ type: "user_message", text: prompt });
         onEvent?.({ type: "run_start" });
         const startedAt = Date.now();
 
@@ -282,6 +285,12 @@ export function createAgent(config: AgentConfig = {}): Agent {
     reset() {
       if (running) throw new Error("cannot reset while the agent is running");
       history = [];
+      tracker.reset();
+      cacheKey = crypto.randomUUID();
+    },
+    resume(items: readonly HistoryItem[]) {
+      if (running) throw new Error("cannot resume while the agent is running");
+      history = [...items];
       tracker.reset();
       cacheKey = crypto.randomUUID();
     },

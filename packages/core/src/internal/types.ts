@@ -54,6 +54,7 @@ export type ToolCallInfo = {
 };
 
 export type AgentEvent =
+  | { type: "user_message"; text: string }
   | { type: "run_start" }
   | { type: "reasoning_delta"; text: string }
   | { type: "assistant_text_delta"; text: string }

@@ -1,5 +1,6 @@
 import type { Interface } from "node:readline/promises";
 import { MorseError, type Agent, type AgentEvent } from "@morse/core";
+import { readRecording } from "./resume";
 import { session, style } from "./session";
 
 export async function repl(
@@ -37,8 +38,43 @@ export async function repl(
       if (line === "/exit") return;
       if (line === "/help") {
         process.stdout.write(
-          `${style.dim("  /reset  clear conversation\n  /help   show this help\n  /exit   quit\n")}\n`,
+          `${style.dim(
+            "  /reset          clear conversation\n  /resume <file>  continue a recorded session\n  /help           show this help\n  /exit           quit\n",
+          )}\n`,
         );
+        continue;
+      }
+      if (line === "/resume" || line.startsWith("/resume ")) {
+        const argument = unquote(line.slice("/resume".length).trim());
+        if (argument === "") {
+          process.stdout.write(
+            `${style.dim("  usage: /resume <file.jsonl>")}\n`,
+          );
+          continue;
+        }
+        try {
+          const recording = await readRecording(argument);
+          agent.resume(recording.items);
+          const notes: string[] = [];
+          if (recording.droppedCalls > 0) {
+            notes.push(
+              `${recording.droppedCalls} unfinished tool call dropped`,
+            );
+          }
+          if (recording.unknownTypes.length > 0) {
+            notes.push(`ignored ${recording.unknownTypes.join(", ")}`);
+          }
+          const suffix = notes.length > 0 ? ` · ${notes.join(" · ")}` : "";
+          process.stdout.write(
+            `${style.dim(
+              `  resumed ${recording.items.length} items from ${argument}${suffix}`,
+            )}\n`,
+          );
+        } catch (error) {
+          process.stderr.write(
+            `${error instanceof Error ? error.message : String(error)}\n`,
+          );
+        }
         continue;
       }
       if (line === "/reset") {
@@ -69,4 +105,12 @@ export async function repl(
   } finally {
     process.off("SIGINT", onInterrupt);
   }
+}
+
+/** A path with spaces can be quoted, so the quotes come off again. */
+function unquote(value: string): string {
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    return value.slice(1, -1);
+  }
+  return value;
 }

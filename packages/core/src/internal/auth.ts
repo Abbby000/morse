@@ -11,6 +11,15 @@ export type TokenSource = {
   invalidate(): Promise<void>;
 };
 
+export type TokenSourceOptions = {
+  /**
+   * Overrides the OAuth token endpoint. The default is the real one; a test
+   * points it at a local server so the refresh grant can be observed without
+   * touching the user's live Codex login.
+   */
+  tokenUrl?: string;
+};
+
 type AuthTokens = {
   id_token?: string;
   access_token?: string;
@@ -33,7 +42,11 @@ type TokenSet = {
   expiresAt: number;
 };
 
-export function createTokenSource(authFile: AbsolutePath): TokenSource {
+export function createTokenSource(
+  authFile: AbsolutePath,
+  options: TokenSourceOptions = {},
+): TokenSource {
+  const tokenUrl = options.tokenUrl ?? OAUTH_TOKEN_URL;
   let cached: TokenSet | null = null;
   let inflight: Promise<TokenSet> | null = null;
 
@@ -116,7 +129,7 @@ export function createTokenSource(authFile: AbsolutePath): TokenSource {
     }
     let response: Response;
     try {
-      response = await fetch(OAUTH_TOKEN_URL, {
+      response = await fetch(tokenUrl, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -137,11 +150,19 @@ export function createTokenSource(authFile: AbsolutePath): TokenSource {
         `Codex token refresh failed (${response.status}). Run "codex login" once.`,
       );
     }
-    const body = (await response.json()) as {
+    let body: {
       access_token?: string;
       refresh_token?: string;
       expires_in?: number;
     };
+    try {
+      body = (await response.json()) as typeof body;
+    } catch (cause) {
+      throw new MorseError(
+        "auth",
+        `Codex token refresh returned a malformed response: ${String(cause)}`,
+      );
+    }
     if (!body.access_token) {
       throw new MorseError(
         "auth",

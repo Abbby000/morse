@@ -6,6 +6,7 @@ export type {
   AgentConfig,
   AgentEvent,
   ApprovalRequest,
+  HistoryItem,
   RunOptions,
   RunResult,
   StopReason,
