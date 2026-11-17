@@ -1,107 +1,77 @@
 # morse
 
-A 4-tool coding agent harness in TypeScript. A pi-agent style loop, four tools (`read`, `edit`,
-`bash`, `list`), and the OpenAI Codex backend authenticated with your existing ChatGPT login.
+A coding agent that runs in your terminal. It uses the OpenAI Codex backend with your existing ChatGPT login and has four tools: `read`, `edit`, `bash`, and `list`.
 
-See `docs/design.md` for the contract and the measurements behind it.
+## Install
 
-## Requirements
+You need [Bun](https://bun.sh) 1.4 or newer and a Codex login. Run `codex login` once if you have not already.
 
-- [Bun](https://bun.sh) 1.4 or newer.
-- A Codex login. Run `codex login` once. The harness reads `%USERPROFILE%\.codex\auth.json`,
-  refreshes the token when it is stale, and writes back only when the provider rotates it.
-
-## Layout
-
-- `packages/core` (`@morse/core`) — the agent loop, the Codex OAuth token source, the model
-  catalog, the stream-only provider, compaction, and the four tools.
-- `packages/cli` (`@morse/cli`, bin `morse`) — the terminal session, built only on core's public
-  API. The package `exports` map keeps core internals unimportable, so the boundary is enforced by
-  the resolver.
-
-## Installing it globally
+Install the CLI from this repo.
 
 ```
 cd packages/cli
 bun link
+cd ../..
+bun link @morse/cli
 ```
 
-Then, from any project, `bun link @morse/cli`. That puts `morse` in `~/.bun/bin`, which needs to be on
-your PATH. After that, `morse` runs in any directory and works on the files there, the same way `codex`
-does. The linked build always runs your current source, so there is nothing to rebuild after an edit.
+That puts `morse` on your PATH through `~/.bun/bin`. The linked build runs your current source, so edits take effect without a rebuild.
 
-## Using it
+## Run
 
 ```
-morse "fix the failing test in src/parse.test.ts"   # one task
-morse                                               # interactive session
-morse --models                                      # the live catalog for your account
+morse "fix the failing test in src/parse.test.ts"
+morse
+morse --models
 morse --model luna --think high "add a test for the parser"
 morse --record session.jsonl "add a test for the parser"
-morse --replay session.jsonl                        # re-render a recorded session, no model call
-morse --reasoning "add a test for the parser"       # show the model's reasoning
+morse --replay session.jsonl
+morse --reasoning "explain this change"
 ```
 
-In the session, `/reset` starts a fresh conversation and `/exit` leaves. The first Ctrl+C aborts
-the running task and the second exits.
+Without a task, `morse` opens an interactive session in a TTY. Pass `--classic` for the append-only renderer instead. A task runs once and exits.
 
-The output is a stable transcript: one line per tool with the argument you care about, a dim
-summary of what it produced, the answer, and a status line with the turn count, token use, and
-elapsed time. Nothing is redrawn, so scrolling back always shows the real history.
+Flags:
 
-When a session grows past the model's context window, the harness summarizes the older part into a
-handover note instead of dropping it, so the agent keeps the facts it needs and the paths it
-touched.
+| Flag                  | Meaning                                                 |
+| --------------------- | ------------------------------------------------------- |
+| `--model <substring>` | Pick a model from the live catalog.                     |
+| `--think <level>`     | Set reasoning effort. Valid levels come from the model. |
+| `--models`            | Print the catalog for your account and exit.            |
+| `--reasoning`         | Show the model's reasoning.                             |
+| `--record <file>`     | Write each event to a JSONL file.                       |
+| `--replay <file>`     | Re-render a recording without calling the model.        |
+| `--yes`               | Allow commands without asking.                          |
+| `--watch`             | Swap changed code into the running session.             |
+| `--classic`           | Use the append-only renderer.                           |
 
-## Font
+In the classic session, `/reset` clears the conversation, `/resume <file>` continues a recording, `/help` lists commands, and `/exit` quits. The interactive TUI supports `/reset`, `/help`, and `/exit`. The first Ctrl+C aborts the active task.
 
-morse is drawn for Geist Mono. Every glyph it renders is verified against the font, because a
-missing glyph becomes a tofu box and quietly breaks the layout.
-
-```
-bun run scripts/check-font.ts          # verify the installed Geist Mono
-bun run scripts/check-font.ts other.ttf # verify any other font
-```
-
-Get Geist Mono from <https://vercel.com/font>, install it, and point your terminal at it. The font
-is installed per user on Windows, under `%LOCALAPPDATA%\Microsoft\Windows\Fonts`. A WezTerm config
-and a VS Code terminal setting are in the README of this repository's setup notes.
+Commands on a long session are summarized when the context fills, so the agent keeps facts from earlier turns.
 
 ## Approvals
 
-`morse` asks before running any command that can execute code. A command runs on its own only when
-every segment of it is a known read-only command, so `ls`, `cat`, and `grep` never prompt, while
-`bun`, `node`, `python`, `git`, and anything else ask first. Chained commands are checked segment
-by segment, so `ls && rm -rf dist` still asks.
+Commands that can execute code ask before they run. Read-only commands such as `ls`, `cat`, and `grep` run without asking. `bun`, `node`, `python`, `git`, and other commands ask first. Chained commands are checked segment by segment, so `ls && rm -rf dist` still asks.
 
-When it asks, you can allow the command once, allow that exact command for the rest of the session,
-or deny it. A denied command is reported back to the model, so it can pick a different approach
-instead of retrying. `--yes` allows everything, for a run you trust.
+You can allow a command once, allow it for the session, or deny it. In classic mode, session approvals match a command pattern such as `bun test`, so variants with different arguments do not ask again. A denial goes back to the model so it can try another approach. Use `--yes` only for runs you trust.
 
-## Hot reload
+Nothing is sandboxed. Tools run with your own permissions.
 
-`morse --watch` watches the sources of both packages and swaps in whatever changed, without
-restarting the session and without losing the conversation.
+## Development
 
-- Change the prompt, a tool, the provider, the model catalog, or the renderer. The new code is in
-  effect from the next turn.
-- The renderer is replaced, never restarted. The turn count, the timing, and the transcript stay
-  exactly where they were, and nothing on screen is redrawn.
-- A file that fails to load is reported and the code that is already running stays in place.
-- The compiled `morse.exe` has no sources to watch, so the flag reports that and does nothing.
+| Command                          | Does                                                   |
+| -------------------------------- | ------------------------------------------------------ |
+| `bun run check`                  | Type-check all packages.                               |
+| `bun run test`                   | Run the tests.                                         |
+| `bun run fmt`                    | Format all files.                                      |
+| `bun run dev`                    | Run the CLI in watch mode.                             |
+| `bun run build`                  | Compile to `dist/morse.exe`.                           |
+| `bun run scripts/verify-auth.ts` | Check auth and the model catalog against your account. |
 
-## Commands
+`lefthook.yml` runs the type check, tests, formatter, and a 50 KB file-size gate on every commit.
 
-| Command                          | Does                                                      |
-| -------------------------------- | --------------------------------------------------------- |
-| `bun run check`                  | Type-check all packages (`bun check`, all cores)          |
-| `bun run fmt`                    | Format everything (`bun fmt --write`)                     |
-| `bun run test`                   | Run tests (`bun test`)                                    |
-| `bun run dev`                    | Run the CLI under watch mode                              |
-| `bun run build`                  | Compile the CLI to `dist/morse.exe`                       |
-| `bun run scripts/verify-auth.ts` | Prove auth and the model catalog against the real account |
+## Layout
 
-## Gates
+`packages/core` (`@morse/core`) owns the agent loop, Codex auth, the model catalog, the streaming provider, compaction, and the tools. `packages/cli` (`@morse/cli`) owns the terminal sessions and renderers. Core's `exports` map exposes only the public API, so the CLI cannot import internals.
 
-`lefthook.yml` runs on every commit and blocks it when a check fails: type errors, failing tests,
-format drift, and any staged file over 50KB.
+`docs/design.md` records the design decisions and the measurements behind them. The audit, implementation status, and remediation plan are in `docs/architecture-audit.md`, `docs/implementation-status.md`, and `docs/remediation-plan.md`.
