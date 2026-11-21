@@ -28,6 +28,8 @@ export type TurnRequest = {
   signal: AbortSignal;
   /** Overrides the Codex backend, used by the offline loop test. */
   baseUrl?: string;
+  /** Replaces the stream-stall watchdog timeout, used by tests. */
+  stallMs?: number;
   onDelta: (delta: { kind: "text" | "reasoning"; text: string }) => void;
 };
 
@@ -39,6 +41,9 @@ export type TurnOutput = {
 };
 
 type WireItem = Record<string, unknown>;
+
+/** No event on the stream for this long means the connection hung. */
+const STREAM_STALL_MS = 120_000;
 
 export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
   const body = {
@@ -61,8 +66,33 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
     prompt_cache_key: request.cacheKey,
   };
 
+  // The user's signal and the stall watchdog share one stream signal.
+  const stream = new AbortController();
+  if (request.signal.aborted) stream.abort(request.signal.reason);
+  request.signal.addEventListener(
+    "abort",
+    () => stream.abort(request.signal.reason),
+    { once: true },
+  );
+  let stalled = false;
+  let stallTimer: ReturnType<typeof setTimeout> | null = null;
+  const resetStall = (): void => {
+    if (stallTimer !== null) clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      stalled = true;
+      stream.abort();
+    }, request.stallMs ?? STREAM_STALL_MS);
+  };
+  const stopStall = (): void => {
+    if (stallTimer !== null) {
+      clearTimeout(stallTimer);
+      stallTimer = null;
+    }
+  };
+
   let response: Response;
   try {
+    resetStall();
     response = await fetch(`${request.baseUrl ?? CODEX_BASE_URL}/responses`, {
       method: "POST",
       headers: {
@@ -72,26 +102,31 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
         "ChatGPT-Account-ID": request.account,
       },
       body: JSON.stringify(body),
-      signal: request.signal,
+      signal: stream.signal,
     });
   } catch (cause) {
-    if (request.signal.aborted) {
+    stopStall();
+    if (stalled || request.signal.aborted) {
       throw new MorseError("cancelled", "Codex request aborted.");
     }
     throw new MorseError("network", `Codex request failed: ${String(cause)}`);
   }
+  resetStall();
 
   if (response.status === 401) {
+    stopStall();
     throw new MorseError("auth", "Codex rejected the access token.");
   }
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
+    stopStall();
     throw new MorseError(
       "provider",
       `Codex request failed (${response.status})${detail ? `: ${detail.slice(0, 300)}` : ""}`,
     );
   }
   if (!response.body) {
+    stopStall();
     throw new MorseError("provider", "Codex returned an empty response body");
   }
 
@@ -102,6 +137,7 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
 
   try {
     for await (const frame of parseSse(response.body)) {
+      resetStall();
       const event = decodeEvent(frame.data);
       if (!event) continue;
       switch (event.type) {
@@ -141,10 +177,12 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
       }
     }
   } catch (cause) {
-    if (request.signal.aborted) {
+    if (stalled || request.signal.aborted) {
       throw new MorseError("cancelled", "Codex request aborted.");
     }
     throw cause;
+  } finally {
+    stopStall();
   }
 
   return { text, calls, continuation, usage };

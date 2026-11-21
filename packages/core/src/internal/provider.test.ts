@@ -198,3 +198,32 @@ test("tool call arguments that are a JSON object come through as parsed args", a
     server.stop(true);
   }
 });
+
+test("a stream that stalls past the watchdog aborts as cancelled", async () => {
+  const stalled = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(
+        new TextEncoder().encode(
+          `data: ${JSON.stringify({ type: "response.output_text.delta", delta: "partial" })}\n\n`,
+        ),
+      );
+      // The stream then stalls without ever closing.
+    },
+  });
+  const server = Bun.serve({
+    port: 0,
+    fetch: () => new Response(stalled),
+  });
+
+  try {
+    const error = await captureError(() =>
+      requestTurn({
+        ...makeRequest(`http://localhost:${server.port}/backend-api/codex`),
+        stallMs: 50,
+      }),
+    );
+    expect(error.kind).toBe("cancelled");
+  } finally {
+    server.stop(true);
+  }
+});

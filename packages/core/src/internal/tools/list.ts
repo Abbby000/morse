@@ -1,7 +1,7 @@
-import { lstat, readdir, realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { Tool } from "../types";
+import type { FileSystem } from "../../ports/fs";
+import { resolveInside } from "./paths";
 
 const ListArgsSchema = z.strictObject({
   path: z.string().min(1).optional(),
@@ -27,13 +27,15 @@ export const listTool: Tool<ListArgs> = {
     "List a directory as an indented tree, directories before files. Symlinks and Windows junctions are listed but never followed, so the walk cannot loop. depth caps how many levels below the target are listed (default 3). Entries whose name starts with a dot are skipped unless includeHidden is true.",
   schema: ListArgsSchema,
   async execute(args, ctx) {
-    const target = resolve(ctx.cwd, args.path ?? ".");
+    const resolved = await resolveInside(ctx.cwd, args.path ?? ".");
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    const target = resolved.path;
     const depth = args.depth ?? DEFAULT_DEPTH;
     const includeHidden = args.includeHidden ?? false;
 
     const lines: string[] = [];
     try {
-      const root = await lstat(target);
+      const root = await ctx.fs.lstat(target);
       if (root.isSymbolicLink()) {
         return {
           ok: false,
@@ -43,7 +45,15 @@ export const listTool: Tool<ListArgs> = {
       if (!root.isDirectory()) {
         return { ok: false, error: `${target} is not a directory.` };
       }
-      await walk(target, 0, depth - 1, includeHidden, lines, new Set<string>());
+      await walk(
+        ctx.fs,
+        target,
+        0,
+        depth - 1,
+        includeHidden,
+        lines,
+        new Set<string>(),
+      );
     } catch (cause) {
       return { ok: false, error: describeFsError(cause, target) };
     }
@@ -63,6 +73,7 @@ export const listTool: Tool<ListArgs> = {
 };
 
 async function walk(
+  fs: FileSystem,
   dir: string,
   level: number,
   maxLevel: number,
@@ -72,17 +83,17 @@ async function walk(
 ): Promise<void> {
   if (level > maxLevel) return;
 
-  const real = await realpath(dir).catch(() => null);
+  const real = await fs.realpath(dir).catch(() => null);
   if (real === null) return;
   if (visited.has(real)) return;
   visited.add(real);
 
-  const names = await readdir(dir);
+  const names = await fs.readdir(dir);
   const entries: Entry[] = [];
   for (const name of names) {
     if (!includeHidden && name.startsWith(".")) continue;
-    const full = join(dir, name);
-    const stat = await lstat(full).catch(() => null);
+    const full = fs.join(dir, name);
+    const stat = await fs.lstat(full).catch(() => null);
     if (stat === null) continue;
     entries.push({
       name,
@@ -109,6 +120,7 @@ async function walk(
     if (entry.isDirectory) {
       lines.push(`${indent}${entry.name}/`);
       await walk(
+        fs,
         entry.full,
         level + 1,
         maxLevel,

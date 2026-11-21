@@ -166,9 +166,11 @@ Server-reported input tokens are the truth about history size. Before the first 
 are estimated at 4 characters per token.
 
 The budget is `auto_compact_token_limit` when present, otherwise `context_window` minus headroom.
-Over budget, the oldest whole items are dropped, cutting only at item boundaries so a
-`tool_round` is never split. The event that fires reports how many items went. Truncation only.
-No summarization model call in v1.
+Over budget, the oldest whole groups are dropped — a group is one user message plus everything
+the model did in answer to it — so a `tool_round` is never split. A low-effort, tool-free model
+call then turns the dropped groups into a `summary` item (`agent.ts` `summarize`); if that call
+fails, the dropped groups are discarded outright. The event that fires reports how many items
+were removed.
 
 ## CLI
 
@@ -247,8 +249,13 @@ two copies of itself and two readers on one terminal. Hot reload here is an in-p
   provider seam into public API, pushes model selection and tool assembly to the caller, keeps raw
   JSON arguments in the domain history, and splits ownership of the transcript between core and
   consumer.
-- **Provider injection** (`new Agent({ provider })`). One provider exists by product definition, so
-  the interface is speculative and invalid combinations become representable.
+- **Provider injection** (`new Agent({ provider })`). Reversed as a standing decision: the
+  original rejection said one provider existed by product definition, so the interface was
+  speculative and invalid combinations became representable. That premise no longer holds — the
+  port is already extractable from the provider-neutral `TurnRequest`/`TurnOutput`
+  (`core/src/ports/model.ts`), and `createAgent` accepts it via `Deps.model` (`types.ts:64`,
+  `agent.ts:63-65`) — and a real second adapter or an embedded host needs it to exist. The
+  reversal is deliberate, not a workaround; the original rationale is kept as history.
 - **Functional core with threaded history.** The caller would learn to arrange auth, wiring, and
   compaction, which is the complexity this design hides.
 - **Stepper API** (`step()` in a caller-driven loop). Loop policy leaks into every caller.

@@ -16,12 +16,16 @@ import {
   type ShellKind,
 } from "./platform";
 import { runToolIn, toolDefinitions } from "./tools/index";
+import { nodeFileSystem } from "../ports/node-fs";
+import { spawnCommandRunner } from "../ports/node-runner";
+import type { ModelProvider } from "../ports/model";
 import {
   absolutePath,
   type AbsolutePath,
   type AccountId,
   type AgentConfig,
   type AgentEvent,
+  type Deps,
   type HistoryItem,
   type RunOptions,
   type RunResult,
@@ -42,11 +46,33 @@ export type Agent = {
 
 const DEFAULT_MAX_TURNS = 200;
 
+/** Identical tool calls this many times in a row are tolerated; the next is refused. */
+const MAX_REPEATED_CALLS = 3;
+
+const TRANSIENT_RETRIES = 3;
+const TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [500, 1_000, 2_000];
+
 export function createAgent(config: AgentConfig = {}): Agent {
   const cwd: AbsolutePath = absolutePath(config.cwd ?? process.cwd());
   const shell: ShellKind = resolveShell();
   const maxTurns = config.maxTurns ?? DEFAULT_MAX_TURNS;
-  const approve = config.approve ?? (async () => false);
+
+  // Every default points at today's implementation: the Codex wire adapter,
+  // the Codex login, the node:fs adapter, the spawn-based runner, and the
+  // default deny-all approval gate.
+  const deps: Deps = {
+    model: config.deps?.model ?? defaultModelProvider(),
+    credentials:
+      config.deps?.credentials ??
+      createTokenSource(
+        config.authFile ? absolutePath(config.authFile) : defaultAuthFile(),
+      ),
+    fs: config.deps?.fs ?? nodeFileSystem(),
+    shell: config.deps?.shell ?? spawnCommandRunner(),
+    approval: config.deps?.approval ?? {
+      approve: config.approve ?? (async () => false),
+    },
+  };
 
   let schemas: readonly ToolSchema[] = [];
   let toolsVersion = -1;
@@ -72,11 +98,8 @@ export function createAgent(config: AgentConfig = {}): Agent {
   const tracker = createContextTracker();
 
   async function ensureReady(): Promise<void> {
-    const source = createTokenSource(
-      config.authFile ? absolutePath(config.authFile) : defaultAuthFile(),
-    );
     const catalog = await hot.fetchModels(
-      source,
+      deps.credentials,
       CLIENT_VERSION,
       config.baseUrl,
     );
@@ -84,7 +107,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
     const addendum = config.extraInstructions
       ? `\n\n${config.extraInstructions}`
       : "";
-    tokens = source;
+    tokens = deps.credentials;
     model = chosen;
     instructions = `${hot.instructions(shell)}${addendum}`;
   }
@@ -96,7 +119,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
     onEvent: ((event: AgentEvent) => void) | undefined,
   ): Promise<TurnOutput> {
     const current = model as ModelInfo;
-    return hot.requestTurn({
+    return deps.model.streamTurn({
       history,
       model: { slug: current.slug },
       effort: config.reasoning?.effort ?? "high",
@@ -121,16 +144,33 @@ export function createAgent(config: AgentConfig = {}): Agent {
     onEvent: ((event: AgentEvent) => void) | undefined,
   ): Promise<TurnOutput> {
     const source = tokens as TokenSource;
-    const { bearer, account } = await source.access();
-    try {
-      return await requestOnce(bearer, account, signal, onEvent);
-    } catch (error) {
-      if (error instanceof MorseError && error.kind === "auth") {
-        await source.invalidate();
-        const retry = await source.access();
-        return await requestOnce(retry.bearer, retry.account, signal, onEvent);
+    let attempt = 0;
+    for (;;) {
+      try {
+        const { bearer, account } = await source.access();
+        return await requestOnce(bearer, account, signal, onEvent);
+      } catch (error) {
+        if (error instanceof MorseError && error.kind === "auth") {
+          await source.invalidate();
+          const retry = await source.access();
+          return await requestOnce(
+            retry.bearer,
+            retry.account,
+            signal,
+            onEvent,
+          );
+        }
+        if (
+          error instanceof MorseError &&
+          isTransient(error) &&
+          attempt < TRANSIENT_RETRIES
+        ) {
+          attempt += 1;
+          await sleep(TRANSIENT_RETRY_DELAYS_MS[attempt - 1] ?? 0, signal);
+          continue;
+        }
+        throw error;
       }
-      throw error;
     }
   }
 
@@ -163,7 +203,14 @@ export function createAgent(config: AgentConfig = {}): Agent {
         error: `invalid arguments: ${call.argsError}`,
       });
     }
-    const context: ToolContext = { cwd, shell, signal, approve };
+    const context: ToolContext = {
+      cwd,
+      shell,
+      signal,
+      approve: (request) => deps.approval.approve(request),
+      fs: deps.fs,
+      runner: deps.shell,
+    };
     return runToolIn(hot.tools, call.name, call.args, context);
   }
 
@@ -180,7 +227,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
     const current = model as ModelInfo;
     try {
       const { bearer, account } = await source.access();
-      const output = await hot.requestTurn({
+      const output = await deps.model.streamTurn({
         history: [
           {
             role: "user",
@@ -224,6 +271,8 @@ export function createAgent(config: AgentConfig = {}): Agent {
         onEvent?.({ type: "user_message", text: prompt });
         onEvent?.({ type: "run_start" });
         const startedAt = Date.now();
+        let lastSignature: string | null = null;
+        let repeated = 0;
 
         for (let turnIndex = 0; turnIndex < maxTurns; turnIndex += 1) {
           const budget = contextBudget(model as ModelInfo);
@@ -256,6 +305,9 @@ export function createAgent(config: AgentConfig = {}): Agent {
           }
 
           const output = await turn(signal, onEvent);
+          if (signal.aborted) {
+            throw new MorseError("cancelled", "run aborted");
+          }
           usage.inputTokens += output.usage.inputTokens;
           usage.outputTokens += output.usage.outputTokens;
           tracker.record(output.usage);
@@ -288,11 +340,26 @@ export function createAgent(config: AgentConfig = {}): Agent {
             if (signal.aborted) {
               throw new MorseError("cancelled", "run aborted");
             }
+            const signature = callSignature(call);
+            if (signature === lastSignature) repeated += 1;
+            else {
+              lastSignature = signature;
+              repeated = 1;
+            }
             const info = preview(call);
+            const result: ToolResult =
+              repeated > MAX_REPEATED_CALLS
+                ? {
+                    ok: false,
+                    error: `the same tool call was requested ${repeated} times in a row; you are likely stuck in a loop. Change approach or ask the user what to do next.`,
+                  }
+                : await dispatch(call, signal);
             onEvent?.({ type: "tool_call", call: info });
-            const result = await dispatch(call, signal);
             onEvent?.({ type: "tool_result", call: info, result });
             history.push({ kind: "tool_round", call, result });
+            if (signal.aborted) {
+              throw new MorseError("cancelled", "run aborted");
+            }
           }
         }
 
@@ -329,4 +396,62 @@ function preview(call: ToolCall): ToolCallInfo {
     name: call.name,
     args: "args" in call ? call.args : { error: call.argsError },
   };
+}
+
+/** The default model backend: today's `hot.requestTurn`, read at call time. */
+function defaultModelProvider(): ModelProvider {
+  return {
+    streamTurn: (request) => hot.requestTurn(request),
+  };
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      resolve();
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/** Transient failures worth one retry: drops, 5xx, and 429s. */
+function isTransient(error: MorseError): boolean {
+  if (error.kind === "network") return true;
+  if (error.kind === "provider") {
+    const match = /\((\d{3})\)/.exec(error.message);
+    const status = match === null ? 0 : Number(match[1]);
+    return status === 429 || status >= 500;
+  }
+  return false;
+}
+
+/** A stable identity for a call, so repeated requests compare equal. */
+function callSignature(call: ToolCall): string {
+  if (!("args" in call)) return `${call.name}\u0000${call.argsError}`;
+  return `${call.name}\u0000${stableStringify(call.args)}`;
+}
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+  }
+  if (value !== null && typeof value === "object") {
+    const entries = Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map(
+        (key) =>
+          `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`,
+      );
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
 }

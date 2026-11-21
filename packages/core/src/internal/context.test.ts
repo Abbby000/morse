@@ -50,3 +50,16 @@ test("digest reports what happened, including tool outcomes", () => {
   expect(text).toContain("user: first");
   expect(text).toContain("tool read: output of first");
 });
+
+test("the newest group is kept even when it alone exceeds the budget", () => {
+  const history: HistoryItem[] = [
+    ...exchange("first"),
+    { role: "user", text: "the new task" },
+  ];
+  const plan = planCompaction(history, 1);
+  expect(plan).not.toBeNull();
+  expect(plan!.keep).toEqual([{ role: "user", text: "the new task" }]);
+  expect(
+    plan!.drop.some((item) => !("kind" in item) && item.text === "first"),
+  ).toBe(true);
+});

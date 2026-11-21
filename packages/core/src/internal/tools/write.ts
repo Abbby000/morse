@@ -1,7 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { z } from "zod";
-import type { Tool } from "../types";
+import type { Tool, ToolContext } from "../types";
+import { resolveInside } from "./paths";
 import {
   BINARY_PROBE_BYTES,
   describeFsError,
@@ -34,19 +33,20 @@ export const writeTool: Tool<WriteArgs> = {
 
     for (let index = 0; index < args.files.length; index += 1) {
       const file = args.files[index]!;
-      const target = resolve(ctx.cwd, file.path);
-      const style = await existingStyle(target);
+      const resolved = await resolveInside(ctx.cwd, file.path);
+      if (!resolved.ok) return { ok: false, error: resolved.error };
+      const target = resolved.path;
+      const style = await existingStyle(ctx, target);
       if ("error" in style) return style;
 
       try {
-        await writeFile(
+        await ctx.fs.writeFile(
           target,
           restoreText(
             file.content.replace(/\r\n/g, "\n"),
             style.eol,
             style.hadBom,
           ),
-          "utf8",
         );
       } catch (cause) {
         return { ok: false, error: describeFsError(cause, target) };
@@ -64,13 +64,14 @@ export const writeTool: Tool<WriteArgs> = {
 
 /** Reads the line endings and byte-order mark to preserve, or a missing file's defaults. */
 async function existingStyle(
+  ctx: ToolContext,
   target: string,
 ): Promise<
   { eol: "\r\n" | "\n"; hadBom: boolean } | { ok: false; error: string }
 > {
   let bytes: Buffer;
   try {
-    bytes = await readFile(target);
+    bytes = await ctx.fs.readFile(target);
   } catch (cause) {
     const code = (cause as NodeJS.ErrnoException | undefined)?.code;
     if (code === "ENOENT") return { eol: "\n", hadBom: false };

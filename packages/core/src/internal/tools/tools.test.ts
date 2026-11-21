@@ -14,12 +14,16 @@ import { absolutePath } from "../types";
 import type { ShellKind } from "../platform";
 import { MorseError } from "../errors";
 import { runTool, TOOLS, toolDefinitions, toolNames } from "./index";
+import { resolveInside } from "./paths";
+import { nodeFileSystem } from "../../ports/node-fs";
+import { spawnCommandRunner } from "../../ports/node-runner";
 import type { ToolContext } from "../types";
 
 const GIT_BIN = "C:\\Program Files\\Git\\bin";
 
 let root = "";
 let loopPath = "";
+let outsidePath = "";
 
 function context(shell: ShellKind = "powershell"): ToolContext {
   return {
@@ -27,6 +31,8 @@ function context(shell: ShellKind = "powershell"): ToolContext {
     shell,
     signal: new AbortController().signal,
     approve: async () => true,
+    fs: nodeFileSystem(),
+    runner: spawnCommandRunner(),
   };
 }
 
@@ -39,6 +45,8 @@ afterAll(async () => {
     await unlink(loopPath).catch(() => undefined);
   }
   if (root !== "") await rm(root, { recursive: true, force: true });
+  if (outsidePath !== "")
+    await rm(outsidePath, { recursive: true, force: true });
 });
 
 describe("read", () => {
@@ -311,6 +319,112 @@ describe("write", () => {
   });
 });
 
+describe("path containment", () => {
+  test("rejects an empty path", async () => {
+    const result = await resolveInside(root, "");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("must not be empty");
+    expect(result.error).toContain(root);
+  });
+
+  test("rejects a .. escape", async () => {
+    const result = await runTool("read", { path: "../secret.txt" }, context());
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("outside the working directory");
+    expect(result.error).toContain(root);
+  });
+
+  test("rejects an absolute path outside the working directory", async () => {
+    outsidePath = await mkdtemp(join(tmpdir(), "morse-outside-"));
+    const secret = join(outsidePath, "secret.txt");
+    await writeFile(secret, "secret\n", "utf8");
+
+    const result = await runTool("read", { path: secret }, context());
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("outside the working directory");
+    expect(result.error).toContain(root);
+  });
+
+  test("allows an absolute path inside the working directory", async () => {
+    const target = join(root, "absolute-inside.txt");
+    await writeFile(target, "inside\n", "utf8");
+
+    const result = await runTool("read", { path: target }, context());
+
+    expect(result.ok).toBe(true);
+  });
+
+  test("allows a new file inside the working directory", async () => {
+    const relative = await runTool(
+      "write",
+      { files: [{ path: "new-inside.txt", content: "ok\n" }] },
+      context(),
+    );
+    expect(relative.ok).toBe(true);
+
+    const absolute = join(root, "new-absolute-inside.txt");
+    const result = await runTool(
+      "write",
+      { files: [{ path: absolute, content: "ok\n" }] },
+      context(),
+    );
+    expect(result.ok).toBe(true);
+    expect(existsSync(absolute)).toBe(true);
+  });
+
+  test("rejects a symlink or junction that points outside", async () => {
+    outsidePath = await mkdtemp(join(tmpdir(), "morse-outside-link-"));
+    await writeFile(join(outsidePath, "secret.txt"), "secret\n", "utf8");
+    const link = join(root, "escape");
+    try {
+      await symlink(
+        outsidePath,
+        link,
+        process.platform === "win32" ? "junction" : "dir",
+      );
+    } catch {
+      return;
+    }
+
+    const throughLink = await runTool(
+      "read",
+      { path: "escape/secret.txt" },
+      context(),
+    );
+    expect(throughLink.ok).toBe(false);
+    if (!throughLink.ok)
+      expect(throughLink.error).toContain("outside the working directory");
+
+    const throughNewFile = await runTool(
+      "write",
+      { files: [{ path: "escape/new.txt", content: "x\n" }] },
+      context(),
+    );
+    expect(throughNewFile.ok).toBe(false);
+    expect(existsSync(join(outsidePath, "new.txt"))).toBe(false);
+  });
+
+  test("compares paths case-insensitively on win32", async () => {
+    if (process.platform !== "win32") return;
+    const target = join(root, "case-inside.txt");
+    await writeFile(target, "case\n", "utf8");
+
+    const result = await runTool(
+      "read",
+      { path: target.toUpperCase() },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+  });
+});
+
 describe("bash", () => {
   test("runs a command and reports exit code 0", async () => {
     const result = await runTool(
@@ -369,6 +483,8 @@ describe("bash", () => {
       shell: "powershell",
       signal: controller.signal,
       approve: async () => true,
+      fs: nodeFileSystem(),
+      runner: spawnCommandRunner(),
     };
     const started = Date.now();
     setTimeout(() => controller.abort(), 250);

@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { z } from "zod";
 import type { Tool } from "../types";
+import { resolveInside } from "./paths";
 import {
   BINARY_PROBE_BYTES,
   describeFsError,
@@ -25,11 +24,13 @@ export const readTool: Tool<ReadArgs> = {
     "Read a text file and return it with line numbers, one line per row, formatted as `   12| the line text`. The line number is the stable anchor for edit. Relative paths resolve against the working directory. Binary files are refused instead of dumped as bytes. Use offset and limit to page through a large file.",
   schema: ReadArgsSchema,
   async execute(args, ctx) {
-    const target = resolve(ctx.cwd, args.path);
+    const resolved = await resolveInside(ctx.cwd, args.path);
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    const target = resolved.path;
 
     let bytes: Buffer;
     try {
-      bytes = await readFile(target);
+      bytes = await ctx.fs.readFile(target);
     } catch (cause) {
       return { ok: false, error: describeFsError(cause, target) };
     }

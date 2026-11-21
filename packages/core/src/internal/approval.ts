@@ -1,10 +1,11 @@
 /**
  * Decides whether a shell command needs a human to approve it.
  *
- * The rule is deliberately blunt. A command is auto-approved only when every
- * segment of it is a known read-only command. Interpreters and version
- * control tools can execute arbitrary code, so they always ask, even when the
- * command looks harmless.
+ * Deny by default. A command is auto-approved only when every segment is a
+ * known read-only command with no flag that writes, and the command contains
+ * no unquoted redirect or substitution. Anything the parser cannot understand
+ * asks. Interpreters and version control tools can execute arbitrary code, so
+ * they always ask, even when the command looks harmless.
  */
 import type { ApprovalRequest } from "./types";
 
@@ -25,7 +26,6 @@ const READ_ONLY_COMMANDS = new Set([
   "dirname",
   "du",
   "echo",
-  "env",
   "fd",
   "file",
   "find",
@@ -53,13 +53,90 @@ const READ_ONLY_COMMANDS = new Set([
   "xxd",
 ]);
 
-const OPERATORS = ["&&", "||", "|", ";", "\n"];
+const MUTATING_COMMANDS = new Set([
+  "chmod",
+  "chown",
+  "cp",
+  "dd",
+  "mkdir",
+  "mv",
+  "rm",
+  "tee",
+  "touch",
+  "truncate",
+  "xargs",
+]);
+
+const WRAPPER_COMMANDS = new Set([
+  "builtin",
+  "command",
+  "doas",
+  "env",
+  "exec",
+  "nice",
+  "nohup",
+  "sudo",
+  "time",
+]);
+
+/** Longer operators first, so `&&` is not read as two `&` and `|&` as a pipe. */
+const SPLIT_OPERATORS = ["&&", "||", "|&", "|", ";", "\n", "&"] as const;
+
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+
+const FIND_WRITE_FLAGS = new Set([
+  "-delete",
+  "-exec",
+  "-execdir",
+  "-ok",
+  "-okdir",
+  "-fls",
+  "-fprint",
+  "-fprint0",
+  "-fprintf",
+]);
+
+type Scan = {
+  segments: string[];
+  /** An unquoted redirect or substitution runs something the allowlist cannot see. */
+  unsafe: boolean;
+  /** An unclosed quote or a trailing backslash means the parser lost the text. */
+  unterminated: boolean;
+};
 
 /** Splits a command into the parts the shell would run separately. */
 export function splitSegments(command: string): string[] {
+  return scan(command).segments;
+}
+
+export function needsApproval(command: string): boolean {
+  const { segments, unsafe, unterminated } = scan(command.trim());
+  if (unsafe || unterminated || segments.length === 0) return true;
+
+  return segments.some((segment) => {
+    const found = commandOf(segment);
+    if (found === null) return true;
+    if (found.qualified) return true;
+    if (MUTATING_COMMANDS.has(found.word)) return true;
+    if (!READ_ONLY_COMMANDS.has(found.word)) return true;
+
+    const writes = MUTATING_FLAGS[found.word];
+    return writes !== undefined && found.args.some(writes);
+  });
+}
+
+function scan(command: string): Scan {
   const segments: string[] = [];
   let current = "";
   let quote: '"' | "'" | null = null;
+  let unsafe = false;
+  let unterminated = false;
+
+  const push = () => {
+    const segment = current.trim();
+    if (segment.length > 0) segments.push(segment);
+    current = "";
+  };
 
   for (let index = 0; index < command.length; index += 1) {
     const char = command[index]!;
@@ -74,45 +151,112 @@ export function splitSegments(command: string): string[] {
       current += char;
       continue;
     }
-    if (char === "\\" && index + 1 < command.length) {
+    if (char === "\\") {
+      if (index + 1 >= command.length) {
+        unterminated = true;
+        break;
+      }
       current += char + command[index + 1]!;
       index += 1;
       continue;
     }
 
-    const operator = OPERATORS.find((candidate) =>
+    if (char === ">" || char === "`") unsafe = true;
+    if (char === "<" && command[index + 1] === "(") unsafe = true;
+    if (char === "$" && command[index + 1] === "(") unsafe = true;
+
+    const operator = SPLIT_OPERATORS.find((candidate) =>
       command.startsWith(candidate, index),
     );
-    if (operator) {
-      if (current.trim().length > 0) segments.push(current.trim());
-      current = "";
+    if (operator !== undefined) {
+      push();
       index += operator.length - 1;
       continue;
     }
     current += char;
   }
-  if (current.trim().length > 0) segments.push(current.trim());
-  return segments;
+
+  if (quote !== null) unterminated = true;
+  push();
+  return { segments, unsafe, unterminated };
 }
 
-/** The command word of a segment, skipping leading environment assignments. */
-function commandWord(segment: string): string {
-  const words = segment.split(/\s+/).filter((word) => word.length > 0);
-  for (const word of words) {
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) continue;
-    if (word.includes("=") && !word.startsWith("-")) continue;
-    return word.replace(/^["']|["']$/g, "");
+type Command = {
+  word: string;
+  args: string[];
+  /** A path-qualified command such as `./ls` is not trusted by its name alone. */
+  qualified: boolean;
+};
+
+/**
+ * The command a segment actually runs, after stripping leading assignments and
+ * wrapper commands. Returns null when nothing is left to classify.
+ */
+function commandOf(segment: string): Command | null {
+  const tokens = tokenize(segment);
+  let index = 0;
+
+  for (;;) {
+    while (index < tokens.length && ENV_ASSIGNMENT.test(tokens[index]!))
+      index += 1;
+
+    const token = tokens[index];
+    if (token === undefined) return null;
+
+    const base = baseName(token);
+    if (!WRAPPER_COMMANDS.has(base)) {
+      return {
+        word: base,
+        args: tokens.slice(index + 1),
+        qualified: token !== base,
+      };
+    }
+
+    index += 1;
+    // A wrapper's own flags belong to the wrapper. A flag that takes a value
+    // leaves its value as the next word, which then asks instead of guessing.
+    while (index < tokens.length && tokens[index]!.startsWith("-")) index += 1;
   }
-  return "";
 }
 
-export function needsApproval(command: string): boolean {
-  const segments = splitSegments(command);
-  if (segments.length === 0) return true;
-  return segments.some((segment) => {
-    const word = commandWord(segment);
-    if (word.length === 0) return true;
-    const base = word.split("/").pop() ?? word;
-    return !READ_ONLY_COMMANDS.has(base.toLowerCase());
-  });
+function tokenize(segment: string): string[] {
+  const words = segment.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+  return words.map(stripQuotes);
 }
+
+function stripQuotes(word: string): string {
+  if (word.length < 2) return word;
+  const first = word[0];
+  const last = word[word.length - 1];
+  if ((first === '"' && last === '"') || (first === "'" && last === "'"))
+    return word.slice(1, -1);
+  return word;
+}
+
+function baseName(word: string): string {
+  const parts = word.split(/[\\/]/);
+  return (parts[parts.length - 1] ?? word).toLowerCase();
+}
+
+type FlagCheck = (token: string) => boolean;
+
+/** A short option, alone or in a cluster, such as `-i`, `-i.bak`, or `-ni`. */
+function shortFlag(letter: string): FlagCheck {
+  return (token) =>
+    token.length > 1 &&
+    token[0] === "-" &&
+    token[1] !== "-" &&
+    token.slice(1).includes(letter);
+}
+
+const MUTATING_FLAGS: Record<string, FlagCheck> = {
+  sed: (token) =>
+    token === "--in-place" ||
+    token.startsWith("--in-place=") ||
+    shortFlag("i")(token),
+  find: (token) => FIND_WRITE_FLAGS.has(token),
+  sort: (token) =>
+    token === "--output" ||
+    token.startsWith("--output=") ||
+    shortFlag("o")(token),
+};

@@ -31,3 +31,100 @@ test("a leading environment assignment is not the command", () => {
   expect(needsApproval("FOO=bar ls")).toBe(false);
   expect(needsApproval("FOO=bar rm -rf x")).toBe(true);
 });
+
+test("a redirect outside quotes always asks", () => {
+  expect(needsApproval("echo hi > out.txt")).toBe(true);
+  expect(needsApproval("echo hi >> out.txt")).toBe(true);
+  expect(needsApproval("awk '{print}' a.txt > out.txt")).toBe(true);
+  expect(needsApproval("cat <(echo hi)")).toBe(true);
+  expect(needsApproval("cat >(tee out.txt)")).toBe(true);
+  expect(needsApproval("echo $(date)")).toBe(true);
+  expect(needsApproval("echo `date`")).toBe(true);
+});
+
+test("a redirect inside quotes is just text", () => {
+  expect(needsApproval(`echo "a > b"`)).toBe(false);
+  expect(needsApproval("echo 'a > b'")).toBe(false);
+  expect(needsApproval(`grep ">" file.txt`)).toBe(false);
+});
+
+test("mutating flags on an allowlisted command ask", () => {
+  expect(needsApproval("sed -i 's/a/b/' file")).toBe(true);
+  expect(needsApproval("sed -i.bak 's/a/b/' file")).toBe(true);
+  expect(needsApproval("sed -ni 's/a/b/p' file")).toBe(true);
+  expect(needsApproval("sed --in-place 's/a/b/' file")).toBe(true);
+  expect(needsApproval("find . -delete")).toBe(true);
+  expect(needsApproval("find . -exec rm {} \\;")).toBe(true);
+  expect(needsApproval("find . -execdir rm {} \\;")).toBe(true);
+  expect(needsApproval("find . -ok rm {} \\;")).toBe(true);
+  expect(needsApproval("find . -okdir rm {} \\;")).toBe(true);
+  expect(needsApproval("sort -o out.txt in.txt")).toBe(true);
+  expect(needsApproval("sort --output=out.txt in.txt")).toBe(true);
+});
+
+test("an allowlisted command without a mutating flag still runs", () => {
+  expect(needsApproval("sed 's/i/x/' file")).toBe(false);
+  expect(needsApproval("find . -name '*.ts'")).toBe(false);
+  expect(needsApproval("sort -k1,1 in.txt")).toBe(false);
+  expect(needsApproval("awk '{print}' a.txt")).toBe(false);
+});
+
+test("commands that write files always ask", () => {
+  for (const command of [
+    "tee out.txt",
+    "dd if=a of=b",
+    "truncate -s 0 f",
+    "xargs rm",
+    "rm -rf dist",
+    "mv a b",
+    "cp a b",
+    "touch f",
+    "mkdir d",
+    "chmod +x f",
+    "chown me f",
+  ]) {
+    expect(needsApproval(command)).toBe(true);
+  }
+});
+
+test("wrapper commands are stripped before classifying", () => {
+  expect(needsApproval("env rm -rf dist")).toBe(true);
+  expect(needsApproval("env FOO=bar rm -rf dist")).toBe(true);
+  expect(needsApproval("env FOO=bar ls")).toBe(false);
+  expect(needsApproval("nice ls")).toBe(false);
+  expect(needsApproval("time ls")).toBe(false);
+  expect(needsApproval("nohup rm -rf dist")).toBe(true);
+  expect(needsApproval("command rm -rf dist")).toBe(true);
+  expect(needsApproval("builtin rm -rf dist")).toBe(true);
+  expect(needsApproval("exec rm -rf dist")).toBe(true);
+  expect(needsApproval("sudo rm -rf dist")).toBe(true);
+  expect(needsApproval("doas rm -rf dist")).toBe(true);
+  expect(needsApproval("/usr/bin/env ls")).toBe(false);
+});
+
+test("a wrapper that wraps nothing asks", () => {
+  expect(needsApproval("env")).toBe(true);
+  expect(needsApproval("sudo")).toBe(true);
+  expect(needsApproval("sudo env")).toBe(true);
+  expect(needsApproval("FOO=bar")).toBe(true);
+});
+
+test("empty or unparseable input asks", () => {
+  expect(needsApproval("")).toBe(true);
+  expect(needsApproval("   ")).toBe(true);
+  expect(needsApproval(`echo "unterminated`)).toBe(true);
+  expect(needsApproval("echo 'unterminated")).toBe(true);
+  expect(needsApproval("echo trailing \\")).toBe(true);
+});
+
+test("a single ampersand separates commands", () => {
+  expect(needsApproval("ls & rm -rf dist")).toBe(true);
+  expect(needsApproval("ls &")).toBe(false);
+  expect(splitSegments("ls & cat b")).toEqual(["ls", "cat b"]);
+  expect(splitSegments("ls |& cat b")).toEqual(["ls", "cat b"]);
+});
+
+test("a path-qualified command is not trusted by name alone", () => {
+  expect(needsApproval("./ls")).toBe(true);
+  expect(needsApproval("dist/cat file")).toBe(true);
+});

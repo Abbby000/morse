@@ -1,5 +1,10 @@
 import type { z } from "zod";
 import type { ShellKind } from "./platform";
+import type { ApprovalGate } from "../ports/approval";
+import type { CredentialSource } from "../ports/credentials";
+import type { FileSystem } from "../ports/fs";
+import type { ModelProvider } from "../ports/model";
+import type { CommandRunner } from "../ports/runner";
 
 export type AbsolutePath = string & { readonly __absolute: unique symbol };
 
@@ -45,6 +50,28 @@ export type ToolContext = {
   signal: AbortSignal;
   /** Asks the human whether a command may run. Resolving false denies it. */
   approve: (request: ApprovalRequest) => Promise<boolean>;
+  /** Filesystem the file tools read and write through. */
+  fs: FileSystem;
+  /** Runs the shell command of the `bash` tool. */
+  runner: CommandRunner;
+};
+
+/**
+ * The capabilities `createAgent` wires from outside. Every field has a
+ * default pointing at today's implementation; hosts inject their own where
+ * they need different ones.
+ */
+export type Deps = {
+  /** The model backend; today's Codex Responses adapter. */
+  model: ModelProvider;
+  /** Bearer-token source; today's Codex login. */
+  credentials: CredentialSource;
+  /** Filesystem for the file tools; today's `node:fs/promises` adapter. */
+  fs: FileSystem;
+  /** Shell command runner; today's spawn-based runner. */
+  shell: CommandRunner;
+  /** Approval gate; today's default denies everything. */
+  approval: ApprovalGate;
 };
 
 export type ToolCallInfo = {
@@ -94,6 +121,8 @@ export type AgentConfig = {
   baseUrl?: string;
   /** Decides whether a command may run. Without one, anything that is not a known read-only command is denied. */
   approve?: (request: ApprovalRequest) => Promise<boolean>;
+  /** Injects capabilities with today's implementations as defaults. */
+  deps?: Partial<Deps>;
 };
 
 export type Tool<A = unknown> = {
