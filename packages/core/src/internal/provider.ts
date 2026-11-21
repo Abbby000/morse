@@ -75,6 +75,9 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
       signal: request.signal,
     });
   } catch (cause) {
+    if (request.signal.aborted) {
+      throw new MorseError("cancelled", "Codex request aborted.");
+    }
     throw new MorseError("network", `Codex request failed: ${String(cause)}`);
   }
 
@@ -97,44 +100,51 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
   const continuation: OpaqueReasoning[] = [];
   let usage: Usage = { inputTokens: 0, outputTokens: 0 };
 
-  for await (const frame of parseSse(response.body)) {
-    const event = decodeEvent(frame.data);
-    if (!event) continue;
-    switch (event.type) {
-      case "response.output_text.delta": {
-        const delta = readString(event, "delta");
-        text += delta;
-        request.onDelta({ kind: "text", text: delta });
-        break;
-      }
-      case "response.reasoning_summary_text.delta": {
-        const delta = readString(event, "delta");
-        request.onDelta({ kind: "reasoning", text: delta });
-        break;
-      }
-      case "response.output_item.done": {
-        const item = event.item as WireItem;
-        const kind = typeof item.type === "string" ? item.type : "";
-        if (kind === "function_call") {
-          calls.push(toToolCall(item));
-        } else if (kind === "reasoning") {
-          continuation.push(item);
-        } else if (kind === "message") {
-          const message = messageText(item);
-          if (message.length > text.length) {
-            text = message;
-          }
+  try {
+    for await (const frame of parseSse(response.body)) {
+      const event = decodeEvent(frame.data);
+      if (!event) continue;
+      switch (event.type) {
+        case "response.output_text.delta": {
+          const delta = readString(event, "delta");
+          text += delta;
+          request.onDelta({ kind: "text", text: delta });
+          break;
         }
-        break;
+        case "response.reasoning_summary_text.delta": {
+          const delta = readString(event, "delta");
+          request.onDelta({ kind: "reasoning", text: delta });
+          break;
+        }
+        case "response.output_item.done": {
+          const item = event.item as WireItem;
+          const kind = typeof item.type === "string" ? item.type : "";
+          if (kind === "function_call") {
+            calls.push(toToolCall(item));
+          } else if (kind === "reasoning") {
+            continuation.push(item);
+          } else if (kind === "message") {
+            const message = messageText(item);
+            if (message.length > text.length) {
+              text = message;
+            }
+          }
+          break;
+        }
+        case "response.completed":
+          usage = readUsage(event.response);
+          break;
+        case "response.failed":
+          throw new MorseError("provider", readFailure(event.response));
+        default:
+          break;
       }
-      case "response.completed":
-        usage = readUsage(event.response);
-        break;
-      case "response.failed":
-        throw new MorseError("provider", readFailure(event.response));
-      default:
-        break;
     }
+  } catch (cause) {
+    if (request.signal.aborted) {
+      throw new MorseError("cancelled", "Codex request aborted.");
+    }
+    throw cause;
   }
 
   return { text, calls, continuation, usage };

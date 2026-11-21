@@ -3,7 +3,10 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAgent } from "./agent";
+import { MorseError } from "./errors";
 import { hot } from "./hot";
+import { requestTurn } from "./provider";
+import type { AccountId } from "./types";
 
 function fakeToken(expiresInSeconds: number): string {
   const header = Buffer.from(JSON.stringify({ alg: "none" })).toString(
@@ -226,4 +229,161 @@ test("the agent calls the provider through the hot slot, so a reloaded provider 
     hot.requestTurn = original;
     server.stop(true);
   }
+});
+
+test("a run that hits the turn limit still returns the last answer", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  await writeFile(join(workspace, "note.txt"), "hello\n");
+  const authFile = join(workspace, "auth.json");
+  await writeFile(
+    authFile,
+    JSON.stringify({
+      auth_mode: "chatgpt",
+      tokens: {
+        access_token: fakeToken(3600),
+        refresh_token: "unused",
+        account_id: "acct_test",
+      },
+    }),
+  );
+
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
+      return sse([
+        { type: "response.output_text.delta", delta: "partial answer" },
+        {
+          type: "response.output_item.done",
+          item: {
+            type: "function_call",
+            call_id: "call_1",
+            name: "read",
+            arguments: JSON.stringify({ path: "note.txt" }),
+          },
+        },
+        {
+          type: "response.completed",
+          response: { usage: { input_tokens: 10, output_tokens: 5 } },
+        },
+      ]);
+    },
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      authFile,
+      baseUrl: `http://localhost:${server.port}/backend-api/codex`,
+      reasoning: { effort: "low" },
+      maxTurns: 1,
+    });
+    const result = await agent.run("read note.txt");
+    expect(result.stopReason).toBe("turn_limit");
+    expect(result.text).toBe("partial answer");
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("a run that cannot compact still returns the last answer", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  await writeFile(join(workspace, "note.txt"), "hello\n");
+  const authFile = join(workspace, "auth.json");
+  await writeFile(
+    authFile,
+    JSON.stringify({
+      auth_mode: "chatgpt",
+      tokens: {
+        access_token: fakeToken(3600),
+        refresh_token: "unused",
+        account_id: "acct_test",
+      },
+    }),
+  );
+
+  const smallCatalog = {
+    models: [{ ...CATALOG.models[0]!, context_window: 100 }],
+  };
+
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/models")) return Response.json(smallCatalog);
+      return sse([
+        { type: "response.output_text.delta", delta: "partial answer" },
+        {
+          type: "response.output_item.done",
+          item: {
+            type: "function_call",
+            call_id: "call_1",
+            name: "read",
+            arguments: JSON.stringify({ path: "note.txt" }),
+          },
+        },
+        {
+          type: "response.completed",
+          response: { usage: { input_tokens: 1000, output_tokens: 5 } },
+        },
+      ]);
+    },
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      authFile,
+      baseUrl: `http://localhost:${server.port}/backend-api/codex`,
+      reasoning: { effort: "low" },
+      maxTurns: 2,
+    });
+    const result = await agent.run("read note.txt");
+    expect(result.stopReason).toBe("context_limit");
+    expect(result.text).toBe("partial answer");
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("an aborted run stops as cancelled, not as a network error", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const agent = createAgent({ cwd: workspace });
+  const controller = new AbortController();
+  controller.abort();
+  let caught: unknown;
+  try {
+    await agent.run("hello", { signal: controller.signal });
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(MorseError);
+  expect((caught as MorseError).kind).toBe("cancelled");
+});
+
+test("an aborted provider call throws cancelled", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let caught: unknown;
+  try {
+    await requestTurn({
+      history: [],
+      model: { slug: "test-model" },
+      effort: "low",
+      summaries: false,
+      tools: [],
+      instructions: "",
+      cacheKey: "test",
+      bearer: "token",
+      account: "acct_test" as AccountId,
+      signal: controller.signal,
+      baseUrl: "http://127.0.0.1:1/responses",
+      onDelta: () => {},
+    });
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(MorseError);
+  expect((caught as MorseError).kind).toBe("cancelled");
 });

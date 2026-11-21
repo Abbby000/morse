@@ -141,6 +141,21 @@ export function createAgent(config: AgentConfig = {}): Agent {
     return Math.min(100, Math.round((used / budget) * 100));
   }
 
+  /** The last thing the model said, so a stopped run still has an answer. */
+  function lastAssistantText(): string {
+    for (let index = history.length - 1; index >= 0; index -= 1) {
+      const item = history[index]!;
+      if (
+        !("kind" in item) &&
+        item.role === "assistant" &&
+        item.text.length > 0
+      ) {
+        return item.text;
+      }
+    }
+    return "";
+  }
+
   function dispatch(call: ToolCall, signal: AbortSignal): Promise<ToolResult> {
     if (!("args" in call)) {
       return Promise.resolve({
@@ -186,7 +201,9 @@ export function createAgent(config: AgentConfig = {}): Agent {
       });
       const text = output.text.trim();
       return text.length > 0 ? text : null;
-    } catch {
+    } catch (cause) {
+      if (cause instanceof MorseError && cause.kind === "cancelled")
+        throw cause;
       return null;
     }
   }
@@ -199,6 +216,9 @@ export function createAgent(config: AgentConfig = {}): Agent {
       const onEvent = options.onEvent;
       const usage: Usage = { inputTokens: 0, outputTokens: 0 };
       try {
+        if (signal.aborted) {
+          throw new MorseError("cancelled", "run aborted");
+        }
         if (!tokens || !model) await ensureReady();
         history.push({ role: "user", text: prompt });
         onEvent?.({ type: "user_message", text: prompt });
@@ -222,7 +242,11 @@ export function createAgent(config: AgentConfig = {}): Agent {
                 model: (model as ModelInfo).slug,
                 contextPercent: contextPercent(),
               });
-              return { text: "", stopReason: "context_limit", usage };
+              return {
+                text: lastAssistantText(),
+                stopReason: "context_limit",
+                usage,
+              };
             }
             const summary = await summarize(plan.drop, signal);
             history = summary
@@ -261,6 +285,9 @@ export function createAgent(config: AgentConfig = {}): Agent {
           }
 
           for (const call of output.calls) {
+            if (signal.aborted) {
+              throw new MorseError("cancelled", "run aborted");
+            }
             const info = preview(call);
             onEvent?.({ type: "tool_call", call: info });
             const result = await dispatch(call, signal);
@@ -277,7 +304,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
           model: (model as ModelInfo).slug,
           contextPercent: contextPercent(),
         });
-        return { text: "", stopReason: "turn_limit", usage };
+        return { text: lastAssistantText(), stopReason: "turn_limit", usage };
       } finally {
         running = false;
       }
