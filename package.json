@@ -7,13 +7,15 @@
   ],
   "scripts": {
     "check": "bun check",
-    "fmt": "bun fmt --write",
+    "fmt": "bun fmt --no-script",
     "test": "bun test",
     "dev": "bun run packages/cli/src/main.ts --watch",
     "build": "bun build --compile packages/cli/src/main.ts --outfile dist/morse.exe",
-    "dup": "jscpd"
+    "dup": "jscpd",
+    "boundaries": "bun scripts/check-boundaries.ts"
   },
   "devDependencies": {
+    "@morse/ui": "workspace:*",
     "@types/bun": "^1.4.4",
     "jscpd": "^5.4.3",
     "lefthook": "^2.2.2",

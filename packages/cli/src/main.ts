@@ -7,19 +7,29 @@ import {
   listModels,
   startHotReload,
   type AgentEvent,
+  type ApprovalRequest,
 } from "@morse/core";
+import type { ThemeMode } from "@morse/ui";
 import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
 import { createRecorder, replayFile } from "./record";
 import { createApprover } from "./approve";
 import { startCliHotReload } from "./hot";
 import { session, style } from "./session";
-import { startTui } from "./tui/app";
+import { startTui, type StartTuiOptions } from "./tui/app";
+import {
+  defaultAuthFilePath,
+  formatReport,
+  reportExitCode,
+  runDoctor,
+} from "./doctor";
 
 type Options = {
   model?: string;
   effort?: string;
+  theme?: ThemeMode | "auto";
   showModels: boolean;
+  doctor: boolean;
   yes: boolean;
   reasoning: boolean;
   watch: boolean;
@@ -32,6 +42,7 @@ type Options = {
 function parseArgs(argv: readonly string[]): Options {
   const options: Options = {
     showModels: false,
+    doctor: false,
     yes: false,
     reasoning: false,
     watch: false,
@@ -68,6 +79,21 @@ function parseArgs(argv: readonly string[]): Options {
     }
     if (arg === "--models") {
       options.showModels = true;
+      continue;
+    }
+    if (arg === "--doctor") {
+      options.doctor = true;
+      continue;
+    }
+    if (arg === "--theme") {
+      const value = argv[index + 1];
+      if (value === "dark" || value === "light" || value === "auto") {
+        options.theme = value;
+      } else {
+        process.stderr.write("--theme expects dark, light, or auto\n");
+        process.exit(2);
+      }
+      index += 1;
       continue;
     }
     if (arg === "--yes" || arg === "-y") {
@@ -111,6 +137,15 @@ if (options.showModels) {
     );
   }
   process.exit(0);
+}
+
+if (options.doctor) {
+  const report = await runDoctor({
+    version: "0.0.0",
+    authFile: defaultAuthFilePath(),
+  });
+  process.stdout.write(formatReport(report));
+  process.exit(reportExitCode(report));
 }
 
 const emit = (event: AgentEvent): void => session.render(event);

@@ -9,7 +9,11 @@ pre-commit:
       run: bun run test
     format:
       glob: "*.{ts,tsx,js,json,md}"
-      run: bun fmt --write {staged_files}
+      run: bun fmt --no-script {staged_files}
       stage_fixed: true
     size:
       run: bun scripts/check-size.ts {staged_files}
+    boundaries:
+      run: bun run boundaries
+    dup:
+      run: bun run dup

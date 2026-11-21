@@ -1,0 +1,105 @@
+/**
+ * Every glyph the interfaces draw, in one list.
+ *
+ * The list is the font gate's input and the doctor's checklist, so a new glyph
+ * cannot ship without a coverage check. Glyphs stay single code points with a
+ * narrow, text-presentation width; emoji-presentation characters are excluded
+ * because a terminal may draw them two cells wide and break the layout.
+ */
+
+export type GlyphSpec = {
+  readonly glyph: string;
+  readonly code: number;
+  readonly usage: string;
+};
+
+/** The plus-like spinner. Animated by the terminal renderer. */
+export const SPINNER_FRAMES = ["✻", "✽", "✢", "✶", "✳"] as const;
+
+export type SpinnerFrame = (typeof SPINNER_FRAMES)[number];
+
+export const GLYPH = Object.freeze({
+  /** Composer prompt arrow. */
+  prompt: "❯",
+  /** Tool group marker. */
+  tool: "⏵",
+  /** A call that finished well. */
+  done: "✔",
+  /** A call that failed or was denied. */
+  failed: "✘",
+  /** A call that is running, and a selected choice. */
+  active: "◉",
+  /** An unselected choice. */
+  idle: "○",
+  /** The only border the interfaces draw, top and bottom. */
+  rule: "─",
+  /** The user bubble's left bar. */
+  block: "█",
+  /** A quiet inline separator. */
+  separator: "·",
+  /** A truncated tail. */
+  ellipsis: "…",
+} as const);
+
+export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
+  ...SPINNER_FRAMES.map((glyph): GlyphSpec => ({
+    glyph,
+    code: glyph.codePointAt(0) ?? 0,
+    usage: "spinner",
+  })),
+  { glyph: GLYPH.prompt, code: 0x276f, usage: "composer prompt" },
+  { glyph: GLYPH.tool, code: 0x23f5, usage: "tool group marker" },
+  { glyph: GLYPH.done, code: 0x2714, usage: "call succeeded" },
+  { glyph: GLYPH.failed, code: 0x2718, usage: "call failed" },
+  { glyph: GLYPH.active, code: 0x25c9, usage: "call running, choice selected" },
+  { glyph: GLYPH.idle, code: 0x25cb, usage: "choice unselected" },
+  { glyph: GLYPH.rule, code: 0x2500, usage: "top and bottom rules" },
+  { glyph: GLYPH.block, code: 0x2588, usage: "user bubble bar" },
+  { glyph: GLYPH.separator, code: 0x00b7, usage: "inline separator" },
+  { glyph: GLYPH.ellipsis, code: 0x2026, usage: "truncation" },
+]);
+
+/**
+ * East Asian Wide and Fullwidth ranges, plus the emoji blocks. A code point in
+ * these ranges may occupy two cells, so it cannot be part of a fixed layout.
+ */
+function isWideCodePoint(code: number): boolean {
+  return (
+    (code >= 0x1100 && code <= 0x115f) ||
+    (code >= 0x2e80 && code <= 0xa4cf) ||
+    (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe6f) ||
+    (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6) ||
+    (code >= 0x1f300 && code <= 0x1faff) ||
+    (code >= 0x20000 && code <= 0x3fffd)
+  );
+}
+
+/**
+ * Code points that default to emoji presentation inside the narrow-looking
+ * symbol blocks. A terminal may draw these two cells wide.
+ */
+const DEFAULT_EMOJI = new Set([
+  0x231a, 0x231b, 0x23e9, 0x23ea, 0x23eb, 0x23ec, 0x23f0, 0x23f3, 0x25fd,
+  0x25fe, 0x2614, 0x2615, 0x2648, 0x2649, 0x264a, 0x264b, 0x264c, 0x264d,
+  0x264e, 0x264f, 0x2650, 0x2651, 0x2652, 0x2653, 0x267f, 0x2693, 0x26a1,
+  0x26aa, 0x26ab, 0x26bd, 0x26be, 0x26c4, 0x26c5, 0x26ce, 0x26d4, 0x26ea,
+  0x26f2, 0x26f3, 0x26f5, 0x26fa, 0x26fd, 0x2705, 0x270a, 0x270b, 0x2728,
+  0x274c, 0x274e, 0x2753, 0x2754, 0x2755, 0x2757, 0x2795, 0x2796, 0x2797,
+  0x27b0, 0x27bf, 0x2b1b, 0x2b1c, 0x2b50, 0x2b55,
+]);
+
+/**
+ * Whether a glyph is safe to draw as one cell. Exported so the gate and the
+ * tests share one rule instead of repeating it.
+ */
+export function isSingleCellGlyph(glyph: string): boolean {
+  const points = [...glyph];
+  if (points.length !== 1) return false;
+  const code = points[0]?.codePointAt(0);
+  if (code === undefined) return false;
+  if (code === 0xfe0e || code === 0xfe0f) return false;
+  return !isWideCodePoint(code) && !DEFAULT_EMOJI.has(code);
+}

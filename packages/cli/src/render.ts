@@ -77,18 +77,7 @@ function resultBlock(
   const hidden = lines.length - shown.length;
   const paint = result.ok ? style.dim : style.failure;
   const body = shown
-    .map((line) => {
-      const text = typeof line === "string" ? line : line.text;
-      const linePaint =
-        typeof line === "string"
-          ? paint
-          : line.tone === "failure"
-            ? style.failure
-            : line.tone === "success"
-              ? style.success
-              : style.dim;
-      return `  ${style.dim(`${FRAME} ${BRANCH}`)}  ${linePaint(text)}`;
-    })
+    .map((line) => `  ${style.dim(`${FRAME} ${BRANCH}`)}  ${paint(line)}`)
     .join("\n");
   const more =
     hidden > 0

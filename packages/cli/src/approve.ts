@@ -1,4 +1,4 @@
-import type { ApprovalRequest } from "@morse/core";
+import { splitSegments, type ApprovalRequest } from "@morse/core";
 
 export type Approver = (request: ApprovalRequest) => Promise<boolean>;
 
@@ -34,8 +34,6 @@ export type Approver = (request: ApprovalRequest) => Promise<boolean>;
  *     for.
  */
 
-const OPERATORS = ["&&", "||", "|", ";", "\n"];
-
 /** A word of a command, with its position in the original text. */
 type Word = { text: string; start: number; end: number };
 
@@ -46,46 +44,6 @@ function isSpace(char: string): boolean {
 /** An option is a word that starts with a dash. */
 function isOption(word: string): boolean {
   return word.startsWith("-") && word.length > 1;
-}
-
-/** Splits a command on shell operators, respecting quotes and escapes. */
-export function splitSegments(command: string): string[] {
-  const segments: string[] = [];
-  let current = "";
-  let quote: '"' | "'" | null = null;
-
-  for (let index = 0; index < command.length; index += 1) {
-    const char = command[index]!;
-
-    if (quote) {
-      current += char;
-      if (char === quote) quote = null;
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      current += char;
-      continue;
-    }
-    if (char === "\\" && index + 1 < command.length) {
-      current += char + command[index + 1]!;
-      index += 1;
-      continue;
-    }
-
-    const operator = OPERATORS.find((candidate) =>
-      command.startsWith(candidate, index),
-    );
-    if (operator) {
-      if (current.trim().length > 0) segments.push(current.trim());
-      current = "";
-      index += operator.length - 1;
-      continue;
-    }
-    current += char;
-  }
-  if (current.trim().length > 0) segments.push(current.trim());
-  return segments;
 }
 
 /** Splits text into words, keeping the quotes and the position of each word. */

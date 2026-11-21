@@ -1,6 +1,27 @@
+import {
+  ANSI,
+  fg256,
+  formatTokens,
+  resolveTheme,
+  summarizeToolArgs,
+  toolResultLines,
+  truncate,
+  type Theme,
+  type ThemeRole,
+} from "@morse/ui";
 import { colorEnabled, style } from "./session";
-import { ANSI, THEME } from "./theme";
-import type { ToolResult } from "@morse/core";
+import { themeFromEnv } from "./tui/env";
+
+/** The classic renderer's theme. `--theme` and `MORSE_THEME` both reach it. */
+const theme: Theme = resolveTheme(themeFromEnv(), {
+  colorFgBg: process.env["COLORFGBG"],
+});
+
+function role(name: ThemeRole, text: string): string {
+  return colorEnabled
+    ? `${fg256(theme.color[name].ansi256)}${text}${ANSI.reset}`
+    : text;
+}
 
 export function paint(text: string, code: string): string {
   return colorEnabled ? `${code}${text}${ANSI.reset}` : text;
@@ -15,87 +36,24 @@ export function bold(text: string): string {
 }
 
 export function accent(text: string): string {
-  return paint(text, THEME.accent.ansi);
+  return role("accent", text);
 }
 
 export function success(text: string): string {
-  return paint(text, THEME.success.ansi);
+  return role("success", text);
 }
 
 export function failure(text: string): string {
-  return paint(text, THEME.error.ansi);
+  return role("danger", text);
 }
 
 export function terminalWidth(): number {
   return process.stdout.columns ?? 80;
 }
 
-export function truncate(text: string, width: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  if (flat.length <= width) return flat;
-  return `${flat.slice(0, Math.max(0, width - 1))}…`;
-}
-
-/** The one argument worth showing for a tool, in the shape a person reads. */
-export function toolSummary(
-  name: string,
-  args: Record<string, unknown>,
-): string {
-  const path = typeof args.path === "string" ? args.path : undefined;
-  switch (name) {
-    case "read":
-    case "edit":
-      return path ?? "";
-    case "list":
-      return path ?? ".";
-    case "bash":
-      return typeof args.command === "string" ? args.command : "";
-    case "write": {
-      const files = args.files;
-      if (!Array.isArray(files)) return "";
-      return files
-        .map((file) => (file as { path?: unknown } | null)?.path)
-        .filter((path): path is string => typeof path === "string")
-        .join(", ");
-    }
-    default: {
-      const json = JSON.stringify(args);
-      return json === "{}" ? "" : json;
-    }
-  }
-}
-
-/** The lines worth showing under a tool line. */
-export function resultLines(name: string, result: ToolResult): string[] {
-  if (!result.ok) {
-    return result.error.split("\n").filter((line) => line.trim().length > 0);
-  }
-  const output = result.output;
-  switch (name) {
-    case "read": {
-      const count = output.split("\n").filter((line) => line.length > 0).length;
-      return [`${count} lines`];
-    }
-    case "edit":
-    case "write":
-      return [output];
-    case "bash": {
-      const lines = output.split("\n").filter((line) => line.trim().length > 0);
-      const last = lines[lines.length - 1] ?? "";
-      const body = lines.slice(0, -1);
-      return last.startsWith("exit code:") ? [...body, last] : lines;
-    }
-    case "list":
-      return output.split("\n").filter((line) => line.trim().length > 0);
-    default:
-      return output.split("\n").filter((line) => line.trim().length > 0);
-  }
-}
-
-export function formatTokens(count: number): string {
-  if (count < 1000) return String(count);
-  return `${(count / 1000).toFixed(1)}k`;
-}
+export { formatTokens, truncate };
+export { summarizeToolArgs as toolSummary };
+export { toolResultLines as resultLines };
 
 /**
  * Copies the current implementations into the stable slot the renderer reads.
@@ -112,8 +70,8 @@ export function installStyle(): void {
     failure,
     terminalWidth,
     truncate,
-    toolSummary,
-    resultLines,
+    toolSummary: summarizeToolArgs,
+    resultLines: toolResultLines,
     formatTokens,
   });
 }

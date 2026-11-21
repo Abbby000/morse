@@ -29,7 +29,7 @@ morse --replay session.jsonl
 morse --reasoning "explain this change"
 ```
 
-Without a task, `morse` opens an interactive session in a TTY. Pass `--classic` for the append-only renderer instead. A task runs once and exits.
+Without a task, `morse` opens an interactive session in a TTY — the Ink TUI. Pass `--classic` for the append-only renderer instead. A task runs once and exits.
 
 Flags:
 

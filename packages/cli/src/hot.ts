@@ -2,8 +2,32 @@ import { watch } from "node:fs";
 import { join } from "node:path";
 import { session } from "./session";
 
-/** The CLI modules that can be replaced while the session keeps running. */
-const SWAPPABLE = ["format.ts", "render.ts"];
+/** How each swappable module is installed. */
+type Module = Record<string, unknown>;
+type Apply = (module: Module) => boolean;
+
+const APPLY: Record<string, Apply> = {
+  "format.ts": (module) => {
+    const install = module["installStyle"] as (() => void) | undefined;
+    if (!install) return false;
+    install();
+    return true;
+  },
+  "render.ts": (module) => {
+    const next = module["render"] as typeof session.render | undefined;
+    if (!next) return false;
+    session.render = next;
+    return true;
+  },
+};
+
+/** Loads a swappable module and applies its export. */
+async function installModule(name: string, version: number): Promise<boolean> {
+  const apply = APPLY[name];
+  if (!apply) return false;
+  const module = (await import(`./${name}?v=${version}`)) as Module;
+  return apply(module);
+}
 
 const lastReloaded = new Map<string, number>();
 
@@ -47,30 +71,14 @@ export async function reloadModule(
   if (recentlyReloaded(name)) return false;
   const version = Date.now();
   const base = name.slice(name.lastIndexOf("/") + 1);
-  if (base.endsWith(".ts") && !SWAPPABLE.includes(base)) {
-    onReload(`${base} changed, restart morse to pick it up`);
+  if (!APPLY[base]) {
+    if (base.endsWith(".ts")) {
+      onReload(`${base} changed, restart morse to pick it up`);
+    }
     return false;
   }
   try {
-    if (base === "format.ts") {
-      const module = (await import(`./format.ts?v=${version}`)) as Record<
-        string,
-        unknown
-      >;
-      const install = module["installStyle"] as (() => void) | undefined;
-      if (!install) return false;
-      install();
-    } else if (base === "render.ts") {
-      const module = (await import(`./render.ts?v=${version}`)) as Record<
-        string,
-        unknown
-      >;
-      const next = module["render"] as typeof session.render | undefined;
-      if (!next) return false;
-      session.render = next;
-    } else {
-      return false;
-    }
+    if (!(await installModule(base, version))) return false;
     onReload(name);
     return true;
   } catch (cause) {

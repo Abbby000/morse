@@ -80,9 +80,9 @@ features to reach the inner one. Test there, not only in a bare terminal.
 ## What this means for morse
 
 The append-only renderer in `packages/cli/src/render.ts` already fits inline mode. The
-Ink TUI in `packages/cli/src/tui/ink-app.tsx` is a fullscreen surface, so it benefits
-most from a cell diff, a bounded frame rate, and a theme token layer. `theme.ts` is the
-start of that token layer.
+Ink TUI in `packages/cli/src/tui/shell.tsx` is a fullscreen surface, so it benefits
+most from a cell diff, a bounded frame rate, and a theme token layer. `packages/cli/src/tui/theme.tsx`
+is the start of that token layer.
 
 Before adopting a pattern, run the font gate and render a frame in the target terminal.
 A pattern that looks right in one terminal and broken in another is not done.

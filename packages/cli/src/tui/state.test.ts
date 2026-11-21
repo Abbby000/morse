@@ -1,0 +1,158 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentEvent } from "@morse/core";
+import { initialState, notice, reduce, settle } from "./state";
+
+const config = { model: "luna" };
+
+function apply(events: AgentEvent[]) {
+  return events.reduce(reduce, initialState(config));
+}
+
+describe("tui reducer", () => {
+  test("reasoning deltas build one live item", () => {
+    const state = apply([
+      { type: "run_start" },
+      { type: "reasoning_delta", text: "checking " },
+      { type: "reasoning_delta", text: "the file" },
+    ]);
+    expect(state.live).toHaveLength(1);
+    expect(state.live[0]).toMatchObject({
+      kind: "reasoning",
+      text: "checking the file",
+      streaming: true,
+    });
+  });
+
+  test("assistant text after reasoning starts a separate item", () => {
+    const state = apply([
+      { type: "reasoning_delta", text: "hmm" },
+      { type: "assistant_text_delta", text: "answer" },
+    ]);
+    expect(state.live.map((item) => item.kind)).toEqual([
+      "reasoning",
+      "assistant",
+    ]);
+  });
+
+  test("a tool call settles the text that led to it", () => {
+    const state = apply([
+      { type: "assistant_text_delta", text: "looking" },
+      { type: "tool_call", call: { name: "read", args: { path: "a.ts" } } },
+    ]);
+    expect(state.settled.map((item) => item.kind)).toEqual(["assistant"]);
+    expect(state.settled[0]).toMatchObject({ streaming: false });
+    expect(state.live.map((item) => item.kind)).toEqual(["tool"]);
+    expect(state.run.phase).toBe("tool_running");
+  });
+
+  test("a tool result lands on the matching call and clears the active id", () => {
+    const call = { name: "read", args: { path: "a.ts" } };
+    const state = apply([
+      { type: "tool_call", call },
+      { type: "tool_result", call, result: { ok: true, output: "line 1" } },
+    ]);
+    expect(state.live[0]).toMatchObject({
+      kind: "tool",
+      call: { phase: "done", result: { ok: true, output: "line 1" } },
+    });
+    expect(state.run.activeToolId).toBeUndefined();
+  });
+
+  test("a completed run collapses consecutive tools into one group", () => {
+    const state = apply([
+      { type: "tool_call", call: { name: "read", args: { path: "a.ts" } } },
+      {
+        type: "tool_result",
+        call: { name: "read", args: { path: "a.ts" } },
+        result: { ok: true, output: "a" },
+      },
+      { type: "tool_call", call: { name: "read", args: { path: "b.ts" } } },
+      {
+        type: "tool_result",
+        call: { name: "read", args: { path: "b.ts" } },
+        result: { ok: true, output: "b" },
+      },
+      {
+        type: "run_complete",
+        stopReason: "end_turn",
+        usage: { inputTokens: 10, outputTokens: 2 },
+        durationMs: 900,
+        model: "luna",
+        contextPercent: 4,
+      },
+    ]);
+    const groups = state.settled.filter((item) => item.kind === "tool_group");
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ kind: "tool_group" });
+    if (groups[0]?.kind === "tool_group")
+      expect(groups[0].calls).toHaveLength(2);
+    expect(state.live).toHaveLength(0);
+    expect(state.run.phase).toBe("completed");
+  });
+
+  test("a mixed run keeps one group item and the view splits it by intent", () => {
+    const state = apply([
+      { type: "tool_call", call: { name: "read", args: { path: "a.ts" } } },
+      {
+        type: "tool_result",
+        call: { name: "read", args: { path: "a.ts" } },
+        result: { ok: true, output: "a" },
+      },
+      { type: "tool_call", call: { name: "bash", args: { command: "ls" } } },
+      {
+        type: "tool_result",
+        call: { name: "bash", args: { command: "ls" } },
+        result: { ok: true, output: "a.ts" },
+      },
+    ]);
+    const settled = settle(state);
+    const groups = settled.settled.filter((item) => item.kind === "tool_group");
+    expect(groups).toHaveLength(1);
+    if (groups[0]?.kind === "tool_group")
+      expect(groups[0].calls.map((call) => call.info.name)).toEqual([
+        "read",
+        "bash",
+      ]);
+  });
+
+  test("an error keeps the work that led to it", () => {
+    const state = notice(
+      apply([{ type: "assistant_text_delta", text: "half an answer" }]),
+      "Interrupted",
+      "error",
+    );
+    expect(state.settled.map((item) => item.kind)).toEqual([
+      "assistant",
+      "system",
+    ]);
+    expect(state.live).toHaveLength(0);
+    expect(state.run.phase).toBe("error");
+  });
+
+  test("compaction is a settled fact", () => {
+    const state = apply([{ type: "compaction", removed: 1 }]);
+    expect(state.settled).toContainEqual(
+      expect.objectContaining({
+        kind: "system",
+        variant: "compaction",
+        text: "Compacted 1 older item.",
+      }),
+    );
+  });
+
+  test("usage accumulates turns and tokens", () => {
+    const state = apply([
+      { type: "usage", usage: { inputTokens: 10, outputTokens: 2 } },
+      { type: "usage", usage: { inputTokens: 5, outputTokens: 1 } },
+    ]);
+    expect(state.run.turns).toBe(2);
+    expect(state.run.usage).toEqual({ inputTokens: 15, outputTokens: 3 });
+  });
+
+  test("a user message is part of the permanent transcript", () => {
+    const state = apply([{ type: "user_message", text: "hi" }]);
+    expect(state.settled).toContainEqual(
+      expect.objectContaining({ kind: "user", text: "hi" }),
+    );
+  });
+});
