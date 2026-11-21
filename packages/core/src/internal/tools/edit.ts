@@ -2,23 +2,35 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
 import type { Tool } from "../types";
+import {
+  BINARY_PROBE_BYTES,
+  UTF8_BOM,
+  describeFsError,
+  detectEol,
+  looksBinary,
+  restoreText,
+  stripBom,
+} from "./textfile";
 
 const EditArgsSchema = z.strictObject({
   path: z.string().min(1),
-  oldString: z.string(),
-  newString: z.string(),
-  replaceAll: z.boolean().optional(),
+  edits: z
+    .array(
+      z.strictObject({
+        oldString: z.string(),
+        newString: z.string(),
+        replaceAll: z.boolean().optional(),
+      }),
+    )
+    .min(1),
 });
 
 type EditArgs = z.infer<typeof EditArgsSchema>;
 
-const BINARY_PROBE_BYTES = 8192;
-const UTF8_BOM = "\uFEFF";
-
 export const editTool: Tool<EditArgs> = {
   name: "edit",
   description:
-    "Replace an exact string inside a text file. The file's line endings (CRLF or LF) and byte-order mark are detected once and restored on write. oldString must match the file byte for byte and appear exactly once, unless replaceAll is true. Relative paths resolve against the working directory.",
+    "Apply one or more exact-string replacements to one text file. Each edit is matched against the file as it stands after the earlier edits. The file's line endings (CRLF or LF) and byte-order mark are detected once and restored on write. Each oldString must appear exactly once unless replaceAll is true. If any edit fails, the file is left unchanged. Relative paths resolve against the working directory.",
   schema: EditArgsSchema,
   async execute(args, ctx) {
     const target = resolve(ctx.cwd, args.path);
@@ -30,7 +42,7 @@ export const editTool: Tool<EditArgs> = {
       return { ok: false, error: describeFsError(cause, target) };
     }
 
-    if (bytes.subarray(0, BINARY_PROBE_BYTES).includes(0)) {
+    if (looksBinary(bytes)) {
       return {
         ok: false,
         error: `${target} looks binary: a NUL byte appears in the first ${BINARY_PROBE_BYTES} bytes. This tool only edits text.`,
@@ -38,66 +50,58 @@ export const editTool: Tool<EditArgs> = {
     }
 
     const raw = bytes.toString("utf8");
-    const hasBom = raw.startsWith(UTF8_BOM);
-    const body = hasBom ? raw.slice(UTF8_BOM.length) : raw;
+    const stripped = stripBom(raw);
+    const eol = detectEol(stripped.text);
+    let body = stripped.text.replace(/\r\n/g, "\n");
 
-    let oldText = args.oldString.replace(/\r\n/g, "\n");
-    if (oldText.startsWith(UTF8_BOM)) oldText = oldText.slice(UTF8_BOM.length);
-    if (oldText === "") {
-      return {
-        ok: false,
-        error:
-          "oldString must not be empty. Copy the exact text to replace, including its indentation.",
-      };
+    let replacedCount = 0;
+    for (let index = 0; index < args.edits.length; index += 1) {
+      const edit = args.edits[index]!;
+      let oldText = edit.oldString.replace(/\r\n/g, "\n");
+      if (oldText.startsWith(UTF8_BOM))
+        oldText = oldText.slice(UTF8_BOM.length);
+      if (oldText === "") {
+        return {
+          ok: false,
+          error: `edits[${index}].oldString must not be empty. Copy the exact text to replace, including its indentation.`,
+        };
+      }
+
+      const matches = countOccurrences(body, oldText);
+      if (matches === 0) {
+        return {
+          ok: false,
+          error: `edits[${index}].oldString was not found in ${target}. Read the file again and copy the exact text, including indentation and line endings.`,
+        };
+      }
+      if (matches > 1 && edit.replaceAll !== true) {
+        return {
+          ok: false,
+          error: `edits[${index}].oldString matched ${matches} times in ${target}. Include more surrounding text to make it unique, or pass replaceAll: true to replace all of them.`,
+        };
+      }
+
+      const newText = edit.newString.replace(/\r\n/g, "\n");
+      body =
+        edit.replaceAll === true
+          ? body.split(oldText).join(newText)
+          : body.replace(oldText, () => newText);
+      replacedCount += edit.replaceAll === true ? matches : 1;
     }
-
-    const eol = detectEol(body);
-    const normalized = body.replace(/\r\n/g, "\n");
-    const matches = countOccurrences(normalized, oldText);
-
-    if (matches === 0) {
-      return {
-        ok: false,
-        error: `oldString was not found in ${target}. Read the file again and copy the exact text, including indentation and line endings.`,
-      };
-    }
-
-    if (matches > 1 && args.replaceAll !== true) {
-      return {
-        ok: false,
-        error: `oldString matched ${matches} times in ${target}. Include more surrounding text to make it unique, or pass replaceAll: true to replace all of them.`,
-      };
-    }
-
-    const newText = args.newString.replace(/\r\n/g, "\n");
-    const replaced =
-      args.replaceAll === true
-        ? normalized.split(oldText).join(newText)
-        : normalized.replace(oldText, () => newText);
-    const restored =
-      eol === "\r\n" ? replaced.replace(/\n/g, "\r\n") : replaced;
 
     try {
-      await writeFile(target, (hasBom ? UTF8_BOM : "") + restored, "utf8");
+      await writeFile(target, restoreText(body, eol, stripped.hadBom), "utf8");
     } catch (cause) {
       return { ok: false, error: describeFsError(cause, target) };
     }
 
-    const replacedCount = args.replaceAll === true ? matches : 1;
+    const editWord = args.edits.length === 1 ? "edit" : "edits";
     return {
       ok: true,
-      output: `edited ${args.path} (${replacedCount} replacement${replacedCount === 1 ? "" : "s"}).`,
+      output: `edited ${args.path} (${args.edits.length} ${editWord}, ${replacedCount} replacement${replacedCount === 1 ? "" : "s"}).`,
     };
   },
 };
-
-/** CRLF wins only when it is the dominant line ending; otherwise the file is LF. */
-function detectEol(text: string): "\r\n" | "\n" {
-  const crlf = (text.match(/\r\n/g) ?? []).length;
-  if (crlf === 0) return "\n";
-  const lone = (text.match(/\n/g) ?? []).length - crlf;
-  return crlf >= lone ? "\r\n" : "\n";
-}
 
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0;
@@ -107,14 +111,4 @@ function countOccurrences(haystack: string, needle: string): number {
     index = haystack.indexOf(needle, index + needle.length);
   }
   return count;
-}
-
-function describeFsError(cause: unknown, target: string): string {
-  const code = (cause as NodeJS.ErrnoException | undefined)?.code;
-  if (code === "ENOENT") return `no such file: ${target}`;
-  if (code === "EACCES" || code === "EPERM")
-    return `permission denied: ${target}`;
-  if (code === "EISDIR") return `path is a directory, not a file: ${target}`;
-  if (cause instanceof Error) return `${target}: ${cause.message}`;
-  return `${target}: ${String(cause)}`;
 }

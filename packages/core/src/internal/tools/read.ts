@@ -2,6 +2,12 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
 import type { Tool } from "../types";
+import {
+  BINARY_PROBE_BYTES,
+  describeFsError,
+  looksBinary,
+  stripBom,
+} from "./textfile";
 
 const ReadArgsSchema = z.strictObject({
   path: z.string().min(1),
@@ -12,8 +18,6 @@ const ReadArgsSchema = z.strictObject({
 type ReadArgs = z.infer<typeof ReadArgsSchema>;
 
 const DEFAULT_LIMIT = 2000;
-const BINARY_PROBE_BYTES = 8192;
-const UTF8_BOM = "\uFEFF";
 
 export const readTool: Tool<ReadArgs> = {
   name: "read",
@@ -30,15 +34,14 @@ export const readTool: Tool<ReadArgs> = {
       return { ok: false, error: describeFsError(cause, target) };
     }
 
-    if (bytes.subarray(0, BINARY_PROBE_BYTES).includes(0)) {
+    if (looksBinary(bytes)) {
       return {
         ok: false,
         error: `${target} looks binary: a NUL byte appears in the first ${BINARY_PROBE_BYTES} bytes. This tool only reads text.`,
       };
     }
 
-    let text = bytes.toString("utf8");
-    if (text.startsWith(UTF8_BOM)) text = text.slice(UTF8_BOM.length);
+    const text = stripBom(bytes.toString("utf8")).text;
 
     const lines = splitLines(text);
     if (lines.length === 0) return { ok: true, output: `${target} is empty.` };
@@ -79,14 +82,4 @@ function splitLines(text: string): string[] {
   const parts = text.split("\n");
   if (parts[parts.length - 1] === "") parts.pop();
   return parts;
-}
-
-function describeFsError(cause: unknown, target: string): string {
-  const code = (cause as NodeJS.ErrnoException | undefined)?.code;
-  if (code === "ENOENT") return `no such file: ${target}`;
-  if (code === "EACCES" || code === "EPERM")
-    return `permission denied: ${target}`;
-  if (code === "EISDIR") return `path is a directory, not a file: ${target}`;
-  if (cause instanceof Error) return `${target}: ${cause.message}`;
-  return `${target}: ${String(cause)}`;
 }

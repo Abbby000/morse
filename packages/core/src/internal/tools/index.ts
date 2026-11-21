@@ -4,6 +4,7 @@ import { bashTool } from "./bash";
 import { editTool } from "./edit";
 import { listTool } from "./list";
 import { readTool } from "./read";
+import { writeTool } from "./write";
 import type { Tool, ToolContext, ToolResult } from "../types";
 
 /**
@@ -46,6 +47,7 @@ export function defineTool<A>(tool: Tool<A>): ToolEntry {
 export const TOOLS: readonly ToolEntry[] = [
   defineTool(readTool),
   defineTool(editTool),
+  defineTool(writeTool),
   defineTool(bashTool),
   defineTool(listTool),
 ];

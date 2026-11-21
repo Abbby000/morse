@@ -109,7 +109,10 @@ describe("edit", () => {
 
     const result = await runTool(
       "edit",
-      { path: "crlf-edit.txt", oldString: "TARGET", newString: "REPLACED" },
+      {
+        path: "crlf-edit.txt",
+        edits: [{ oldString: "TARGET", newString: "REPLACED" }],
+      },
       context(),
     );
 
@@ -125,7 +128,10 @@ describe("edit", () => {
 
     const result = await runTool(
       "edit",
-      { path: "no-match.txt", oldString: "gamma", newString: "delta" },
+      {
+        path: "no-match.txt",
+        edits: [{ oldString: "gamma", newString: "delta" }],
+      },
       context(),
     );
 
@@ -139,7 +145,10 @@ describe("edit", () => {
 
     const ambiguous = await runTool(
       "edit",
-      { path: "twice.txt", oldString: "dup", newString: "x" },
+      {
+        path: "twice.txt",
+        edits: [{ oldString: "dup", newString: "x" }],
+      },
       context(),
     );
     expect(ambiguous.ok).toBe(false);
@@ -147,7 +156,10 @@ describe("edit", () => {
 
     const all = await runTool(
       "edit",
-      { path: "twice.txt", oldString: "dup", newString: "x", replaceAll: true },
+      {
+        path: "twice.txt",
+        edits: [{ oldString: "dup", newString: "x", replaceAll: true }],
+      },
       context(),
     );
     expect(all.ok).toBe(true);
@@ -164,7 +176,10 @@ describe("edit", () => {
 
     const result = await runTool(
       "edit",
-      { path: "bom.txt", oldString: "world", newString: "WORLD" },
+      {
+        path: "bom.txt",
+        edits: [{ oldString: "world", newString: "WORLD" }],
+      },
       context(),
     );
 
@@ -172,6 +187,127 @@ describe("edit", () => {
     const bytes = Buffer.from(await Bun.file(target).arrayBuffer());
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(bytes.subarray(3).toString("utf8")).toBe("hello\r\nWORLD\r\n");
+  });
+
+  test("applies several edits in one call", async () => {
+    const target = join(root, "multi.txt");
+    await writeFile(target, "one\ntwo\nthree\n", "utf8");
+
+    const result = await runTool(
+      "edit",
+      {
+        path: "multi.txt",
+        edits: [
+          { oldString: "one", newString: "1" },
+          { oldString: "two", newString: "2" },
+          { oldString: "three", newString: "3" },
+        ],
+      },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await Bun.file(target).text()).toBe("1\n2\n3\n");
+  });
+
+  test("matches a later edit against the result of an earlier one", async () => {
+    const target = join(root, "chain.txt");
+    await writeFile(target, "alpha\n", "utf8");
+
+    const result = await runTool(
+      "edit",
+      {
+        path: "chain.txt",
+        edits: [
+          { oldString: "alpha", newString: "beta" },
+          { oldString: "beta", newString: "gamma" },
+        ],
+      },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await Bun.file(target).text()).toBe("gamma\n");
+  });
+
+  test("leaves the file unchanged when one edit fails", async () => {
+    const target = join(root, "atomic.txt");
+    await writeFile(target, "keep\nchange\n", "utf8");
+
+    const result = await runTool(
+      "edit",
+      {
+        path: "atomic.txt",
+        edits: [
+          { oldString: "change", newString: "changed" },
+          { oldString: "missing", newString: "x" },
+        ],
+      },
+      context(),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(await Bun.file(target).text()).toBe("keep\nchange\n");
+  });
+});
+
+describe("write", () => {
+  test("creates a new file", async () => {
+    const target = join(root, "new.txt");
+    const result = await runTool(
+      "write",
+      { files: [{ path: "new.txt", content: "hello\n" }] },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await Bun.file(target).text()).toBe("hello\n");
+  });
+
+  test("overwrites a file and preserves CRLF", async () => {
+    const target = join(root, "crlf-write.txt");
+    await writeFile(target, "old\r\ncontent\r\n", "utf8");
+
+    const result = await runTool(
+      "write",
+      { files: [{ path: "crlf-write.txt", content: "new\ncontent\n" }] },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    const content = await Bun.file(target).text();
+    expect(content).toBe("new\r\ncontent\r\n");
+    expect((content.match(/\r\n/g) ?? []).length).toBe(2);
+  });
+
+  test("writes several files in one call", async () => {
+    const result = await runTool(
+      "write",
+      {
+        files: [
+          { path: "a.txt", content: "a\n" },
+          { path: "b.txt", content: "b\n" },
+        ],
+      },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await Bun.file(join(root, "a.txt")).text()).toBe("a\n");
+    expect(await Bun.file(join(root, "b.txt")).text()).toBe("b\n");
+  });
+
+  test("refuses to overwrite a binary file", async () => {
+    const target = join(root, "blob-write.bin");
+    await writeFile(target, Buffer.from([0, 1, 2, 3]));
+
+    const result = await runTool(
+      "write",
+      { files: [{ path: "blob-write.bin", content: "text\n" }] },
+      context(),
+    );
+
+    expect(result.ok).toBe(false);
   });
 });
 
@@ -309,8 +445,8 @@ describe("list", () => {
 
 describe("registry", () => {
   test("the tool list drives both the registry and the wire payload", () => {
-    expect(toolNames()).toEqual(["read", "edit", "bash", "list"]);
-    expect(TOOLS.length).toBe(4);
+    expect(toolNames()).toEqual(["read", "edit", "write", "bash", "list"]);
+    expect(TOOLS.length).toBe(5);
 
     const definitions = toolDefinitions();
     expect(definitions.map((definition) => definition.name)).toEqual(
