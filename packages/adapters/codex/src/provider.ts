@@ -1,44 +1,15 @@
-import { MorseError } from "./errors";
-import { CODEX_BASE_URL } from "./platform";
+import { MorseError } from "@morse/core";
+import { CODEX_BASE_URL } from "./config";
 import { parseSse } from "./sse";
 import type {
-  AccountId,
   HistoryItem,
   OpaqueReasoning,
   ToolCall,
+  ToolSchema,
+  TurnOutput,
+  TurnRequest,
   Usage,
-} from "./types";
-
-export type ToolSchema = {
-  name: string;
-  description: string;
-  parameters: Record<string, unknown>;
-};
-
-export type TurnRequest = {
-  history: readonly HistoryItem[];
-  model: { slug: string };
-  effort: string;
-  summaries: boolean;
-  tools: readonly ToolSchema[];
-  instructions: string;
-  cacheKey: string;
-  bearer: string;
-  account: AccountId;
-  signal: AbortSignal;
-  /** Overrides the Codex backend, used by the offline loop test. */
-  baseUrl?: string;
-  /** Replaces the stream-stall watchdog timeout, used by tests. */
-  stallMs?: number;
-  onDelta: (delta: { kind: "text" | "reasoning"; text: string }) => void;
-};
-
-export type TurnOutput = {
-  text: string;
-  calls: readonly ToolCall[];
-  continuation: readonly OpaqueReasoning[];
-  usage: Usage;
-};
+} from "@morse/core";
 
 type WireItem = Record<string, unknown>;
 

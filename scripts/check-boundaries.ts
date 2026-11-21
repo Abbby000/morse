@@ -11,6 +11,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
 const PACKAGES = resolve(ROOT, "packages");
+const ADAPTERS = resolve(PACKAGES, "adapters");
 
 type Rule = (specifier: string, file: string) => string | null;
 type Import = { specifier: string; line: number };
@@ -62,10 +63,23 @@ function leaves(specifier: string, file: string, base: string): string | null {
   return `relative import "${specifier}" leaves ${relative(ROOT, base).replace(/\\/g, "/")}`;
 }
 
+function packageDirectories(): string[] {
+  const dirs: string[] = [];
+  for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name === "adapters") continue;
+    dirs.push(resolve(PACKAGES, entry.name));
+  }
+  for (const entry of readdirSync(ADAPTERS, { withFileTypes: true })) {
+    if (entry.isDirectory()) dirs.push(resolve(ADAPTERS, entry.name));
+  }
+  return dirs;
+}
+
 const UI = resolve(PACKAGES, "ui");
+const CORE_SRC = resolve(PACKAGES, "core", "src");
 const CLI_SRC = resolve(PACKAGES, "cli", "src");
 
-/** ui has no dependencies, so every bare specifier is a leak. */
 function uiRule(specifier: string, file: string): string | null {
   if (!specifier.startsWith(".")) {
     return `packages/ui may not import external module "${specifier}"`;
@@ -73,40 +87,85 @@ function uiRule(specifier: string, file: string): string | null {
   return leaves(specifier, file, UI);
 }
 
-/** core must not depend on a presentation layer. */
-function coreRule(specifier: string): string | null {
-  for (const name of ["@morse/ui", "@morse/cli", "ink", "react"]) {
+function coreRule(specifier: string, file: string): string | null {
+  for (const name of [
+    "@morse/ui",
+    "@morse/cli",
+    "@morse/adapters-codex",
+    "@morse/adapters-local",
+    "ink",
+    "react",
+  ]) {
     if (isPackage(specifier, name)) {
       return `packages/core may not import "${specifier}"`;
     }
   }
-  return null;
+  return leaves(specifier, file, CORE_SRC);
 }
 
-/** cli reaches core through its public entry point only. */
 function cliRule(specifier: string, file: string): string | null {
-  if (
-    specifier === "@morse/core/src" ||
-    specifier.startsWith("@morse/core/src/")
-  ) {
-    return `packages/cli may not deep import "${specifier}", use "@morse/core"`;
+  for (const name of [
+    "@morse/core",
+    "@morse/adapters-codex",
+    "@morse/adapters-local",
+  ]) {
+    if (specifier === `${name}/src` || specifier.startsWith(`${name}/src/`)) {
+      return `packages/cli may not deep import "${specifier}", use the package entry`;
+    }
   }
   return leaves(specifier, file, CLI_SRC);
 }
 
-const RULES: Record<string, Rule> = {
-  ui: uiRule,
-  core: coreRule,
-  cli: cliRule,
-};
+function adapterRule(
+  name: string,
+  src: string,
+  specifier: string,
+  file: string,
+): string | null {
+  if (
+    !specifier.startsWith(".") &&
+    !specifier.startsWith("node:") &&
+    !isPackage(specifier, name) &&
+    !isPackage(specifier, "@morse/core")
+  ) {
+    return `${name} may only import @morse/core and node builtins, not "${specifier}"`;
+  }
+  return leaves(specifier, file, src);
+}
+
+const ADAPTER_NAMES = new Set([
+  "@morse/adapters-codex",
+  "@morse/adapters-local",
+]);
 
 const violations: string[] = [];
-for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-  const rule = RULES[entry.name];
-  if (!rule) continue;
+for (const dir of packageDirectories()) {
+  let name: string;
+  try {
+    const manifest = JSON.parse(
+      readFileSync(resolve(dir, "package.json"), "utf8"),
+    ) as { name?: string };
+    if (!manifest.name) continue;
+    name = manifest.name;
+  } catch {
+    continue;
+  }
 
-  const src = resolve(PACKAGES, entry.name, "src");
+  let rule: Rule;
+  if (name === "@morse/ui") {
+    rule = uiRule;
+  } else if (name === "@morse/core") {
+    rule = coreRule;
+  } else if (name === "@morse/cli") {
+    rule = cliRule;
+  } else if (ADAPTER_NAMES.has(name)) {
+    const src = resolve(dir, "src");
+    rule = (specifier, file) => adapterRule(name, src, specifier, file);
+  } else {
+    continue;
+  }
+
+  const src = resolve(dir, "src");
   let files: string[];
   try {
     files = sourceFiles(src);

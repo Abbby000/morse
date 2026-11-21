@@ -1,0 +1,11 @@
+{
+  "name": "@morse/adapters-codex",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@morse/core": "workspace:*"
+  }
+}

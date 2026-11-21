@@ -10,13 +10,12 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ShellKind } from "@morse/core";
+import { nodeFileSystem, spawnCommandRunner } from "@morse/adapters-local";
 import { absolutePath } from "../types";
-import type { ShellKind } from "../platform";
 import { MorseError } from "../errors";
 import { runTool, TOOLS, toolDefinitions, toolNames } from "./index";
 import { resolveInside } from "./paths";
-import { nodeFileSystem } from "../../ports/node-fs";
-import { spawnCommandRunner } from "../../ports/node-runner";
 import type { ToolContext } from "../types";
 
 const GIT_BIN = "C:\\Program Files\\Git\\bin";

@@ -1,8 +1,13 @@
-import type { TokenSource } from "../internal/auth";
+import type { AccountId } from "../internal/types";
+
+/** A bearer token and the account it belongs to. */
+export type Credential = { bearer: string; account: AccountId };
 
 /**
- * A source of bearer tokens and the account they belong to. The existing
- * Codex `TokenSource` already has this shape; other hosts wrap their own
- * backends in it.
+ * A source of bearer tokens. The Codex adapter reads and refreshes a local
+ * login file; another host can supply its own credential store.
  */
-export type CredentialSource = TokenSource;
+export interface CredentialSource {
+  access(): Promise<Credential>;
+  invalidate(): Promise<void>;
+}

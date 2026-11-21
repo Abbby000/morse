@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "packages/adapters/*"
   ],
   "scripts": {
     "check": "bun check",
@@ -15,6 +16,9 @@
     "boundaries": "bun scripts/check-boundaries.ts"
   },
   "devDependencies": {
+    "@morse/adapters-codex": "workspace:*",
+    "@morse/adapters-local": "workspace:*",
+    "@morse/core": "workspace:*",
     "@morse/ui": "workspace:*",
     "@types/bun": "^1.4.4",
     "jscpd": "^5.4.3",

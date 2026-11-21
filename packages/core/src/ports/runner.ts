@@ -1,9 +1,11 @@
-import type { ShellKind } from "../internal/platform";
 import type { ToolResult } from "../internal/types";
+
+/** The shell a command runner uses for a tool call. */
+export type ShellKind = "git-bash" | "powershell";
 
 /** Options for one command run. */
 export type CommandRunOptions = {
-  /** The platform shell the command is handed to. */
+  /** The shell the command is handed to. */
   shell: ShellKind;
   /** The directory the child process runs in. */
   cwd: string;
@@ -12,8 +14,8 @@ export type CommandRunOptions = {
 };
 
 /**
- * Runs one shell command and reports its combined stdout and stderr
- * followed by the exit status. Today's default is `spawnCommandRunner()`.
+ * Runs one shell command and reports its combined stdout and stderr followed
+ * by the exit status. A host without a terminal can return a tool failure.
  */
 export interface CommandRunner {
   run(command: string, options: CommandRunOptions): Promise<ToolResult>;

@@ -1,4 +1,3 @@
-import { createTokenSource, type TokenSource } from "./auth";
 import {
   createContextTracker,
   digest,
@@ -7,18 +6,17 @@ import {
 } from "./context";
 import { MorseError } from "./errors";
 import { hot } from "./hot";
-import { contextBudget, resolveModel, type ModelInfo } from "./models";
-import { type ToolSchema, type TurnOutput } from "./provider";
-import {
-  CLIENT_VERSION,
-  defaultAuthFile,
-  resolveShell,
-  type ShellKind,
-} from "./platform";
+import { contextBudget, resolveModel } from "./model-selection";
 import { runToolIn, toolDefinitions } from "./tools/index";
-import { nodeFileSystem } from "../ports/node-fs";
-import { spawnCommandRunner } from "../ports/node-runner";
-import type { ModelProvider } from "../ports/model";
+import type { CredentialSource } from "../ports/credentials";
+import type {
+  ModelCatalog,
+  ModelInfo,
+  ModelProvider,
+  ToolSchema,
+  TurnOutput,
+} from "../ports/model";
+import type { ShellKind } from "../ports/runner";
 import {
   absolutePath,
   type AbsolutePath,
@@ -54,21 +52,23 @@ const TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [500, 1_000, 2_000];
 
 export function createAgent(config: AgentConfig = {}): Agent {
   const cwd: AbsolutePath = absolutePath(config.cwd ?? process.cwd());
-  const shell: ShellKind = resolveShell();
+  const shell: ShellKind = config.shell ?? hot.shellKind;
   const maxTurns = config.maxTurns ?? DEFAULT_MAX_TURNS;
 
-  // Every default points at today's implementation: the Codex wire adapter,
-  // the Codex login, the node:fs adapter, the spawn-based runner, and the
-  // default deny-all approval gate.
+  // The composition root installs adapters through configureAdapters. A
+  // direct deps argument overrides them for one agent.
+  const credentials =
+    config.deps?.credentials ??
+    hot.createCredentials(
+      config.authFile ? absolutePath(config.authFile) : hot.defaultAuthFile(),
+    );
   const deps: Deps = {
     model: config.deps?.model ?? defaultModelProvider(),
-    credentials:
-      config.deps?.credentials ??
-      createTokenSource(
-        config.authFile ? absolutePath(config.authFile) : defaultAuthFile(),
-      ),
-    fs: config.deps?.fs ?? nodeFileSystem(),
-    shell: config.deps?.shell ?? spawnCommandRunner(),
+    credentials,
+    models:
+      config.deps?.models ?? defaultModelCatalog(credentials, config.baseUrl),
+    fs: config.deps?.fs ?? hot.fs,
+    shell: config.deps?.shell ?? hot.shell,
     approval: config.deps?.approval ?? {
       approve: config.approve ?? (async () => false),
     },
@@ -90,7 +90,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
   }
 
   let history: HistoryItem[] = [];
-  let tokens: TokenSource | null = null;
+  let tokens: CredentialSource | null = null;
   let model: ModelInfo | null = null;
   let instructions = "";
   let cacheKey = crypto.randomUUID();
@@ -98,11 +98,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
   const tracker = createContextTracker();
 
   async function ensureReady(): Promise<void> {
-    const catalog = await hot.fetchModels(
-      deps.credentials,
-      CLIENT_VERSION,
-      config.baseUrl,
-    );
+    const catalog = await deps.models.list();
     const chosen = resolveModel(catalog, config.model);
     const addendum = config.extraInstructions
       ? `\n\n${config.extraInstructions}`
@@ -143,7 +139,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
     signal: AbortSignal,
     onEvent: ((event: AgentEvent) => void) | undefined,
   ): Promise<TurnOutput> {
-    const source = tokens as TokenSource;
+    const source = tokens as CredentialSource;
     let attempt = 0;
     for (;;) {
       try {
@@ -223,7 +219,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
     signal: AbortSignal,
   ): Promise<string | null> {
     if (items.length === 0) return null;
-    const source = tokens as TokenSource;
+    const source = tokens as CredentialSource;
     const current = model as ModelInfo;
     try {
       const { bearer, account } = await source.access();
@@ -398,10 +394,20 @@ function preview(call: ToolCall): ToolCallInfo {
   };
 }
 
-/** The default model backend: today's `hot.requestTurn`, read at call time. */
+/** The default model backend reads the host's hot slot at call time. */
 function defaultModelProvider(): ModelProvider {
   return {
     streamTurn: (request) => hot.requestTurn(request),
+  };
+}
+
+/** The default catalog reads the host's hot slot at call time. */
+function defaultModelCatalog(
+  credentials: CredentialSource,
+  baseUrl?: string,
+): ModelCatalog {
+  return {
+    list: () => hot.fetchModels(credentials, baseUrl),
   };
 }
 

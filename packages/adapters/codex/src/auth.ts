@@ -1,15 +1,12 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { MorseError } from "./errors";
-import type { AbsolutePath, AccountId } from "./types";
+import { MorseError } from "@morse/core";
+import type { AccountId, CredentialSource } from "@morse/core";
 
 const OAUTH_TOKEN_URL = "https://auth.openai.com/oauth/token";
 const OAUTH_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
 const EXPIRY_MARGIN_MS = 60_000;
 
-export type TokenSource = {
-  access(): Promise<{ bearer: string; account: AccountId }>;
-  invalidate(): Promise<void>;
-};
+export type TokenSource = CredentialSource;
 
 export type TokenSourceOptions = {
   /**
@@ -43,7 +40,7 @@ type TokenSet = {
 };
 
 export function createTokenSource(
-  authFile: AbsolutePath,
+  authFile: string,
   options: TokenSourceOptions = {},
 ): TokenSource {
   const tokenUrl = options.tokenUrl ?? OAUTH_TOKEN_URL;

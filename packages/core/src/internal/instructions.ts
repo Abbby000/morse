@@ -1,4 +1,4 @@
-import type { ShellKind } from "./platform";
+import type { ShellKind } from "../ports/runner";
 
 export function baseInstructions(shell: ShellKind): string {
   const shellNote =

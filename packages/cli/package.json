@@ -6,6 +6,8 @@
     "morse": "./src/main.ts"
   },
   "dependencies": {
+    "@morse/adapters-codex": "workspace:*",
+    "@morse/adapters-local": "workspace:*",
     "@morse/core": "workspace:*",
     "@morse/ui": "workspace:*",
     "@types/react": "^19.3.0",

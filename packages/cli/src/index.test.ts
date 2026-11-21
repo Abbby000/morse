@@ -2,7 +2,28 @@ import { expect, test } from "bun:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAgent } from "@morse/core";
+import { configureAdapters, createAgent } from "@morse/core";
+import {
+  createTokenSource,
+  defaultAuthFile,
+  fetchModels,
+  requestTurn,
+} from "@morse/adapters-codex";
+import {
+  nodeFileSystem,
+  resolveShell,
+  spawnCommandRunner,
+} from "@morse/adapters-local";
+
+configureAdapters({
+  requestTurn,
+  fetchModels,
+  createCredentials: createTokenSource,
+  defaultAuthFile,
+  fs: nodeFileSystem(),
+  shell: spawnCommandRunner(),
+  shellKind: resolveShell(),
+});
 
 function fakeToken(expiresInSeconds: number): string {
   const header = Buffer.from(JSON.stringify({ alg: "none" })).toString(

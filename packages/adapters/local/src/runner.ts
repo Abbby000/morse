@@ -1,9 +1,8 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { MorseError } from "../internal/errors";
-import { shellInvocation } from "../internal/platform";
-import type { ToolResult } from "../internal/types";
-import type { CommandRunner } from "./runner";
+import { MorseError } from "@morse/core";
+import type { CommandRunner, ToolResult } from "@morse/core";
+import { shellInvocation } from "./platform";
 
 const MAX_OUTPUT_CHARS = 100000;
 

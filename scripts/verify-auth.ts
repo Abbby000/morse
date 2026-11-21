@@ -1,13 +1,10 @@
-import { createTokenSource } from "../packages/core/src/internal/auth";
-import {
-  fetchModels,
-  pickDefault,
-  contextBudget,
-} from "../packages/core/src/internal/models";
+import { contextBudget, pickDefault } from "@morse/core";
 import {
   CLIENT_VERSION,
+  createTokenSource,
   defaultAuthFile,
-} from "../packages/core/src/internal/platform";
+  fetchModels,
+} from "@morse/adapters-codex";
 
 const tokens = createTokenSource(defaultAuthFile());
 const { bearer, account } = await tokens.access();
@@ -15,7 +12,7 @@ console.log("access token acquired:", bearer.length > 0);
 console.log("account id present:", account.length > 0);
 console.log("client version sent:", CLIENT_VERSION);
 
-const models = await fetchModels(tokens, CLIENT_VERSION);
+const models = await fetchModels(tokens);
 for (const model of models) {
   console.log(
     `- ${model.slug} (${model.displayName}) priority=${model.priority} ctx=${model.contextWindow} compact=${model.autoCompactTokenLimit} api=${model.supportedInApi} levels=[${model.reasoningLevels.join(",")}] instructions=${model.baseInstructions.length} chars`,

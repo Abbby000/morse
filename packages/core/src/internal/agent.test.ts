@@ -2,11 +2,31 @@ import { expect, test } from "bun:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { AgentEvent } from "@morse/core";
+import {
+  createTokenSource,
+  defaultAuthFile,
+  fetchModels,
+  requestTurn,
+} from "@morse/adapters-codex";
+import {
+  nodeFileSystem,
+  resolveShell,
+  spawnCommandRunner,
+} from "@morse/adapters-local";
 import { createAgent } from "./agent";
 import { MorseError } from "./errors";
-import { hot } from "./hot";
-import { requestTurn } from "./provider";
-import type { AccountId, AgentEvent } from "./types";
+import { configureAdapters, hot } from "./hot";
+
+configureAdapters({
+  requestTurn,
+  fetchModels,
+  createCredentials: createTokenSource,
+  defaultAuthFile,
+  fs: nodeFileSystem(),
+  shell: spawnCommandRunner(),
+  shellKind: resolveShell(),
+});
 
 function fakeToken(expiresInSeconds: number): string {
   const header = Buffer.from(JSON.stringify({ alg: "none" })).toString(
@@ -326,32 +346,6 @@ test("an aborted run stops as cancelled, not as a network error", async () => {
   let caught: unknown;
   try {
     await agent.run("hello", { signal: controller.signal });
-  } catch (error) {
-    caught = error;
-  }
-  expect(caught).toBeInstanceOf(MorseError);
-  expect((caught as MorseError).kind).toBe("cancelled");
-});
-
-test("an aborted provider call throws cancelled", async () => {
-  const controller = new AbortController();
-  controller.abort();
-  let caught: unknown;
-  try {
-    await requestTurn({
-      history: [],
-      model: { slug: "test-model" },
-      effort: "low",
-      summaries: false,
-      tools: [],
-      instructions: "",
-      cacheKey: "test",
-      bearer: "token",
-      account: "acct_test" as AccountId,
-      signal: controller.signal,
-      baseUrl: "http://127.0.0.1:1/responses",
-      onDelta: () => {},
-    });
   } catch (error) {
     caught = error;
   }

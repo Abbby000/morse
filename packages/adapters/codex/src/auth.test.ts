@@ -7,9 +7,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MorseError, absolutePath } from "@morse/core";
 import { createTokenSource } from "./auth";
-import { MorseError } from "./errors";
-import { absolutePath } from "./types";
 
 /**
  * SAFETY: every test in this file works inside its own temp directory under

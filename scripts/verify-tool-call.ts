@@ -1,18 +1,12 @@
 import { readdirSync } from "node:fs";
-import { createTokenSource } from "../packages/core/src/internal/auth";
+import type { HistoryItem, ToolSchema } from "@morse/core";
+import { resolveModel } from "@morse/core";
 import {
-  fetchModels,
-  resolveModel,
-} from "../packages/core/src/internal/models";
-import {
-  CLIENT_VERSION,
+  createTokenSource,
   defaultAuthFile,
-} from "../packages/core/src/internal/platform";
-import {
+  fetchModels,
   requestTurn,
-  type ToolSchema,
-} from "../packages/core/src/internal/provider";
-import type { HistoryItem } from "../packages/core/src/internal/types";
+} from "@morse/adapters-codex";
 
 const listFiles: ToolSchema = {
   name: "list_files",
@@ -26,7 +20,7 @@ const listFiles: ToolSchema = {
 };
 
 const tokens = createTokenSource(defaultAuthFile());
-const models = await fetchModels(tokens, CLIENT_VERSION);
+const models = await fetchModels(tokens);
 const model = resolveModel(models, "gpt-5.6-luna");
 const { bearer, account } = await tokens.access();
 

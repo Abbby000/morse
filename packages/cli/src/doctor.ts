@@ -16,7 +16,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { listModels, type ModelSummary } from "@morse/core";
+import { listModels } from "@morse/adapters-codex";
+import type { ModelSummary } from "@morse/core";
 import { GLYPHS } from "@morse/ui";
 import { readFont } from "./font";
 

@@ -1,26 +1,78 @@
 import { watch } from "node:fs";
 import { join } from "node:path";
+import { MorseError } from "./errors";
 import { baseInstructions } from "./instructions";
-import { fetchModels } from "./models";
-import { requestTurn } from "./provider";
 import { TOOLS } from "./tools/index";
-import type { Tool } from "./types";
+import type { CredentialSource } from "../ports/credentials";
+import type { FileSystem } from "../ports/fs";
+import type { ModelInfo, TurnRequest, TurnOutput } from "../ports/model";
+import type { CommandRunner, ShellKind } from "../ports/runner";
+import type { Tool, ToolResult } from "./types";
 
-/**
- * The parts of the core that can be replaced while the process keeps running.
- *
- * The values are read through this object at call time, so replacing a
- * function here changes the behavior of a running agent. The object identity
- * never changes, which is what keeps a reloaded module connected to the code
- * that is already running.
- */
+type RequestTurn = (request: TurnRequest) => Promise<TurnOutput>;
+type FetchModels = (
+  credentials: CredentialSource,
+  baseUrl?: string,
+) => Promise<readonly ModelInfo[]>;
+type CreateCredentials = (authFile: string) => CredentialSource;
+
+/** The parts of the system the composition root can install at runtime. */
+export type AdapterParts = {
+  requestTurn: RequestTurn;
+  fetchModels: FetchModels;
+  createCredentials: CreateCredentials;
+  defaultAuthFile: () => string;
+  fs: FileSystem;
+  shell: CommandRunner;
+  shellKind: ShellKind;
+};
+
+function missing<T>(name: string): T {
+  return (() => {
+    throw new MorseError("provider", `no ${name} adapter is configured`);
+  }) as T;
+}
+
+const missingFs: FileSystem = {
+  readFile: missing("filesystem read"),
+  writeFile: missing("filesystem write"),
+  lstat: missing("filesystem stat"),
+  readdir: missing("filesystem directory listing"),
+  realpath: missing("filesystem link resolution"),
+  join: missing("filesystem path join"),
+};
+
+/** Runtime slots the host fills from adapter packages. */
 export const hot = {
-  requestTurn,
-  fetchModels,
+  requestTurn: missing<RequestTurn>("model"),
+  fetchModels: missing<FetchModels>("model catalog"),
+  createCredentials: missing<CreateCredentials>("credentials"),
+  defaultAuthFile: missing<() => string>("credential path"),
+  fs: missingFs,
+  shell: {
+    run: missing<
+      (
+        command: string,
+        options: Parameters<CommandRunner["run"]>[1],
+      ) => Promise<ToolResult>
+    >("command runner"),
+  } satisfies CommandRunner,
+  shellKind: "powershell" as ShellKind,
   tools: TOOLS as readonly Tool[],
   instructions: baseInstructions,
   toolsVersion: 0,
 };
+
+/** Installs the adapters chosen by the composition root. */
+export function configureAdapters(parts: Partial<AdapterParts>): void {
+  if (parts.requestTurn) hot.requestTurn = parts.requestTurn;
+  if (parts.fetchModels) hot.fetchModels = parts.fetchModels;
+  if (parts.createCredentials) hot.createCredentials = parts.createCredentials;
+  if (parts.defaultAuthFile) hot.defaultAuthFile = parts.defaultAuthFile;
+  if (parts.fs) hot.fs = parts.fs;
+  if (parts.shell) hot.shell = parts.shell;
+  if (parts.shellKind) hot.shellKind = parts.shellKind;
+}
 
 export type HotParts = typeof hot;
 
@@ -29,11 +81,11 @@ const TOOL_EXPORTS: Record<string, string> = {
   edit: "editTool",
   bash: "bashTool",
   list: "listTool",
+  write: "writeTool",
 };
 
 const lastReloaded = new Map<string, number>();
 
-/** One save can produce several filesystem events. Reload once. */
 function recentlyReloaded(name: string): boolean {
   const now = Date.now();
   if (now - (lastReloaded.get(name) ?? 0) < 250) return true;
@@ -66,19 +118,7 @@ export async function reloadModule(
   const version = Date.now();
   const base = name.slice(name.lastIndexOf("/") + 1);
   try {
-    if (base === "provider.ts") {
-      const module = (await import(`./provider.ts?v=${version}`)) as Record<
-        string,
-        unknown
-      >;
-      hot.requestTurn = module["requestTurn"] as typeof hot.requestTurn;
-    } else if (base === "models.ts") {
-      const module = (await import(`./models.ts?v=${version}`)) as Record<
-        string,
-        unknown
-      >;
-      hot.fetchModels = module["fetchModels"] as typeof hot.fetchModels;
-    } else if (base === "instructions.ts") {
+    if (base === "instructions.ts") {
       const module = (await import(`./instructions.ts?v=${version}`)) as Record<
         string,
         unknown

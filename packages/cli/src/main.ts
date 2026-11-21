@@ -3,12 +3,24 @@ import { createInterface } from "node:readline/promises";
 import type { Interface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import {
+  configureAdapters,
   createAgent,
-  listModels,
   startHotReload,
   type AgentEvent,
   type ApprovalRequest,
 } from "@morse/core";
+import {
+  createTokenSource,
+  defaultAuthFile,
+  fetchModels,
+  listModels,
+  requestTurn,
+} from "@morse/adapters-codex";
+import {
+  nodeFileSystem,
+  resolveShell,
+  spawnCommandRunner,
+} from "@morse/adapters-local";
 import type { ThemeMode } from "@morse/ui";
 import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
@@ -23,6 +35,16 @@ import {
   reportExitCode,
   runDoctor,
 } from "./doctor";
+
+configureAdapters({
+  requestTurn,
+  fetchModels,
+  createCredentials: createTokenSource,
+  defaultAuthFile,
+  fs: nodeFileSystem(),
+  shell: spawnCommandRunner(),
+  shellKind: resolveShell(),
+});
 
 type Options = {
   model?: string;

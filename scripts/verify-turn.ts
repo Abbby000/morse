@@ -1,16 +1,13 @@
-import { createTokenSource } from "../packages/core/src/internal/auth";
+import { resolveModel } from "@morse/core";
 import {
-  fetchModels,
-  resolveModel,
-} from "../packages/core/src/internal/models";
-import {
-  CLIENT_VERSION,
+  createTokenSource,
   defaultAuthFile,
-} from "../packages/core/src/internal/platform";
-import { requestTurn } from "../packages/core/src/internal/provider";
+  fetchModels,
+  requestTurn,
+} from "@morse/adapters-codex";
 
 const tokens = createTokenSource(defaultAuthFile());
-const models = await fetchModels(tokens, CLIENT_VERSION);
+const models = await fetchModels(tokens);
 const model = resolveModel(models, "gpt-5.6-luna");
 const { bearer, account } = await tokens.access();
 

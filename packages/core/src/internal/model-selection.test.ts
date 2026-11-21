@@ -5,7 +5,7 @@ import {
   pickDefault,
   resolveModel,
   type ModelInfo,
-} from "./models";
+} from "./model-selection";
 
 function model(slug: string, overrides: Partial<ModelInfo> = {}): ModelInfo {
   return {
@@ -52,7 +52,6 @@ test("resolveModel picks the highest-priority general substring match", () => {
     model("luna", { priority: 0 }),
     model("luna-fast", { priority: 5 }),
   ];
-  // No exact match on "lun", so both substring matches compete.
   expect(resolveModel(catalog, "lun").slug).toBe("luna-fast");
 });
 

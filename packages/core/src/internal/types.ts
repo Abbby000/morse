@@ -1,10 +1,9 @@
 import type { z } from "zod";
-import type { ShellKind } from "./platform";
 import type { ApprovalGate } from "../ports/approval";
 import type { CredentialSource } from "../ports/credentials";
 import type { FileSystem } from "../ports/fs";
-import type { ModelProvider } from "../ports/model";
-import type { CommandRunner } from "../ports/runner";
+import type { ModelCatalog, ModelProvider } from "../ports/model";
+import type { CommandRunner, ShellKind } from "../ports/runner";
 
 export type AbsolutePath = string & { readonly __absolute: unique symbol };
 
@@ -66,6 +65,8 @@ export type Deps = {
   model: ModelProvider;
   /** Bearer-token source; today's Codex login. */
   credentials: CredentialSource;
+  /** Loads the model catalog used for selection and context budget. */
+  models: ModelCatalog;
   /** Filesystem for the file tools; today's `node:fs/promises` adapter. */
   fs: FileSystem;
   /** Shell command runner; today's spawn-based runner. */
@@ -114,7 +115,7 @@ export type AgentConfig = {
   model?: string;
   reasoning?: { effort?: string; summaries?: boolean };
   extraInstructions?: string;
-  shell?: string;
+  shell?: ShellKind;
   maxTurns?: number;
   authFile?: string;
   /** Overrides the Codex backend. Used by the offline loop test. */

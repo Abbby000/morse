@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { MorseError } from "./errors";
-import { requestTurn, type TurnRequest } from "./provider";
-import type { AccountId, ToolCall } from "./types";
+import type { AccountId, ToolCall, TurnRequest } from "@morse/core";
+import { MorseError } from "@morse/core";
+import { requestTurn } from "./provider";
 
 function sse(events: readonly unknown[]): Response {
   const body = events
@@ -226,4 +226,30 @@ test("a stream that stalls past the watchdog aborts as cancelled", async () => {
   } finally {
     server.stop(true);
   }
+});
+
+test("an already aborted request throws cancelled before any network call", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let caught: unknown;
+  try {
+    await requestTurn({
+      history: [],
+      model: { slug: "test-model" },
+      effort: "low",
+      summaries: false,
+      tools: [],
+      instructions: "",
+      cacheKey: "test",
+      bearer: "token",
+      account: "acct_test" as AccountId,
+      signal: controller.signal,
+      baseUrl: "http://127.0.0.1:1/responses",
+      onDelta: () => {},
+    });
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(MorseError);
+  expect((caught as MorseError).kind).toBe("cancelled");
 });

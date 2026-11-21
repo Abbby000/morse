@@ -6,7 +6,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import type { FileSystem } from "./fs";
+import type { FileSystem } from "@morse/core";
 
 /** The default `FileSystem`: the `node:fs/promises` surface the tools used. */
 export function nodeFileSystem(): FileSystem {
