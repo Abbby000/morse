@@ -40,7 +40,7 @@ packages/core/src/
     types.ts        domain types shared by internals
     tools/
       index.ts      TOOLS, the single list; registry and wire payload derive from it
-      read.ts edit.ts bash.ts list.ts
+      read.ts edit.ts write.ts bash.ts list.ts
 packages/cli/src/
   main.ts           entry: one-shot with a task, REPL otherwise
   repl.ts           session loop, slash commands, interrupt handling
@@ -142,15 +142,19 @@ provider, and cancel failures throw `MorseError`.
 
 ## Tools
 
-Four tools, one file each, one list in `tools/index.ts`. The registry and the request payload are
-derived from that list, so tool five is one file plus one entry.
+Five tools, one file each, one list in `tools/index.ts`. The registry and the request payload are
+derived from that list, so the next tool is one file plus one entry.
 
 Each tool's schema comes from a single Zod type, which yields both the JSON schema sent to the
 model and the validation applied at the tool boundary. Schema and parser cannot drift.
 
 - `read` returns numbered lines so `edit` has stable anchors. Binary files are refused.
-- `edit` replaces an exact string. It detects the file's EOL and BOM once, matches against a
-  normalized copy, and restores the original on write. Paths are data, never shell strings.
+- `edit` applies one or more exact-string replacements to one file. It detects the file's EOL and
+  BOM once, matches each edit against the file as it stands after the earlier edits, and restores
+  the original on write. If any edit fails, the file is unchanged. Paths are data, never shell
+  strings.
+- `write` replaces whole files. It preserves an existing file's EOL and BOM and refuses a binary
+  target. Use it for new files and large rewrites.
 - `bash` spawns the platform shell with an argument array, never `shell: true`, so nothing in a
   command string can be reinterpreted as a flag.
 - `list` walks with `lstat` and never descends into symlinks or junctions, so Windows cycles
@@ -207,10 +211,10 @@ The transcript is append-only. Nothing is redrawn and nothing animates, so scrol
 shows what really happened.
 
 - One line per tool: a marker, the tool name, and the single argument a person reads. The path for
-  `read`, `edit`, and `list`, the command for `bash`.
-- One dim summary line under it: a line count for `read`, the message for `edit`, the output and
-  exit code for `bash`, the tree for `list`. Long output is cut at eight lines with a count of
-  what was hidden.
+  `read`, `edit`, and `list`, the file paths for `write`, the command for `bash`.
+- One dim summary line under it: a line count for `read`, the message for `edit` and `write`, the
+  output and exit code for `bash`, the tree for `list`. Long output is cut at eight lines with a
+  count of what was hidden.
 - The answer prints as it streams, in plain text.
 - A status line closes the run: turns, tokens in and out, and elapsed time.
 - Reasoning is hidden unless `--reasoning` is passed, because it is not part of the answer.

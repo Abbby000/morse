@@ -1,5 +1,6 @@
 import { Text } from "ink";
 import type { ReactNode } from "react";
+import { THEME } from "../theme";
 
 export type MarkdownLine = {
   kind: "heading" | "code" | "text";
@@ -37,7 +38,7 @@ function inline(text: string): ReactNode {
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > last) parts.push(text.slice(last, match.index));
     if (match[1] !== undefined)
-      parts.push(<Text color="yellow">{match[1]}</Text>);
+      parts.push(<Text color={THEME.accent.ink}>{match[1]}</Text>);
     else if (match[2] !== undefined) parts.push(<Text bold>{match[2]}</Text>);
     last = match.index + match[0].length;
   }

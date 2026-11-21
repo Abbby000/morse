@@ -85,7 +85,7 @@ function resultBlock(
           : line.tone === "failure"
             ? style.failure
             : line.tone === "success"
-              ? ((style as any).success ?? style.accent)
+              ? style.success
               : style.dim;
       return `  ${style.dim(`${FRAME} ${BRANCH}`)}  ${linePaint(text)}`;
     })

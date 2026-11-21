@@ -8,6 +8,9 @@ test("toolSummary shows the argument a person cares about", () => {
   );
   expect(toolSummary("bash", { command: "bun test" })).toBe("bun test");
   expect(toolSummary("list", {})).toBe(".");
+  expect(
+    toolSummary("write", { files: [{ path: "a.ts", content: "x" }] }),
+  ).toBe("a.ts");
 });
 
 test("toolSummary falls back to the raw arguments for an unknown tool", () => {

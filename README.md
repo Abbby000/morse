@@ -1,6 +1,6 @@
 # morse
 
-A coding agent that runs in your terminal. It uses the OpenAI Codex backend with your existing ChatGPT login and has four tools: `read`, `edit`, `bash`, and `list`.
+A coding agent that runs in your terminal. It uses the OpenAI Codex backend with your existing ChatGPT login and has five tools: `read`, `edit`, `write`, `bash`, and `list`.
 
 ## Install
 

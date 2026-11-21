@@ -1,31 +1,29 @@
 import { colorEnabled, style } from "./session";
+import { ANSI, THEME } from "./theme";
 import type { ToolResult } from "@morse/core";
 
-const ESC = String.fromCharCode(27);
-const RESET = `${ESC}[0m`;
-const DIM = `${ESC}[2m`;
-const BOLD = `${ESC}[1m`;
-const CYAN = `${ESC}[36m`;
-const RED = `${ESC}[31m`;
-
 export function paint(text: string, code: string): string {
-  return colorEnabled ? `${code}${text}${RESET}` : text;
+  return colorEnabled ? `${code}${text}${ANSI.reset}` : text;
 }
 
 export function dim(text: string): string {
-  return paint(text, DIM);
+  return paint(text, ANSI.dim);
 }
 
 export function bold(text: string): string {
-  return paint(text, BOLD);
+  return paint(text, ANSI.bold);
 }
 
 export function accent(text: string): string {
-  return paint(text, CYAN);
+  return paint(text, THEME.accent.ansi);
+}
+
+export function success(text: string): string {
+  return paint(text, THEME.success.ansi);
 }
 
 export function failure(text: string): string {
-  return paint(text, RED);
+  return paint(text, THEME.error.ansi);
 }
 
 export function terminalWidth(): number {
@@ -52,6 +50,14 @@ export function toolSummary(
       return path ?? ".";
     case "bash":
       return typeof args.command === "string" ? args.command : "";
+    case "write": {
+      const files = args.files;
+      if (!Array.isArray(files)) return "";
+      return files
+        .map((file) => (file as { path?: unknown } | null)?.path)
+        .filter((path): path is string => typeof path === "string")
+        .join(", ");
+    }
     default: {
       const json = JSON.stringify(args);
       return json === "{}" ? "" : json;
@@ -71,6 +77,7 @@ export function resultLines(name: string, result: ToolResult): string[] {
       return [`${count} lines`];
     }
     case "edit":
+    case "write":
       return [output];
     case "bash": {
       const lines = output.split("\n").filter((line) => line.trim().length > 0);
@@ -101,6 +108,7 @@ export function installStyle(): void {
     dim,
     bold,
     accent,
+    success,
     failure,
     terminalWidth,
     truncate,

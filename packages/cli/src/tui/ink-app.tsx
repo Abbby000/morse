@@ -3,6 +3,7 @@ import { MorseError } from "@morse/core";
 import { Box, Static, Text, render, useApp, useInput } from "ink";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { THEME } from "../theme";
 import { formatMarkdown } from "./markdown";
 import type {
   AppState,
@@ -33,7 +34,7 @@ export function startInkTui(options: InkTuiOptions): Promise<void> {
     .then(() => undefined);
 }
 
-function MorseTui({ options }: { options: InkTuiOptions }): ReactNode {
+export function MorseTui({ options }: { options: InkTuiOptions }): ReactNode {
   const { exit } = useApp();
   const [state, setState] = useState(() => initialState(options));
   const [running, setRunning] = useState(false);
@@ -242,7 +243,11 @@ function MorseTui({ options }: { options: InkTuiOptions }): ReactNode {
 
   const items = useMemo(() => state.transcript, [state.transcript]);
   return (
-    <Box flexDirection="column">
+    <Box
+      flexDirection="column"
+      height={process.stdout.rows}
+      backgroundColor={THEME.surface.ink}
+    >
       <Header state={state} />
       <Static items={items}>
         {(item) => (
@@ -263,7 +268,7 @@ function MorseTui({ options }: { options: InkTuiOptions }): ReactNode {
 function Header({ state }: { state: AppState }) {
   return (
     <Box justifyContent="space-between">
-      <Text color="yellow">
+      <Text color={THEME.accent.ink}>
         morse <Text dimColor>{state.session.cwd.replace(/\\/g, "/")}</Text>
       </Text>
       <Text dimColor>
@@ -283,7 +288,7 @@ function Transcript({
   if (item.kind === "user")
     return (
       <Box marginTop={1}>
-        <Text color="cyan">› {item.text}</Text>
+        <Text color={THEME.accent.ink}>› {item.text}</Text>
       </Box>
     );
   if (item.kind === "assistant")
@@ -305,7 +310,9 @@ function Transcript({
   if (item.kind === "tool") return <Tool call={item.call} />;
   if (item.kind === "system")
     return (
-      <Text color={item.variant === "error" ? "red" : "yellow"}>
+      <Text
+        color={item.variant === "error" ? THEME.error.ink : THEME.warning.ink}
+      >
         {" "}
         ! {item.text}
       </Text>
@@ -323,9 +330,17 @@ function Tool({ call }: { call: ToolCallState }) {
   const done = call.phase === "done";
   return (
     <Box marginTop={1} flexDirection="column">
-      <Text color={failed ? "red" : done ? "green" : "yellow"}>
+      <Text
+        color={
+          failed
+            ? THEME.error.ink
+            : done
+              ? THEME.success.ink
+              : THEME.warning.ink
+        }
+      >
         {done ? "+" : failed ? "x" : "*"}{" "}
-        <Text color="yellow">{call.info.name}</Text>{" "}
+        <Text color={THEME.accent.ink}>{call.info.name}</Text>{" "}
         <Text dimColor>{call.summary}</Text>
       </Text>
       {call.result && <ToolResult call={call} />}
@@ -355,6 +370,18 @@ function ToolResult({ call }: { call: ToolCallState }) {
     </Box>
   );
 }
+function summarizeToolArgs(args: Record<string, unknown>): string {
+  if (typeof args.command === "string") return args.command;
+  if (typeof args.path === "string") return args.path;
+  if (Array.isArray(args.files)) {
+    return args.files
+      .map((file) => (file as { path?: unknown } | null)?.path)
+      .filter((path): path is string => typeof path === "string")
+      .join(", ");
+  }
+  return "";
+}
+
 export function resultLines(
   name: string,
   result: NonNullable<ToolCallState["result"]>,
@@ -390,18 +417,22 @@ function Approval({
   return (
     <Box
       borderStyle="round"
-      borderColor="yellow"
+      borderColor={THEME.border.ink}
       flexDirection="column"
       paddingX={1}
     >
-      <Text color="yellow">Permission required</Text>
+      <Text color={THEME.warning.ink}>Permission required</Text>
       <Text dimColor>$ {approval.request.command}</Text>
       <Text>
         {["Allow once", "Allow for session", "Deny"].map((x, i) => (
           <Text
             key={x}
             color={
-              i === approval.selected ? (i === 2 ? "red" : "green") : undefined
+              i === approval.selected
+                ? i === 2
+                  ? THEME.error.ink
+                  : THEME.success.ink
+                : undefined
             }
           >
             {i === approval.selected ? `[${x}]` : ` ${x} `}{" "}
@@ -419,7 +450,7 @@ function Composer({ state }: { state: AppState }) {
     : `|${c.placeholder}`;
   return (
     <Box flexDirection="column">
-      <Text color={c.locked ? undefined : "yellow"}>
+      <Text color={c.locked ? undefined : THEME.accent.ink}>
         {"> "}
         {shown}
       </Text>
@@ -524,12 +555,7 @@ export function reduce(s: AppState, e: AgentEvent): AppState {
       const call: ToolCallState = {
         id: id(),
         info: e.call,
-        summary:
-          typeof e.call.args.command === "string"
-            ? e.call.args.command
-            : typeof e.call.args.path === "string"
-              ? e.call.args.path
-              : "",
+        summary: summarizeToolArgs(e.call.args),
         phase: "running",
         startedAt: Date.now(),
       };
