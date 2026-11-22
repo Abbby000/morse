@@ -3,30 +3,20 @@ import { createInterface } from "node:readline/promises";
 import type { Interface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import {
-  configureAdapters,
   createAgent,
-  startHotReload,
+  createCoreRuntime,
+  startCoreRuntimeReload,
+  type Agent,
   type AgentEvent,
-  type ApprovalRequest,
 } from "@morse/core";
-import {
-  createTokenSource,
-  defaultAuthFile,
-  fetchModels,
-  listModels,
-  requestTurn,
-} from "@morse/adapters-codex";
-import {
-  nodeFileSystem,
-  resolveShell,
-  spawnCommandRunner,
-} from "@morse/adapters-local";
+import { listModels } from "@morse/adapters-codex";
 import type { ThemeMode } from "@morse/ui";
 import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
 import { createRecorder, replayFile } from "./record";
 import { createApprover } from "./approve";
 import { startCliHotReload } from "./hot";
+import { createAgentDeps, createReloadableAgent } from "./agents";
 import { session, style } from "./session";
 import { startTui, type StartTuiOptions } from "./tui/app";
 import {
@@ -35,16 +25,6 @@ import {
   reportExitCode,
   runDoctor,
 } from "./doctor";
-
-configureAdapters({
-  requestTurn,
-  fetchModels,
-  createCredentials: createTokenSource,
-  defaultAuthFile,
-  fs: nodeFileSystem(),
-  shell: spawnCommandRunner(),
-  shellKind: resolveShell(),
-});
 
 type Options = {
   model?: string;
@@ -172,15 +152,38 @@ if (options.doctor) {
 
 const emit = (event: AgentEvent): void => session.render(event);
 
+const coreRuntime = createCoreRuntime();
+
 const stops: Array<() => void> = [];
+const notice = (what: string): void => {
+  process.stdout.write(`${style.dim(`· reloaded ${what}`)}\n`);
+};
 if (options.watch) {
-  const notice = (what: string): void => {
-    process.stdout.write(`${style.dim(`· reloaded ${what}`)}\n`);
-  };
-  stops.push(startHotReload(notice), startCliHotReload(notice));
+  stops.push(startCliHotReload(notice));
   process.on("exit", () => {
     for (const stop of stops) stop();
   });
+}
+
+function buildAgent(
+  approve: (request: { command: string; cwd: string }) => Promise<boolean>,
+): Agent {
+  const reloadable = createReloadableAgent(() =>
+    createAgent({
+      model: options.model,
+      reasoning: options.effort ? { effort: options.effort } : undefined,
+      deps: createAgentDeps({ approve, cwd: process.cwd() }, coreRuntime),
+    }),
+  );
+  if (options.watch) {
+    stops.push(
+      startCoreRuntimeReload(coreRuntime, (what) => {
+        notice(what);
+        reloadable.reload();
+      }),
+    );
+  }
+  return reloadable.agent;
 }
 
 const sessionState = { reader: null as Interface | null };
@@ -215,11 +218,7 @@ if (canUseTui) {
       ? approvalBridge.request(request)
       : approve(request as any);
   };
-  const agent = createAgent({
-    model: options.model,
-    reasoning: options.effort ? { effort: options.effort } : undefined,
-    approve: tuiApprove,
-  });
+  const agent = buildAgent(tuiApprove);
   await startTui({
     agent,
     model: options.model ?? "default",
@@ -238,11 +237,7 @@ if (canUseTui) {
     ask: (prompt) => ensureReader().question(prompt),
   });
 
-  const agent = createAgent({
-    model: options.model,
-    reasoning: options.effort ? { effort: options.effort } : undefined,
-    approve,
-  });
+  const agent = buildAgent(approve);
 
   if (options.task) {
     const onEvent = recorder

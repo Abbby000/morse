@@ -5,17 +5,10 @@ import {
   planCompaction,
 } from "./context";
 import { MorseError } from "./errors";
-import { hot } from "./hot";
 import { contextBudget, resolveModel } from "./model-selection";
-import { runToolIn, toolDefinitions } from "./tools/index";
+import { runToolIn, toolDefinitions, type ToolEntry } from "./tools/index";
 import type { CredentialSource } from "../ports/credentials";
-import type {
-  ModelCatalog,
-  ModelInfo,
-  ModelProvider,
-  ToolSchema,
-  TurnOutput,
-} from "../ports/model";
+import type { ModelInfo, ToolSchema, TurnOutput } from "../ports/model";
 import type { ShellKind } from "../ports/runner";
 import {
   absolutePath,
@@ -27,7 +20,6 @@ import {
   type HistoryItem,
   type RunOptions,
   type RunResult,
-  type Tool,
   type ToolCall,
   type ToolCallInfo,
   type ToolContext,
@@ -40,6 +32,8 @@ export type Agent = {
   reset(): void;
   /** Continue an earlier conversation from a reconstructed history. */
   resume(items: readonly HistoryItem[]): void;
+  /** Copy the current history so a replacement agent can resume the session. */
+  snapshot(): readonly HistoryItem[];
 };
 
 const DEFAULT_MAX_TURNS = 200;
@@ -50,37 +44,19 @@ const MAX_REPEATED_CALLS = 3;
 const TRANSIENT_RETRIES = 3;
 const TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [500, 1_000, 2_000];
 
-export function createAgent(config: AgentConfig = {}): Agent {
+export function createAgent(config: AgentConfig): Agent {
+  const deps: Deps = config.deps;
   const cwd: AbsolutePath = absolutePath(config.cwd ?? process.cwd());
-  const shell: ShellKind = config.shell ?? hot.shellKind;
+  const shell: ShellKind = deps.shellKind;
   const maxTurns = config.maxTurns ?? DEFAULT_MAX_TURNS;
 
-  // The composition root installs adapters through configureAdapters. A
-  // direct deps argument overrides them for one agent.
-  const credentials =
-    config.deps?.credentials ??
-    hot.createCredentials(
-      config.authFile ? absolutePath(config.authFile) : hot.defaultAuthFile(),
-    );
-  const deps: Deps = {
-    model: config.deps?.model ?? defaultModelProvider(),
-    credentials,
-    models:
-      config.deps?.models ?? defaultModelCatalog(credentials, config.baseUrl),
-    fs: config.deps?.fs ?? hot.fs,
-    shell: config.deps?.shell ?? hot.shell,
-    approval: config.deps?.approval ?? {
-      approve: config.approve ?? (async () => false),
-    },
-  };
-
   let schemas: readonly ToolSchema[] = [];
-  let toolsVersion = -1;
+  let schemaTools: readonly ToolEntry[] | null = null;
 
   function currentSchemas(): readonly ToolSchema[] {
-    if (toolsVersion !== hot.toolsVersion) {
-      toolsVersion = hot.toolsVersion;
-      schemas = toolDefinitions(hot.tools).map((tool) => ({
+    if (schemaTools !== deps.tools) {
+      schemaTools = deps.tools;
+      schemas = toolDefinitions(deps.tools).map((tool) => ({
         name: tool.name,
         description: tool.description,
         parameters: tool.parameters,
@@ -105,7 +81,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
       : "";
     tokens = deps.credentials;
     model = chosen;
-    instructions = `${hot.instructions(shell)}${addendum}`;
+    instructions = `${deps.instructions(shell)}${addendum}`;
   }
 
   async function requestOnce(
@@ -126,7 +102,6 @@ export function createAgent(config: AgentConfig = {}): Agent {
       bearer,
       account,
       signal,
-      baseUrl: config.baseUrl,
       onDelta: (delta) => {
         if (delta.kind === "text")
           onEvent?.({ type: "assistant_text_delta", text: delta.text });
@@ -207,7 +182,7 @@ export function createAgent(config: AgentConfig = {}): Agent {
       fs: deps.fs,
       runner: deps.shell,
     };
-    return runToolIn(hot.tools, call.name, call.args, context);
+    return runToolIn(deps.tools, call.name, call.args, context);
   }
 
   /**
@@ -384,6 +359,9 @@ export function createAgent(config: AgentConfig = {}): Agent {
       tracker.reset();
       cacheKey = crypto.randomUUID();
     },
+    snapshot() {
+      return structuredClone(history);
+    },
   };
 }
 
@@ -391,23 +369,6 @@ function preview(call: ToolCall): ToolCallInfo {
   return {
     name: call.name,
     args: "args" in call ? call.args : { error: call.argsError },
-  };
-}
-
-/** The default model backend reads the host's hot slot at call time. */
-function defaultModelProvider(): ModelProvider {
-  return {
-    streamTurn: (request) => hot.requestTurn(request),
-  };
-}
-
-/** The default catalog reads the host's hot slot at call time. */
-function defaultModelCatalog(
-  credentials: CredentialSource,
-  baseUrl?: string,
-): ModelCatalog {
-  return {
-    list: () => hot.fetchModels(credentials, baseUrl),
   };
 }
 

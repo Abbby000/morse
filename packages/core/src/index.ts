@@ -2,10 +2,11 @@ export { createAgent, type Agent } from "./internal/agent";
 export { splitSegments } from "./internal/approval";
 export { MorseError, type ErrorKind } from "./internal/errors";
 export {
-  configureAdapters,
-  startHotReload,
-  type AdapterParts,
-} from "./internal/hot";
+  createCoreRuntime,
+  reloadCoreRuntime,
+  startCoreRuntimeReload,
+  type CoreRuntime,
+} from "./internal/runtime";
 export {
   contextBudget,
   pickDefault,

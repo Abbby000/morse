@@ -3,13 +3,19 @@ import { MorseError } from "@morse/core";
 import { Box, Static, render, useApp, useInput } from "ink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { resolveTheme, type Theme } from "@morse/ui";
+import {
+  formatTokens,
+  resolveTheme,
+  type Theme,
+  type ThemeMode,
+} from "@morse/ui";
 import { themeFromEnv } from "./env";
 import {
   initialState,
   notice,
   reduce,
   setComposer,
+  statusLine,
   type TuiConfig,
 } from "./state";
 import { ThemeProvider } from "./theme";
@@ -50,15 +56,28 @@ export function MorseTui({
   const { exit } = useApp();
   const [state, setState] = useState<AppState>(() => initialState(options));
   const [running, setRunning] = useState(false);
+  const [themeOverride, setThemeOverride] = useState<
+    ThemeMode | "auto" | undefined
+  >(undefined);
   const stateRef = useRef(state);
   stateRef.current = state;
   const abort = useRef<AbortController | null>(null);
   const remembered = useRef(new Set<string>());
   const approvalResolve = useRef<((allow: boolean) => void) | null>(null);
+  const historyRef = useRef<string[]>([]);
+  const historyIndexRef = useRef<number | null>(null);
+  const lastInterrupt = useRef(0);
+  const activeTheme =
+    themeOverride === undefined
+      ? theme
+      : resolveTheme(themeOverride, { colorFgBg: process.env["COLORFGBG"] });
 
   const run = useCallback(
     async (prompt: string) => {
       if (running || prompt.trim() === "") return;
+      const submitted = prompt.trim();
+      historyRef.current = [...historyRef.current.slice(-49), submitted];
+      historyIndexRef.current = null;
       setRunning(true);
       abort.current = new AbortController();
       setState((current) => ({
@@ -67,7 +86,7 @@ export function MorseTui({
         run: { ...current.run, phase: "thinking", startedAt: Date.now() },
       }));
       try {
-        await options.agent.run(prompt, {
+        await options.agent.run(submitted, {
           signal: abort.current.signal,
           onEvent: (event) => {
             options.recorder?.(event);
@@ -151,6 +170,16 @@ export function MorseTui({
     const current = stateRef.current;
 
     if (current.approval !== null) {
+      const digit = Number(input);
+      if (
+        input.length > 0 &&
+        Number.isInteger(digit) &&
+        digit >= 0 &&
+        digit < current.approval.choices.length
+      ) {
+        const choice = current.approval.choices[digit];
+        if (choice !== undefined) return choose(choice);
+      }
       if (key.escape || input.toLowerCase() === "n") return choose("deny");
       if (input.toLowerCase() === "y") return choose("allow_once");
       if (input.toLowerCase() === "a") return choose("allow_session");
@@ -189,7 +218,21 @@ export function MorseTui({
     }
 
     if (key.ctrl && input === "c") {
+      const now = Date.now();
+      if (now - lastInterrupt.current < 1000) {
+        exit();
+        return;
+      }
+      lastInterrupt.current = now;
       abort.current?.abort();
+      return;
+    }
+
+    if (key.ctrl && input === "r") {
+      setState((value) => ({
+        ...value,
+        ui: { ...value.ui, showReasoning: !value.ui.showReasoning },
+      }));
       return;
     }
 
@@ -217,10 +260,33 @@ export function MorseTui({
         setState((value) =>
           notice(
             setComposer(value, { text: "", cursor: 0 }),
-            "/reset clear conversation · /exit quit · esc clear input",
+            "/reset clear conversation · /help · /exit quit · esc clears input",
             "warn",
           ),
         );
+        return;
+      }
+      if (command === "/status") {
+        setState((value) => statusLine(value, statusSummary(value)));
+        return;
+      }
+      if (command === "/theme" || command.startsWith("/theme ")) {
+        const arg = command.slice("/theme".length).trim().toLowerCase();
+        const mode = arg === "" ? "auto" : arg;
+        if (mode !== "dark" && mode !== "light" && mode !== "auto") {
+          setState((value) =>
+            statusLine(
+              value,
+              `/theme expects dark, light, or auto, got "${arg}"`,
+            ),
+          );
+          return;
+        }
+        setThemeOverride(mode);
+        setState((value) => ({
+          ...value,
+          ui: { ...value.ui, theme: mode },
+        }));
         return;
       }
       void run(current.composer.text);
@@ -257,6 +323,32 @@ export function MorseTui({
       return;
     }
 
+    if (key.upArrow || key.downArrow) {
+      if (current.composer.locked || current.composer.text.length > 0) return;
+      const history = historyRef.current;
+      if (key.upArrow) {
+        const next = (historyIndexRef.current ?? history.length - 1) - 1;
+        if (next < 0) return;
+        historyIndexRef.current = next;
+        const text = history[next];
+        if (text === undefined) return;
+        setState((value) => setComposer(value, { text, cursor: text.length }));
+        return;
+      }
+      if (historyIndexRef.current === null) return;
+      const forward = historyIndexRef.current + 1;
+      if (forward >= history.length) {
+        historyIndexRef.current = null;
+        setState((value) => setComposer(value, { text: "", cursor: 0 }));
+        return;
+      }
+      historyIndexRef.current = forward;
+      const text = history[forward];
+      if (text === undefined) return;
+      setState((value) => setComposer(value, { text, cursor: text.length }));
+      return;
+    }
+
     if (key.return) {
       setState((value) =>
         setComposer(value, {
@@ -268,6 +360,7 @@ export function MorseTui({
     }
 
     if (input !== "") {
+      historyIndexRef.current = null;
       setState((value) =>
         setComposer(value, {
           text: `${value.composer.text.slice(0, value.composer.cursor)}${input}${value.composer.text.slice(value.composer.cursor)}`,
@@ -278,7 +371,7 @@ export function MorseTui({
   });
 
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={activeTheme}>
       <Box flexDirection="column">
         <Rule />
         <Header
@@ -321,6 +414,7 @@ export function MorseTui({
           phase={state.run.phase}
           startedAt={state.run.startedAt}
           hint={hintFor(state, running)}
+          contextPercent={state.run.contextPercent}
         />
       </Box>
     </ThemeProvider>
@@ -329,9 +423,22 @@ export function MorseTui({
 
 function hintFor(state: AppState, running: boolean): string {
   if (state.approval !== null)
-    return "arrows select · enter confirm · esc deny";
+    return "arrows select · enter confirm · esc deny · 1-3 quick pick";
   if (running) return "ctrl+c stop";
   return "enter send · alt+enter newline";
+}
+
+/** The `/status` readout: where we are, and what the run cost. */
+function statusSummary(state: AppState): string {
+  const run = state.run;
+  return [
+    `model ${state.session.model}`,
+    `cwd ${state.session.cwd}`,
+    `phase ${run.phase}`,
+    `${run.turns} turns`,
+    `${formatTokens(run.usage.inputTokens)} in / ${formatTokens(run.usage.outputTokens)} out`,
+    `ctx ${run.contextPercent}%`,
+  ].join(" · ");
 }
 
 function id(): string {

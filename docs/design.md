@@ -209,6 +209,12 @@ Core owns the policy, the CLI owns the human.
 
 ## CLI output
 
+The default interactive path is the Ink TUI (`packages/cli/src/tui/`, chosen in `main.ts` when
+stdout and stdin are TTYs and `--classic` or a one-shot task is not given): a fullscreen view
+redrawn live as events arrive, a transcript of the run plus a composer box.
+
+On the classic path (`--classic`, a one-shot task, or non-TTY output) the output is a transcript:
+
 The transcript is append-only. Nothing is redrawn and nothing animates, so scrolling back always
 shows what really happened.
 
@@ -230,18 +236,14 @@ shows what really happened.
 Bun's own `--hot` was measured and rejected. It re-runs the entrypoint, so a session ends up with
 two copies of itself and two readers on one terminal. Hot reload here is an in-process module swap.
 
-- The parts that can change live are reached through a slot object whose identity never changes.
-  The core reads the provider, the model catalog, the tools, and the prompt through `hot`; the
-  renderer reads its style helpers and its run state through `session`.
-- A changed file is re-imported with a cache-busting query, so the new module is a new object, and
-  its exports are copied into the slot. Code already running keeps its reference to the slot and
-  therefore sees the new implementation.
-- The run state lives in the session module, which is never reloaded, so replacing the renderer
-  cannot lose the turn count or the timing.
-- A file that fails to import is reported and the running code stays. The session survives a
-  broken edit.
-- The renderer is append-only, so a swap changes what later lines look like without touching what
-  is already on screen.
+- Each agent captures its adapters in `deps` when `createAgent` runs. The model, credentials,
+  catalog, filesystem, shell, approval, tools, and instructions are that agent's snapshot.
+- An in-flight agent keeps its snapshot for the whole run. A reload never retargets a running agent
+  or swaps its credentials mid-turn.
+- `--watch` rebuilds a `CoreRuntime` after a change. The CLI creates the next agent from that runtime
+  and copies the prior history into it, so a reload takes effect between turns.
+- The CLI renderer uses its own session slot for run state and style helpers. A renderer change
+  affects later lines without touching what is already on screen.
 
 ## Alternatives rejected
 

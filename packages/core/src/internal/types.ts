@@ -4,6 +4,7 @@ import type { CredentialSource } from "../ports/credentials";
 import type { FileSystem } from "../ports/fs";
 import type { ModelCatalog, ModelProvider } from "../ports/model";
 import type { CommandRunner, ShellKind } from "../ports/runner";
+import type { ToolEntry } from "./tools/index";
 
 export type AbsolutePath = string & { readonly __absolute: unique symbol };
 
@@ -55,11 +56,7 @@ export type ToolContext = {
   runner: CommandRunner;
 };
 
-/**
- * The capabilities `createAgent` wires from outside. Every field has a
- * default pointing at today's implementation; hosts inject their own where
- * they need different ones.
- */
+/** The capabilities `createAgent` requires. The host supplies all of them. */
 export type Deps = {
   /** The model backend; today's Codex Responses adapter. */
   model: ModelProvider;
@@ -73,6 +70,12 @@ export type Deps = {
   shell: CommandRunner;
   /** Approval gate; today's default denies everything. */
   approval: ApprovalGate;
+  /** Shell syntax the instructions and tools use. */
+  shellKind: ShellKind;
+  /** Tools advertised to the model and dispatched on each turn. */
+  tools: readonly ToolEntry[];
+  /** Builds the system instructions for a shell. */
+  instructions: (shell: ShellKind) => string;
 };
 
 export type ToolCallInfo = {
@@ -115,15 +118,8 @@ export type AgentConfig = {
   model?: string;
   reasoning?: { effort?: string; summaries?: boolean };
   extraInstructions?: string;
-  shell?: ShellKind;
   maxTurns?: number;
-  authFile?: string;
-  /** Overrides the Codex backend. Used by the offline loop test. */
-  baseUrl?: string;
-  /** Decides whether a command may run. Without one, anything that is not a known read-only command is denied. */
-  approve?: (request: ApprovalRequest) => Promise<boolean>;
-  /** Injects capabilities with today's implementations as defaults. */
-  deps?: Partial<Deps>;
+  deps: Deps;
 };
 
 export type Tool<A = unknown> = {

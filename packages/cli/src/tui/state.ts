@@ -32,6 +32,7 @@ export function initialState(config: TuiConfig): AppState {
       startedAt: Date.now(),
       usage: { inputTokens: 0, outputTokens: 0 },
       turns: 0,
+      contextPercent: 0,
     },
     settled: [],
     live: [],
@@ -138,6 +139,7 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
           ...finalized.run,
           phase: "completed",
           activeToolId: undefined,
+          contextPercent: event.contextPercent,
         },
       };
     }
@@ -184,6 +186,18 @@ export function setComposer(
   patch: Partial<AppState["composer"]>,
 ): AppState {
   return { ...state, composer: { ...state.composer, ...patch } };
+}
+
+/** A session-level line the human asked for, kept after the live area settles. */
+export function statusLine(state: AppState, text: string): AppState {
+  const next = settle(state);
+  return {
+    ...next,
+    settled: [
+      ...next.settled,
+      { id: id(), kind: "system", variant: "info", text, ts: Date.now() },
+    ],
+  };
 }
 
 /** Collapses contiguous tool calls and leaves everything else in order. */

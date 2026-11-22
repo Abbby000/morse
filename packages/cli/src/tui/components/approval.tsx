@@ -25,6 +25,9 @@ export function ApprovalView({
       <Text color={theme.color.textMuted.hex}>
         $ {approval.request.command}
       </Text>
+      {approval.request.cwd.length > 0 ? (
+        <Text color={theme.color.textFaint.hex}> {approval.request.cwd}</Text>
+      ) : null}
       <Text>
         {approval.choices.map((choice, index) => {
           const selected = index === approval.selected;
@@ -45,7 +48,7 @@ export function ApprovalView({
         })}
       </Text>
       <Text color={theme.color.textFaint.hex}>
-        arrows select · enter confirm · esc deny
+        arrows select · enter confirm · esc deny · 1-3 quick pick
       </Text>
     </Box>
   );

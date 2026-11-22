@@ -1,6 +1,6 @@
 import { Box, Text } from "ink";
 import type { ReactNode } from "react";
-import { GLYPH } from "@morse/ui";
+import { GLYPH, formatDuration, formatTokens } from "@morse/ui";
 import { useTheme } from "../theme";
 import type { TranscriptItem } from "../types";
 import { Markdown } from "./markdown";
@@ -32,12 +32,41 @@ export function TranscriptItemView({
     case "system":
       return <SystemLine variant={item.variant} text={item.text} />;
     case "run_summary":
-      return null;
+      return <RunSummary item={item} />;
     default: {
       const exhaustive: never = item;
       return exhaustive;
     }
   }
+}
+
+/** The close of a run: what it cost, in numbers a person can read. */
+function RunSummary({
+  item,
+}: {
+  item: Extract<TranscriptItem, { kind: "run_summary" }>;
+}): ReactNode {
+  const theme = useTheme();
+  const text = runSummaryText(item);
+  return (
+    <Text color={theme.color.textFaint.hex}>
+      {" "}
+      {GLYPH.separator} {text}
+    </Text>
+  );
+}
+
+function runSummaryText(
+  item: Extract<TranscriptItem, { kind: "run_summary" }>,
+): string {
+  const parts = [
+    `${item.turns} ${item.turns === 1 ? "turn" : "turns"}`,
+    `${formatTokens(item.usage.inputTokens)} in / ${formatTokens(item.usage.outputTokens)} out`,
+    `ctx ${item.contextPercent}%`,
+    formatDuration(item.durationMs),
+  ];
+  if (item.stopReason !== "end_turn") parts.push(item.stopReason);
+  return parts.join(" · ");
 }
 
 /** The user's message: a full-width box, like the composer box, no left block glyph. */

@@ -88,6 +88,8 @@ export type RunState = {
   activeToolId?: string;
   usage: Usage;
   turns: number;
+  /** Context consumed by the conversation, as a percent of the budget. */
+  contextPercent: number;
 };
 
 export type UiState = {

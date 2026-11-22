@@ -67,10 +67,12 @@ export function StatusBar({
   phase,
   startedAt,
   hint,
+  contextPercent,
 }: {
   phase: RunPhase;
   startedAt: number;
   hint: string;
+  contextPercent: number;
 }): ReactNode {
   const theme = useTheme();
   const active = ACTIVE.has(phase);
@@ -96,6 +98,12 @@ export function StatusBar({
         </Text>
         {active ? (
           <Text color={theme.color.textFaint.hex}> {elapsed}</Text>
+        ) : null}
+        {contextPercent > 0 ? (
+          <Text color={theme.color.textFaint.hex}>
+            {" "}
+            · ctx {contextPercent}%
+          </Text>
         ) : null}
       </Text>
       {active ? <Text color={theme.color.textFaint.hex}>{hint}</Text> : null}

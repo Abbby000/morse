@@ -263,6 +263,7 @@ function fakeAgent(): FakeAgent {
       resumed.length = 0;
       resumed.push(...items);
     },
+    snapshot: () => resumed.map((item) => ({ ...item })),
   };
   return { agent, resumed };
 }

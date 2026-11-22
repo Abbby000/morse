@@ -2,28 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { configureAdapters, createAgent } from "@morse/core";
-import {
-  createTokenSource,
-  defaultAuthFile,
-  fetchModels,
-  requestTurn,
-} from "@morse/adapters-codex";
-import {
-  nodeFileSystem,
-  resolveShell,
-  spawnCommandRunner,
-} from "@morse/adapters-local";
-
-configureAdapters({
-  requestTurn,
-  fetchModels,
-  createCredentials: createTokenSource,
-  defaultAuthFile,
-  fs: nodeFileSystem(),
-  shell: spawnCommandRunner(),
-  shellKind: resolveShell(),
-});
+import { createAgent, createCoreRuntime } from "@morse/core";
+import { createAgentDeps } from "./agents";
 
 function fakeToken(expiresInSeconds: number): string {
   const header = Buffer.from(JSON.stringify({ alg: "none" })).toString(
@@ -82,9 +62,15 @@ test("agent.run() against a fake Codex backend returns the streamed answer", asy
   try {
     const agent = createAgent({
       cwd: workspace,
-      authFile,
-      baseUrl: `http://localhost:${server.port}/backend-api/codex`,
       reasoning: { effort: "low" },
+      deps: createAgentDeps(
+        {
+          approve: async () => false,
+          authFile,
+          baseUrl: `http://localhost:${server.port}/backend-api/codex`,
+        },
+        createCoreRuntime(),
+      ),
     });
     const result = await agent.run("hello");
     expect(result.stopReason).toBe("end_turn");
