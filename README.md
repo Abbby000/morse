@@ -29,7 +29,7 @@ morse --replay session.jsonl
 morse --reasoning "explain this change"
 ```
 
-Without a task, `morse` opens an interactive session in a TTY — the Ink TUI. Pass `--classic` for the append-only renderer instead. A task runs once and exits.
+Without a task, `morse` opens an interactive session in a TTY with the Ink-based TUI. Pass `--classic` for the append-only renderer instead. A task runs once and exits.
 
 Flags:
 
@@ -45,7 +45,7 @@ Flags:
 | `--watch`             | Swap changed code into the running session.             |
 | `--classic`           | Use the append-only renderer.                           |
 
-In the classic session, `/reset` clears the conversation, `/resume <file>` continues a recording, `/help` lists commands, and `/exit` quits. The interactive TUI supports `/reset`, `/help`, and `/exit`. The first Ctrl+C aborts the active task.
+In the classic session, `/reset` clears the conversation, `/resume <file>` continues a recording, `/help` lists commands, and `/exit` quits. The interactive TUI supports `/reset`, `/help`, `/status`, `/theme [dark|light|auto]`, and `/exit`. The first Ctrl+C aborts the active task.
 
 Commands on a long session are summarized when the context fills, so the agent keeps facts from earlier turns.
 
@@ -72,6 +72,13 @@ Nothing is sandboxed. Tools run with your own permissions.
 
 ## Layout
 
-`packages/core` (`@morse/core`) owns the agent loop, Codex auth, the model catalog, the streaming provider, compaction, and the tools. `packages/cli` (`@morse/cli`) owns the terminal sessions and renderers. Core's `exports` map exposes only the public API, so the CLI cannot import internals.
+`packages/core` (`@morse/core`) owns the agent loop, compaction, tools, and the port types. `createAgent` takes a config with required `deps`. Core holds no adapter implementations.
 
-`docs/design.md` records the design decisions and the measurements behind them. The audit, implementation status, and remediation plan are in `docs/architecture-audit.md`, `docs/implementation-status.md`, and `docs/remediation-plan.md`.
+- `packages/adapters/codex` (`@morse/adapters-codex`) owns Codex auth, the model catalog, and the streaming provider.
+- `packages/adapters/local` (`@morse/adapters-local`) owns the filesystem and shell runner.
+- `packages/ui` (`@morse/ui`) owns theme tokens and formatting used by both renderers.
+- `packages/cli` (`@morse/cli`) builds a fresh set of deps for each agent in `agents.ts` and owns the terminal sessions and renderers.
+
+Core's `exports` map exposes only the public API, so the CLI cannot import internals.
+
+`docs/design.md` records the design decisions and the measurements behind them. The audit, implementation status, implementation evidence, and remediation plan are in `docs/architecture-audit.md`, `docs/implementation-status.md`, `docs/implementation-evidence.md`, and `docs/remediation-plan.md`. The headless server is planned, not implemented. Its design is in `docs/server.md`.
