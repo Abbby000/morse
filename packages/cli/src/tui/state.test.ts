@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "@morse/core";
-import { initialState, notice, reduce, settle } from "./state";
+import { initialState, notice, reduce, settle, statusLine } from "./state";
 
 const config = { model: "luna" };
 
@@ -88,6 +88,7 @@ describe("tui reducer", () => {
       expect(groups[0].calls).toHaveLength(2);
     expect(state.live).toHaveLength(0);
     expect(state.run.phase).toBe("completed");
+    expect(state.run.contextPercent).toBe(4);
   });
 
   test("a mixed run keeps one group item and the view splits it by intent", () => {
@@ -147,6 +148,16 @@ describe("tui reducer", () => {
     ]);
     expect(state.run.turns).toBe(2);
     expect(state.run.usage).toEqual({ inputTokens: 15, outputTokens: 3 });
+  });
+
+  test("statusLine appends a session line", () => {
+    const state = statusLine(initialState(config), "theme set to dark");
+    expect(state.settled).toHaveLength(1);
+    expect(state.settled[0]).toMatchObject({
+      kind: "system",
+      variant: "info",
+      text: "theme set to dark",
+    });
   });
 
   test("a user message is part of the permanent transcript", () => {

@@ -229,6 +229,7 @@ export function MorseTui({
     }
 
     if (key.ctrl && input === "r") {
+      historyIndexRef.current = null;
       setState((value) => ({
         ...value,
         ui: { ...value.ui, showReasoning: !value.ui.showReasoning },
@@ -244,6 +245,8 @@ export function MorseTui({
     if (key.return && !(key.meta || key.ctrl)) {
       const command = current.composer.text.trim();
       if (command === "/exit") {
+        historyRef.current = [];
+        historyIndexRef.current = null;
         exit();
         return;
       }
