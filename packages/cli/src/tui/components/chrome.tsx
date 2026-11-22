@@ -122,7 +122,7 @@ export function Welcome(): ReactNode {
       </Text>
       <Text color={theme.color.textMuted.hex}>
         {truncate(
-          "enter to send · esc clears input · /help",
+          "enter to send · esc clears input · /help · /status · /theme",
           Math.max(8, columns - 2),
         )}
       </Text>

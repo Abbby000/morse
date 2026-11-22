@@ -79,4 +79,26 @@ describe("tui glyphs", () => {
     expect(out.length).toBeGreaterThan(0);
     expect([...out].every((ch) => ch === GLYPH.rule)).toBe(true);
   });
+
+  test("the run summary reports the cost of the run", () => {
+    const out = render(
+      <TranscriptItemView
+        item={{
+          id: "r1",
+          kind: "run_summary",
+          stopReason: "end_turn",
+          usage: { inputTokens: 10, outputTokens: 2 },
+          durationMs: 900,
+          model: "luna",
+          contextPercent: 4,
+          turns: 2,
+          ts: 0,
+        }}
+        reasoning={false}
+      />,
+    );
+    expect(out).toContain("2 turns");
+    expect(out).toContain("ctx 4%");
+    expect(out).toContain("0.9s");
+  });
 });
