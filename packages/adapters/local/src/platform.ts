@@ -12,6 +12,12 @@ function gitBashPath(): string | undefined {
   return GIT_BASH_CANDIDATES.find((candidate) => existsSync(candidate));
 }
 
+function defaultPosixShell(): string {
+  const shell = process.env["SHELL"];
+  if (shell !== undefined && shell.trim() !== "") return shell;
+  return existsSync("/bin/bash") ? "/bin/bash" : "/bin/sh";
+}
+
 export function resolveShell(): ShellKind {
   if (cachedShell) return cachedShell;
   if (process.platform !== "win32") {
@@ -27,10 +33,17 @@ export function shellInvocation(
   command: string,
 ): { file: string; args: string[] } {
   if (shell === "git-bash") {
-    return { file: gitBashPath() ?? "bash", args: ["-c", command] };
+    if (process.platform === "win32") {
+      return { file: gitBashPath() ?? "bash", args: ["-c", command] };
+    }
+    return { file: defaultPosixShell(), args: ["-c", command] };
   }
   return {
     file: "powershell.exe",
     args: ["-NoProfile", "-NonInteractive", "-Command", command],
   };
+}
+
+export function _resetShellCacheForTests(): void {
+  cachedShell = undefined;
 }

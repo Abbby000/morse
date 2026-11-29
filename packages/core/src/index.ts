@@ -1,5 +1,6 @@
 export { createAgent, type Agent } from "./internal/agent";
 export { splitSegments } from "./internal/approval";
+export { resolveInside, type PathResolution } from "./internal/tools/paths";
 export { MorseError, type ErrorKind } from "./internal/errors";
 export {
   createCoreRuntime,
@@ -7,6 +8,11 @@ export {
   startCoreRuntimeReload,
   type CoreRuntime,
 } from "./internal/runtime";
+export {
+  defineTool,
+  type ToolDefinition,
+  type ToolEntry,
+} from "./internal/tools/index";
 export {
   contextBudget,
   pickDefault,
@@ -34,7 +40,13 @@ export type {
 } from "./internal/types";
 export { absolutePath } from "./internal/types";
 export type { ApprovalGate } from "./ports/approval";
-export type { Credential, CredentialSource } from "./ports/credentials";
+export type {
+  Credential,
+  CredentialSource,
+  KeyId,
+  ProviderId,
+  ProviderRouting,
+} from "./ports/credentials";
 export type { FileStat, FileSystem } from "./ports/fs";
 export type {
   ModelCatalog,
@@ -49,3 +61,8 @@ export type {
   CommandRunOptions,
   ShellKind,
 } from "./ports/runner";
+export type {
+  SessionCheckpoint,
+  SessionCheckpointRef,
+  SessionStore,
+} from "./ports/session";

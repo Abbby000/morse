@@ -57,6 +57,12 @@ export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
   { glyph: GLYPH.block, code: 0x2588, usage: "user bubble bar" },
   { glyph: GLYPH.separator, code: 0x00b7, usage: "inline separator" },
   { glyph: GLYPH.ellipsis, code: 0x2026, usage: "truncation" },
+  { glyph: "╗", code: 0x2557, usage: "header wordmark" },
+  { glyph: "╔", code: 0x2554, usage: "header wordmark" },
+  { glyph: "║", code: 0x2551, usage: "header wordmark" },
+  { glyph: "╚", code: 0x255a, usage: "header wordmark" },
+  { glyph: "╝", code: 0x255d, usage: "header wordmark" },
+  { glyph: "═", code: 0x2550, usage: "header wordmark" },
 ]);
 
 /**

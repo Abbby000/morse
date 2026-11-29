@@ -51,7 +51,22 @@ function runCommand(
 
     const signal = options.signal;
     const onAbort = () => {
-      child.kill();
+      if (process.platform === "win32" && child.pid !== undefined) {
+        const killer = spawn(
+          "taskkill",
+          ["/pid", String(child.pid), "/t", "/f"],
+          {
+            stdio: "ignore",
+            windowsHide: true,
+          },
+        );
+        killer.on("error", () => undefined);
+        return;
+      }
+      child.kill("SIGTERM");
+      setTimeout(() => {
+        if (!settled) child.kill("SIGKILL");
+      }, 2000).unref();
     };
     const cleanup = () => {
       signal?.removeEventListener("abort", onAbort);

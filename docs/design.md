@@ -201,8 +201,12 @@ dropped groups are discarded outright. The event that fires reports how many ite
 
 `morse "task"` runs one task. `morse` opens a session. The main flags are `--model <substring>`,
 `--think <level>` validated against the model's advertised levels, `--models` to print the live
-catalog, `--watch`, and `--classic`. Classic slash commands are `/reset`, `/resume <file>`,
-`/help`, and `/exit`. The TUI adds `/status` and `/theme [dark|light|auto]`.
+catalog, `--theme <mode>`, `--watch`, and `--classic`. Classic slash commands are `/reset`,
+`/resume <file>`, `/help`, and `/exit`. The TUI adds `/status [subcommand]`,
+`/theme [subcommand]`, and `/connect [subcommand]`. A leading `/` opens a command dropdown
+filtered by the typed prefix. Arrow keys move, Tab inserts, and Escape closes it. Enter runs a
+leaf command or opens the choices for `/status` and `/theme`. Both renderers answer a leading `/`
+that matches no command with an unknown command line instead of sending it to the model.
 
 First Ctrl+C aborts the active run, which cancels the fetch and kills an in-flight bash child.
 A second Ctrl+C within a second exits. Committed history stays valid through an interrupt.

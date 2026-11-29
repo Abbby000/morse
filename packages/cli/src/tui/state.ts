@@ -1,9 +1,20 @@
 import type { AgentEvent } from "@morse/core";
-import { summarizeToolArgs } from "@morse/ui";
+import { formatTokens, summarizeToolArgs } from "@morse/ui";
 import type { ThemeMode } from "@morse/ui";
-import type { AppState, ToolCallState, TranscriptItem } from "./types";
+import { APPROVAL_HINT } from "./approval-labels";
+import type {
+  ConnectModelView,
+  ConnectProviderView,
+  ConnectView,
+} from "../connect";
+import type {
+  AppState,
+  ConnectStep,
+  HistoryState,
+  ToolCallState,
+  TranscriptItem,
+} from "./types";
 
-/** The parts of the terminal session that are not the agent. */
 export type TuiConfig = {
   readonly model: string;
   readonly effort?: string | undefined;
@@ -12,13 +23,16 @@ export type TuiConfig = {
   readonly recordPath?: string | undefined;
   readonly reasoning?: boolean | undefined;
   readonly theme?: ThemeMode | "auto" | undefined;
+  readonly models?: readonly ConnectModelView[] | undefined;
 };
 
 export function initialState(config: TuiConfig): AppState {
   return {
     ui: {
       showReasoning: config.reasoning ?? false,
+      showToolCalls: false,
       theme: config.theme ?? "auto",
+      lastInterruptAt: null,
     },
     session: {
       cwd: config.cwd ?? process.cwd(),
@@ -36,14 +50,123 @@ export function initialState(config: TuiConfig): AppState {
     },
     settled: [],
     live: [],
+    viewport: { offset: 0 },
     composer: {
       text: "",
       cursor: 0,
       locked: false,
       placeholder: "Type a message…",
     },
+    history: emptyHistory(),
+    catalog: { models: config.models ?? [] },
+    slash: null,
     approval: null,
+    connect: null,
+    effects: [],
   };
+}
+
+export function emptyHistory(): HistoryState {
+  return { entries: [], draft: "", mode: "draft" };
+}
+
+export const ACTIVE_PHASES: ReadonlySet<AppState["run"]["phase"]> = new Set([
+  "thinking",
+  "streaming",
+  "tool_running",
+  "awaiting_approval",
+  "compacting",
+]);
+
+export const INTERRUPT_EXIT_WINDOW_MS = 1000;
+
+export function shouldExitOnInterrupt(
+  last: number | null,
+  now: number,
+): boolean {
+  return last !== null && now - last < INTERRUPT_EXIT_WINDOW_MS;
+}
+
+export function isRunning(state: AppState): boolean {
+  return ACTIVE_PHASES.has(state.run.phase);
+}
+
+export function resetTranscript(state: AppState): AppState {
+  return {
+    ...state,
+    settled: [],
+    live: [],
+    viewport: { offset: 0 },
+    composer: {
+      text: "",
+      cursor: 0,
+      locked: false,
+      placeholder: "Type a message…",
+    },
+    history: emptyHistory(),
+    slash: null,
+    approval: null,
+    connect: null,
+    run: {
+      phase: "idle",
+      startedAt: Date.now(),
+      usage: { inputTokens: 0, outputTokens: 0 },
+      turns: 0,
+      contextPercent: 0,
+    },
+  };
+}
+
+export function statusSummary(state: AppState): string {
+  const run = state.run;
+  return [
+    `model ${state.session.model}`,
+    `cwd ${state.session.cwd}`,
+    `phase ${run.phase}`,
+    `${run.turns} turns`,
+    `${formatTokens(run.usage.inputTokens)} in / ${formatTokens(run.usage.outputTokens)} out`,
+    `ctx ${run.contextPercent}%`,
+  ].join(" · ");
+}
+
+export function statusView(state: AppState, view: string): string {
+  const run = state.run;
+  switch (view.toLowerCase()) {
+    case "":
+    case "all":
+      return statusSummary(state);
+    case "session":
+      return [
+        `model ${state.session.model}`,
+        `cwd ${state.session.cwd}`,
+        `phase ${run.phase}`,
+        `${run.turns} turns`,
+        `theme ${state.ui.theme}`,
+      ].join(" · ");
+    case "usage":
+      return `${formatTokens(run.usage.inputTokens)} in / ${formatTokens(run.usage.outputTokens)} out`;
+    case "context":
+      return `ctx ${run.contextPercent}%`;
+    default:
+      return `unknown status view ${view}. Use all, session, usage, or context`;
+  }
+}
+
+export function hintFor(state: AppState, now: number = Date.now()): string {
+  if (state.approval !== null) return APPROVAL_HINT;
+  if (state.connect !== null) {
+    return state.connect.busy
+      ? "working · please wait"
+      : "enter confirm · esc cancel";
+  }
+  if (shouldExitOnInterrupt(state.ui.lastInterruptAt, now)) {
+    return "interrupted · ctrl+c again to quit";
+  }
+  if (isRunning(state)) return "ctrl+c stop · again within 1s quits";
+  if (state.run.phase === "cancelled") {
+    return "interrupted · ctrl+c twice to quit";
+  }
+  return "enter send · alt+enter newline · /help";
 }
 
 export function reduce(state: AppState, event: AgentEvent): AppState {
@@ -74,7 +197,7 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
       return { ...next, run: { ...next.run, phase: "streaming" } };
     }
     case "tool_call": {
-      const next = settleText(finalizeStreaming(state));
+      const next = archiveLiveText(finalizeStreaming(state));
       const call: ToolCallState = {
         id: id(),
         info: event.call,
@@ -84,7 +207,7 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
       };
       return {
         ...next,
-        live: [...next.live, { id: id(), kind: "tool", call, ts: Date.now() }],
+        live: appendLiveCall(next.live, call),
         run: { ...next.run, phase: "tool_running", activeToolId: call.id },
       };
     }
@@ -121,7 +244,7 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
       return {
         ...finalized,
         settled: [
-          ...settleItems(finalized.settled, finalized.live),
+          ...groupSettledToolCalls(finalized.settled, finalized.live),
           {
             id: id(),
             kind: "run_summary",
@@ -150,27 +273,22 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
   }
 }
 
-/**
- * Moves the run in flight into the permanent transcript. Contiguous tool calls
- * become one group, which is the unit the transcript renders.
- */
-export function settle(state: AppState): AppState {
+export function settleRun(state: AppState): AppState {
   if (state.live.length === 0) return state;
   const finalized = finalizeStreaming(state);
   return {
     ...finalized,
-    settled: settleItems(finalized.settled, finalized.live),
+    settled: groupSettledToolCalls(finalized.settled, finalized.live),
     live: [],
   };
 }
 
-/** A message from the session itself, kept after the live area is settled. */
 export function notice(
   state: AppState,
   text: string,
   variant: "error" | "warn",
 ): AppState {
-  const next = settle(state);
+  const next = settleRun(state);
   return {
     ...next,
     settled: [
@@ -181,6 +299,53 @@ export function notice(
   };
 }
 
+export function openConnect(
+  state: AppState,
+  step: ConnectStep,
+  providers: readonly ConnectProviderView[],
+  view: ConnectView | null = null,
+): AppState {
+  return {
+    ...state,
+    connect: { step, providers, view, busy: false, message: null },
+  };
+}
+
+export function setConnectStep(state: AppState, step: ConnectStep): AppState {
+  if (state.connect === null) return state;
+  return { ...state, connect: { ...state.connect, step, message: null } };
+}
+
+export function setConnectBusy(state: AppState, busy: boolean): AppState {
+  if (state.connect === null) return state;
+  return { ...state, connect: { ...state.connect, busy } };
+}
+
+export function setConnectMessage(
+  state: AppState,
+  message: string | null,
+): AppState {
+  if (state.connect === null) return state;
+  return { ...state, connect: { ...state.connect, message, busy: false } };
+}
+
+export function closeConnect(state: AppState): AppState {
+  return { ...state, connect: null };
+}
+
+export function setSessionSelection(
+  state: AppState,
+  patch: { model?: string; effort?: string | null },
+): AppState {
+  const session = { ...state.session };
+  if (patch.model !== undefined) session.model = patch.model;
+  if (patch.effort !== undefined) {
+    if (patch.effort === null) delete session.effort;
+    else session.effort = patch.effort;
+  }
+  return { ...state, session };
+}
+
 export function setComposer(
   state: AppState,
   patch: Partial<AppState["composer"]>,
@@ -188,9 +353,8 @@ export function setComposer(
   return { ...state, composer: { ...state.composer, ...patch } };
 }
 
-/** A session-level line the human asked for, kept after the live area settles. */
 export function statusLine(state: AppState, text: string): AppState {
-  const next = settle(state);
+  const next = settleRun(state);
   return {
     ...next,
     settled: [
@@ -200,8 +364,7 @@ export function statusLine(state: AppState, text: string): AppState {
   };
 }
 
-/** Collapses contiguous tool calls and leaves everything else in order. */
-export function settleItems(
+export function groupSettledToolCalls(
   settled: readonly TranscriptItem[],
   live: readonly TranscriptItem[],
 ): TranscriptItem[] {
@@ -213,8 +376,8 @@ export function settleItems(
     bucket = [];
   };
   for (const item of live) {
-    if (item.kind === "tool") {
-      bucket.push(item.call);
+    if (item.kind === "tool_group") {
+      bucket.push(...item.calls);
       continue;
     }
     flush();
@@ -230,23 +393,27 @@ function applyToolResult(
 ): AppState {
   const active = state.run.activeToolId;
   let matched = false;
-  const live = state.live.map((item) => {
-    if (item.kind !== "tool" || matched) return item;
-    const matches =
-      active === undefined
-        ? item.call.info.name === event.call.name
-        : item.call.id === active;
-    if (!matches) return item;
-    matched = true;
-    return {
-      ...item,
-      call: {
-        ...item.call,
+  let live = state.live.map((item) => {
+    if (item.kind !== "tool_group" || matched) return item;
+    let matchedHere = false;
+    const calls = item.calls.map((call) => {
+      if (matchedHere) return call;
+      const matches =
+        active === undefined
+          ? call.info.name === event.call.name
+          : call.id === active;
+      if (!matches) return call;
+      matchedHere = true;
+      return {
+        ...call,
         phase: event.result.ok ? ("done" as const) : ("failed" as const),
         finishedAt: Date.now(),
         result: event.result,
-      },
-    };
+      };
+    });
+    if (!matchedHere) return item;
+    matched = true;
+    return { ...item, calls };
   });
 
   if (!matched) {
@@ -259,7 +426,7 @@ function applyToolResult(
       finishedAt: Date.now(),
       result: event.result,
     };
-    live.push({ id: id(), kind: "tool", call, ts: Date.now() });
+    live = appendLiveCall(live, call);
   }
 
   return {
@@ -296,15 +463,25 @@ function appendStream(
   };
 }
 
-/**
- * Moves text that is already complete into the permanent transcript while
- * leaving tool calls live, so later calls of the same intent can still group.
- */
-function settleText(state: AppState): AppState {
-  const tools = state.live.filter((item) => item.kind === "tool");
-  const text = state.live.filter((item) => item.kind !== "tool");
+function archiveLiveText(state: AppState): AppState {
+  const tools = state.live.filter((item) => item.kind === "tool_group");
+  const text = state.live.filter((item) => item.kind !== "tool_group");
   if (text.length === 0) return state;
   return { ...state, settled: [...state.settled, ...text], live: tools };
+}
+
+function appendLiveCall(
+  live: readonly TranscriptItem[],
+  call: ToolCallState,
+): TranscriptItem[] {
+  const last = live.at(-1);
+  if (last?.kind === "tool_group") {
+    return [...live.slice(0, -1), { ...last, calls: [...last.calls, call] }];
+  }
+  return [
+    ...live,
+    { id: id(), kind: "tool_group", calls: [call], ts: Date.now() },
+  ];
 }
 
 function finalizeStreaming(state: AppState): AppState {

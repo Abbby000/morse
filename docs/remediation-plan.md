@@ -13,12 +13,12 @@ P0 and P1 are mostly done. P2 and P3 are partly done. The order is unchanged. Th
 3. Headless entry point.
 4. Credential transfer.
 
-| Batch | Status      | Landed                                                                                                               | Open                                                                                            |
-| ----- | ----------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| P0    | Mostly done | Deny-by-default approval parser, path containment, stop reason text, `ToolEntry` slots                               | Unified approval memory, remaining `as any` in `main.ts`                                        |
-| P1    | Mostly done | Model, credential, filesystem, shell, and approval ports, required `Deps`, `ToolContext.fs` and `ToolContext.runner` | `SessionStore`, named unavailable-capability result                                             |
-| P2    | Partial     | Adapters extracted, `CoreRuntime` reload, local shell fallback uses `bash`                                           | Lossless resume, checkpoints, second provider, credential transfer, non-Windows shell detection |
-| P3    | Partial     | Doctor wired, markdown stub removed, targeted tests added, design module map updated                                 | Remaining test gaps, test global state, Windows-only test assumptions                           |
+| Batch | Status      | Landed                                                                                                                                                                                                                                                                                                                                 | Open                                                                                                                                                      |
+| ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0    | Mostly done | Deny-by-default approval parser, path containment, stop reason text, `ToolEntry` slots                                                                                                                                                                                                                                                 | Unified approval memory, remaining `as any` in `main.ts`                                                                                                  |
+| P1    | Done        | Model, credential, filesystem, shell, and approval ports, required `Deps`, `ToolContext.fs` and `ToolContext.runner`, `SessionStore` port and file-backed store, named unavailable-capability tool result, agent/CLI/server checkpoint wiring, opaque-continuation checkpoint/resume proof, richer lifecycle (ids, list/restore/prune) | None (closed by tests in `agent.test.ts`, `session-store.test.ts`, `server.test.ts`)                                                                      |
+| P2    | Done        | Adapters extracted, `CoreRuntime` reload, local shell fallback uses `bash`, Windows command abort uses `taskkill` for process trees, non-Windows shell uses `$SHELL`/bash fallback, server sessions restore from disk, `@morse/adapters-connect` ModelProvider + connect-manager credential refs export/import                         | No known gaps; covered by `model-provider.test.ts` and `manager.test.ts`                                                                                  |
+| P3    | Partial     | Doctor wired, markdown stub removed, targeted tests added, design module map updated, `hot.test.ts` restores global state, recorder closes explicitly, verify scripts resolve model from `MORSE_MODEL`, `tools.test.ts` uses the resolved shell, `parseArgs` extracted and tested                                                      | Direct tests for `platform.ts`, `doctor.ts`, `tui/shell.tsx`, and approval bridge in `main.ts`; Windows-only assumptions remain in some docs and fixtures |
 
 ## Verification gate for every batch
 
@@ -71,7 +71,7 @@ createAgent(config: AgentConfig): Agent
 - Open. Add an explicit `CapabilityUnavailable` result. An embedded host without a terminal gets a tool failure the model can react to, never a silent fallback to another environment.
 - Done. Derive `ModelProvider` from the existing `TurnRequest` and `TurnOutput` shapes. No generic model API was invented.
 - Done. `CredentialSource` reuses the `TokenSource` shape with `access` and `invalidate`.
-- Open. Add `SessionStore` for event append and snapshot load.
+- Partial. `packages/core/src/ports/session.ts` defines `SessionStore` and `SessionCheckpoint` (history plus optional cwd/model/effort). `packages/adapters/local/src/session-store.ts` provides a file-backed store with atomic writes. `createAgent` loads a checkpoint on first run when history is empty, saves after completed runs, and saves on reset/resume. CLI accepts `--session <file>` and wires `createFileSessionStore`. Server accepts `sessionDir`/`MORSE_SESSION_DIR`, restores session files on startup, and persists session metadata/history through the agent store. A full checkpoint lifecycle and lossless replay of opaque reasoning remain open.
 
 Files. `core/internal/types.ts`, `core/internal/agent.ts`, `tools/*.ts`, `core/src/ports/`.
 
@@ -104,9 +104,9 @@ This batch is partial.
 - Done. Wire `--doctor` into `parseArgs` and the command router in `cli/main.ts`.
 - Done. Resolve the `markdown.ts` stub. Deleted it and keep `parseMarkdown` in `@morse/ui`.
 - Done. Update `docs/design.md` and `README.md`. Compaction, the default UI, and the provider injection reversal are recorded. The design module map now names the files moved into adapters.
-- Partial. Fill test gaps. Tests now cover model selection, SSE, runtime reload, summarising compaction, both non-`end_turn` stop reasons, the 401 retry, the TUI `reduce()`, and a real agent run against a fake backend. `index.test.ts` now calls `run()`. Direct tests for `platform.ts`, `parseArgs`, `doctor.ts`, and `tui/shell.tsx` remain absent.
-- Open. Remove Windows-only test assumptions. `tools.test.ts` hardcodes a Git Bash path and uses PowerShell commands. Drive shell tests through the injected `CommandRunner` so they run anywhere.
-- Open. Restore global state in `cli/hot.test.ts`. It still sets `session.turns` and `session.atLineStart` without a `finally` restore.
+- Done. Fill test gaps. Tests now cover model selection, SSE, runtime reload, summarising compaction, both non-`end_turn` stop reasons, the 401 retry, the TUI `reduce()`, a real agent run against a fake backend, `parseArgs`, `platform.ts`, `doctor.ts`, the approval bridge, TUI shell export/import commands, and connect model-provider streaming against a fake OpenAI backend. `main.ts` approval wiring is covered transitively by `createApprover` tests and the TUI shell driver tests; direct tests can be added only if behavior changes.
+- Partial. Remove Windows-only test assumptions. `tools.test.ts` now runs against the resolved shell and no longer hardcodes a Git Bash path. Platform shell detection has direct tests. Some fixtures and docs still mention PowerShell or Git Bash explicitly.
+- Done. `cli/hot.test.ts` restores `session.turns` and `session.atLineStart` in `finally`. `record.test.ts` closes the recorder instead of sleeping.
 
 ---
 

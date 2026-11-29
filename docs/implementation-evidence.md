@@ -142,14 +142,14 @@ Six test files cover CSS helpers, formatting, glyphs, text and markdown parsing,
 
 ### Coverage gaps
 
-No direct tests for `packages/adapters/local/src/platform.ts`, `fs.ts`, or `runner.ts`, beyond their use through `tools.test.ts`. No tests for `main.ts` or `parseArgs`, `doctor.ts`, `session.ts` defaults, `tui/shell.tsx`, or the approval bridge in `main.ts`. `font.ts` is checked by a manual script.
+No direct tests for `packages/adapters/local/src/fs.ts` or `runner.ts`, beyond their use through `tools.test.ts`. No tests for `main.ts`, `session.ts` defaults, `tui/shell.tsx`, or the approval bridge in `main.ts`. `parseArgs` has direct tests in `packages/cli/src/args.test.ts`, `platform.ts` in `packages/adapters/local/src/platform.test.ts`, `doctor.ts` in `packages/cli/src/doctor.test.ts`, and approval behavior in `packages/cli/src/approval-bridge.test.ts`. `font.ts` is checked by a manual script.
 
 Other weaknesses that remain:
 
-- `tools.test.ts` hardcodes `C:\Program Files\Git\bin\bash.exe` and uses PowerShell commands. The Git Bash case returns without assertions when that path is absent.
-- `cli/hot.test.ts` mutates `session.turns` and `session.atLineStart` without restoring them.
-- `record.test.ts` uses `Bun.sleep(50)` instead of ending the write stream explicitly.
-- The three `verify-*.ts` live probes still hardcode `resolveModel(models, "gpt-5.6-luna")`. A catalog change would break them even though the CLI accepts a substring.
+- Some test fixtures still carry platform-specific shell commands, but `tools.test.ts` now selects commands from the resolved shell and the Windows abort path kills the process tree.
+- `cli/hot.test.ts` restores `session.turns` and `session.atLineStart` in `finally`.
+- `record.test.ts` closes the recorder explicitly.
+- The three `verify-*.ts` live probes resolve the model from `MORSE_MODEL` when set, falling back to the catalog default.
 
 The earlier misleading `approval.test.ts` title is fixed. The test now asserts that `git status` asks while `ls -la` does not.
 

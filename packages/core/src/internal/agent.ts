@@ -7,13 +7,17 @@ import {
 import { MorseError } from "./errors";
 import { contextBudget, resolveModel } from "./model-selection";
 import { runToolIn, toolDefinitions, type ToolEntry } from "./tools/index";
-import type { CredentialSource } from "../ports/credentials";
+import type {
+  Credential,
+  CredentialSource,
+  ProviderRouting,
+} from "../ports/credentials";
+import type { SessionCheckpointRef, SessionStore } from "../ports/session";
 import type { ModelInfo, ToolSchema, TurnOutput } from "../ports/model";
 import type { ShellKind } from "../ports/runner";
 import {
   absolutePath,
   type AbsolutePath,
-  type AccountId,
   type AgentConfig,
   type AgentEvent,
   type Deps,
@@ -34,6 +38,12 @@ export type Agent = {
   resume(items: readonly HistoryItem[]): void;
   /** Copy the current history so a replacement agent can resume the session. */
   snapshot(): readonly HistoryItem[];
+  /** Persist the current history to the configured session store, if any. */
+  checkpoint(): Promise<SessionCheckpointRef | null>;
+  /** Restore history from the configured session store, if any. */
+  restore(id?: string): Promise<boolean>;
+  /** List saved checkpoints, newest first. */
+  listCheckpoints(): Promise<readonly SessionCheckpointRef[]>;
 };
 
 const DEFAULT_MAX_TURNS = 200;
@@ -71,6 +81,7 @@ export function createAgent(config: AgentConfig): Agent {
   let instructions = "";
   let cacheKey = crypto.randomUUID();
   let running = false;
+  let pendingSave: Promise<void> = Promise.resolve();
   const tracker = createContextTracker();
 
   async function ensureReady(): Promise<void> {
@@ -84,9 +95,41 @@ export function createAgent(config: AgentConfig): Agent {
     instructions = `${deps.instructions(shell)}${addendum}`;
   }
 
+  async function saveCheckpoint(): Promise<SessionCheckpointRef | null> {
+    const store = deps.sessionStore;
+    if (store === undefined) return null;
+    const checkpoint = {
+      version: 1 as const,
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      history: structuredClone(history),
+      cwd: config.cwd,
+      model: config.model,
+      effort: config.reasoning?.effort,
+    };
+    let ref: SessionCheckpointRef | null = null;
+    pendingSave = pendingSave
+      .then(async () => {
+        ref = await store.save(checkpoint);
+      })
+      .catch(() => {});
+    await pendingSave;
+    return ref;
+  }
+
+  async function restoreCheckpoint(id?: string): Promise<boolean> {
+    const store = deps.sessionStore;
+    if (store === undefined) return false;
+    const checkpoint = await store.load(id);
+    if (checkpoint === null) return false;
+    history = structuredClone([...checkpoint.history]);
+    tracker.reset();
+    cacheKey = crypto.randomUUID();
+    return true;
+  }
+
   async function requestOnce(
-    bearer: string,
-    account: AccountId,
+    credential: Credential,
     signal: AbortSignal,
     onEvent: ((event: AgentEvent) => void) | undefined,
   ): Promise<TurnOutput> {
@@ -99,8 +142,9 @@ export function createAgent(config: AgentConfig): Agent {
       tools: currentSchemas(),
       instructions,
       cacheKey,
-      bearer,
-      account,
+      bearer: credential.bearer,
+      account: credential.account,
+      ...routingOf(credential),
       signal,
       onDelta: (delta) => {
         if (delta.kind === "text")
@@ -118,18 +162,13 @@ export function createAgent(config: AgentConfig): Agent {
     let attempt = 0;
     for (;;) {
       try {
-        const { bearer, account } = await source.access();
-        return await requestOnce(bearer, account, signal, onEvent);
+        const credential = await source.access();
+        return await requestOnce(credential, signal, onEvent);
       } catch (error) {
         if (error instanceof MorseError && error.kind === "auth") {
           await source.invalidate();
           const retry = await source.access();
-          return await requestOnce(
-            retry.bearer,
-            retry.account,
-            signal,
-            onEvent,
-          );
+          return await requestOnce(retry, signal, onEvent);
         }
         if (
           error instanceof MorseError &&
@@ -197,7 +236,7 @@ export function createAgent(config: AgentConfig): Agent {
     const source = tokens as CredentialSource;
     const current = model as ModelInfo;
     try {
-      const { bearer, account } = await source.access();
+      const credential = await source.access();
       const output = await deps.model.streamTurn({
         history: [
           {
@@ -212,8 +251,9 @@ export function createAgent(config: AgentConfig): Agent {
         instructions:
           "You write handover notes for a coding agent that will continue this work. Keep file paths, commands, decisions, and results exact. Drop everything else.",
         cacheKey,
-        bearer,
-        account,
+        bearer: credential.bearer,
+        account: credential.account,
+        ...routingOf(credential),
         signal,
         onDelta: () => {},
       });
@@ -238,6 +278,8 @@ export function createAgent(config: AgentConfig): Agent {
           throw new MorseError("cancelled", "run aborted");
         }
         if (!tokens || !model) await ensureReady();
+        await pendingSave;
+        if (history.length === 0) await restoreCheckpoint();
         history.push({ role: "user", text: prompt });
         onEvent?.({ type: "user_message", text: prompt });
         onEvent?.({ type: "run_start" });
@@ -262,6 +304,7 @@ export function createAgent(config: AgentConfig): Agent {
                 model: (model as ModelInfo).slug,
                 contextPercent: contextPercent(),
               });
+              await saveCheckpoint();
               return {
                 text: lastAssistantText(),
                 stopReason: "context_limit",
@@ -304,6 +347,7 @@ export function createAgent(config: AgentConfig): Agent {
               model: (model as ModelInfo).slug,
               contextPercent: contextPercent(),
             });
+            await saveCheckpoint();
             return { text: output.text, stopReason: "end_turn", usage };
           }
 
@@ -342,6 +386,7 @@ export function createAgent(config: AgentConfig): Agent {
           model: (model as ModelInfo).slug,
           contextPercent: contextPercent(),
         });
+        await saveCheckpoint();
         return { text: lastAssistantText(), stopReason: "turn_limit", usage };
       } finally {
         running = false;
@@ -352,17 +397,37 @@ export function createAgent(config: AgentConfig): Agent {
       history = [];
       tracker.reset();
       cacheKey = crypto.randomUUID();
+      void saveCheckpoint();
     },
     resume(items: readonly HistoryItem[]) {
       if (running) throw new Error("cannot resume while the agent is running");
-      history = [...items];
+      history = structuredClone([...items]);
       tracker.reset();
       cacheKey = crypto.randomUUID();
+      void saveCheckpoint();
     },
     snapshot() {
       return structuredClone(history);
     },
+    async checkpoint() {
+      return saveCheckpoint();
+    },
+    async restore(id?: string) {
+      if (running) throw new Error("cannot restore while the agent is running");
+      return restoreCheckpoint(id);
+    },
+    async listCheckpoints() {
+      const store = deps.sessionStore;
+      if (store?.list === undefined) return [];
+      return store.list();
+    },
   };
+}
+
+function routingOf(credential: Credential): ProviderRouting {
+  return credential.keyId === undefined
+    ? {}
+    : { providerId: credential.providerId, keyId: credential.keyId };
 }
 
 function preview(call: ToolCall): ToolCallInfo {

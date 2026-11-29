@@ -21,7 +21,7 @@ test("a recorded session replays to the same events", async () => {
 
   const record = createRecorder(path, false);
   for (const event of events) record(event);
-  await Bun.sleep(50);
+  await record.close();
 
   const lines = (await readFile(path, "utf8")).trim().split("\n");
   expect(lines.length).toBe(3);

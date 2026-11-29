@@ -7,15 +7,18 @@ import type {
   AgentEvent,
   CredentialSource,
   Deps,
+  KeyId,
   ModelProvider,
+  ProviderId,
 } from "@morse/core";
-import { createCoreRuntime } from "@morse/core";
+import { createCoreRuntime, type HistoryItem } from "@morse/core";
 import {
   createTokenSource,
   fetchModels,
   requestTurn,
 } from "@morse/adapters-codex";
 import {
+  createFileSessionStore,
   nodeFileSystem,
   resolveShell,
   spawnCommandRunner,
@@ -201,6 +204,91 @@ test("the loop runs a tool, feeds the result back, and returns the final answer"
   }
 });
 
+test("agent persists and restores checkpoints through a session store, including opaque continuation", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const authFile = await writeAuthFile(workspace);
+  const sessionPath = join(workspace, "session.json");
+  const sessionStore = createFileSessionStore(sessionPath);
+
+  const bodies: string[] = [];
+  const { server } = startCodexBackend(async (request) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
+    const body = await request.text();
+    bodies.push(body);
+    const seen = body.includes("remember this");
+    if (!seen) {
+      return sse([
+        { type: "response.output_text.delta", delta: "stored." },
+        {
+          type: "response.output_item.done",
+          item: { type: "reasoning", encrypted_content: "opaque-1" },
+        },
+        {
+          type: "response.completed",
+          response: { usage: { input_tokens: 3, output_tokens: 2 } },
+        },
+      ]);
+    }
+    if (!body.includes("what did I say?")) {
+      return sse([
+        { type: "response.output_text.delta", delta: "stored." },
+        {
+          type: "response.output_item.done",
+          item: { type: "reasoning", encrypted_content: "opaque-1" },
+        },
+        {
+          type: "response.completed",
+          response: { usage: { input_tokens: 3, output_tokens: 2 } },
+        },
+      ]);
+    }
+    return sse([
+      { type: "response.output_text.delta", delta: "I remember." },
+      {
+        type: "response.completed",
+        response: { usage: { input_tokens: 3, output_tokens: 2 } },
+      },
+    ]);
+  });
+
+  try {
+    const first = createAgent({
+      cwd: workspace,
+      reasoning: { effort: "low" },
+      deps: testDeps(authFile, backendUrl(server), { sessionStore }),
+    });
+    const firstResult = await first.run("remember this");
+    expect(firstResult.stopReason).toBe("end_turn");
+    const afterFirst = await Bun.file(sessionPath).text();
+    expect(afterFirst).toContain("opaque-1");
+
+    const second = createAgent({
+      cwd: workspace,
+      reasoning: { effort: "low" },
+      deps: testDeps(authFile, backendUrl(server), { sessionStore }),
+    });
+    const refs = await second.listCheckpoints();
+    expect(refs.length).toBeGreaterThan(0);
+    const restored = await second.restore(refs[0]?.id);
+    expect(restored).toBe(true);
+    const snap = second.snapshot();
+    const assistant = snap.find(
+      (item) => "role" in item && item.role === "assistant",
+    );
+    expect(
+      assistant && "continuation" in assistant
+        ? assistant.continuation
+        : undefined,
+    ).toBeArray();
+    const secondResult = await second.run("what did I say?");
+    expect(secondResult.text).toBe("I remember.");
+    expect(bodies.some((body) => body.includes("opaque-1"))).toBe(true);
+  } finally {
+    server.stop(true);
+  }
+});
+
 test("the loop stops when the model asks for no tools", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   const authFile = await writeAuthFile(workspace);
@@ -300,6 +388,103 @@ test("two agents keep their providers and credentials separate", async () => {
   expect(seenB).toEqual([
     { bearer: "bearer-b", account: "acct-b", prompt: "prompt B" },
   ]);
+});
+
+test("routing metadata reaches the model on the first turn", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const seen: Array<{ bearer: string; provider?: string; key?: string }> = [];
+  const model: ModelProvider = {
+    async streamTurn(request) {
+      seen.push({
+        bearer: request.bearer,
+        provider:
+          request.providerId === undefined
+            ? undefined
+            : String(request.providerId),
+        key: request.keyId === undefined ? undefined : String(request.keyId),
+      });
+      request.onDelta({ kind: "text", text: "routed" });
+      return {
+        text: "routed",
+        calls: [],
+        continuation: [],
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const credentials: CredentialSource = {
+    access: async () => ({
+      bearer: "sk-connect",
+      account: "acct-connect" as AccountId,
+      providerId: "openai" as ProviderId,
+      keyId: "key_a" as KeyId,
+    }),
+    invalidate: async () => {},
+  };
+
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials,
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+
+  const result = await agent.run("hello");
+  expect(result.text).toBe("routed");
+  expect(seen).toEqual([
+    { bearer: "sk-connect", provider: "openai", key: "key_a" },
+  ]);
+});
+
+test("an auth retry keeps the replacement key's routing metadata", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const seen: string[] = [];
+  let invalidations = 0;
+  let accessCount = 0;
+  const model: ModelProvider = {
+    async streamTurn(request) {
+      seen.push(`${String(request.providerId)}:${String(request.keyId)}`);
+      if (seen.length === 1) throw new MorseError("auth", "key expired");
+      request.onDelta({ kind: "text", text: "after failover" });
+      return {
+        text: "after failover",
+        calls: [],
+        continuation: [],
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const credentials: CredentialSource = {
+    access: async () => {
+      accessCount += 1;
+      const stale = accessCount === 1;
+      return {
+        bearer: stale ? "stale" : "fresh",
+        account: "acct-connect" as AccountId,
+        providerId: "openai" as ProviderId,
+        keyId: (stale ? "key_a" : "key_b") as KeyId,
+      };
+    },
+    invalidate: async () => {
+      invalidations += 1;
+    },
+  };
+
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials,
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+
+  const result = await agent.run("hello");
+  expect(result.text).toBe("after failover");
+  expect(invalidations).toBe(1);
+  expect(seen).toEqual(["openai:key_a", "openai:key_b"]);
 });
 
 test("a run that hits the turn limit still returns the last answer", async () => {

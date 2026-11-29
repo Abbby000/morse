@@ -44,8 +44,11 @@ Flags:
 | `--yes`               | Allow commands without asking.                          |
 | `--watch`             | Swap changed code into the running session.             |
 | `--classic`           | Use the append-only renderer.                           |
+| `--theme <mode>`      | Start with a theme: `dark`, `light`, or `auto`.         |
+| `--session <file>`    | Persist session checkpoints to a file.                  |
+| `--doctor`            | Check auth and setup, then exit.                        |
 
-In the classic session, `/reset` clears the conversation, `/resume <file>` continues a recording, `/help` lists commands, and `/exit` quits. The interactive TUI supports `/reset`, `/help`, `/status`, `/theme [dark|light|auto]`, and `/exit`. The first Ctrl+C aborts the active task.
+In the classic session, `/reset` clears the conversation, `/resume <file>` continues a recording, `/help` lists commands, and `/exit` quits. The interactive TUI supports `/reset`, `/help`, `/status [subcommand]`, `/theme [subcommand]`, `/connect [subcommand]`, and `/exit`. Typing `/` opens a command dropdown. Arrow keys move the selection. Tab inserts the highlighted command. Enter runs a leaf command or opens a submenu for `/status` and `/theme`. Escape closes the list. `/theme` lists dark, light, and auto. `/status` lists all, session, usage, and context. A line that starts with `/` and matches no command is reported as unknown in both renderers, so a typo never reaches the model. The first Ctrl+C aborts the active task.
 
 Commands on a long session are summarized when the context fills, so the agent keeps facts from earlier turns.
 

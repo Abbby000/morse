@@ -6,33 +6,32 @@ import type { TranscriptItem } from "../types";
 import { Markdown } from "./markdown";
 import { ToolGroupView } from "./tool-group";
 
-/** One transcript item, live or settled. */
 export function TranscriptItemView({
   item,
   reasoning,
+  showToolCalls = false,
 }: {
   item: TranscriptItem;
   reasoning: boolean;
+  showToolCalls?: boolean;
 }): ReactNode {
   switch (item.kind) {
     case "user":
       return <UserBubble text={item.text} />;
     case "assistant":
       return (
-        <Box flexDirection="column" marginTop={1}>
-          <Markdown text={item.text} />
+        <Box flexDirection="column" marginTop={1} paddingX={1}>
+          <Markdown text={item.text} streaming={item.streaming} />
         </Box>
       );
     case "reasoning":
       return reasoning ? <ReasoningView text={item.text} /> : null;
-    case "tool":
-      return <ToolGroupView calls={[item.call]} />;
     case "tool_group":
-      return <ToolGroupView calls={item.calls} />;
+      return <ToolGroupView calls={item.calls} expanded={showToolCalls} />;
     case "system":
       return <SystemLine variant={item.variant} text={item.text} />;
     case "run_summary":
-      return <RunSummary item={item} />;
+      return null;
     default: {
       const exhaustive: never = item;
       return exhaustive;
@@ -40,41 +39,31 @@ export function TranscriptItemView({
   }
 }
 
-/** The close of a run: what it cost, in numbers a person can read. */
-function RunSummary({
+export function RunSummaryLine({
   item,
 }: {
   item: Extract<TranscriptItem, { kind: "run_summary" }>;
 }): ReactNode {
   const theme = useTheme();
-  const text = runSummaryText(item);
+  const seconds = item.durationMs / 1000;
+  const tokensPerSec =
+    seconds > 0
+      ? `${(item.usage.outputTokens / seconds).toFixed(1)} tok/s`
+      : "0.0 tok/s";
   return (
-    <Text color={theme.color.textFaint.hex}>
-      {" "}
-      {GLYPH.separator} {text}
+    <Text color={theme.color.textMuted.hex}>
+      {tokensPerSec}
+      <Text color={theme.color.textFaint.hex}>{` ${GLYPH.separator} `}</Text>
+      {formatDuration(item.durationMs)}
     </Text>
   );
 }
 
-function runSummaryText(
-  item: Extract<TranscriptItem, { kind: "run_summary" }>,
-): string {
-  const parts = [
-    `${item.turns} ${item.turns === 1 ? "turn" : "turns"}`,
-    `${formatTokens(item.usage.inputTokens)} in / ${formatTokens(item.usage.outputTokens)} out`,
-    `ctx ${item.contextPercent}%`,
-    formatDuration(item.durationMs),
-  ];
-  if (item.stopReason !== "end_turn") parts.push(item.stopReason);
-  return parts.join(" · ");
-}
-
-/** The user's message: a full-width box, like the composer box, no left block glyph. */
 function UserBubble({ text }: { text: string }): ReactNode {
   const theme = useTheme();
   const lines = text.split("\n");
   return (
-    <Box flexDirection="column" marginTop={1} width="100%">
+    <Box flexDirection="column" marginTop={1} paddingX={1}>
       {lines.map((line, index) => (
         <Box
           key={index}
@@ -97,7 +86,7 @@ function ReasoningView({ text }: { text: string }): ReactNode {
   const shown = lines.slice(0, 4);
   const hidden = lines.length - shown.length;
   return (
-    <Box flexDirection="column" marginTop={1} paddingLeft={2}>
+    <Box flexDirection="column" marginTop={1} paddingX={1}>
       {shown.map((line, index) => (
         <Text key={index} italic color={theme.color.textFaint.hex}>
           {line}
@@ -128,10 +117,23 @@ function SystemLine({
         : theme.color.textFaint.hex;
   const marker =
     variant === "error" || variant === "warn" ? "!" : GLYPH.separator;
+  const lines = text.split("\n");
+  if (lines.length > 1) {
+    return (
+      <Box flexDirection="column" paddingX={1}>
+        {lines.map((line, index) => (
+          <Text key={index} color={tone}>
+            {line}
+          </Text>
+        ))}
+      </Box>
+    );
+  }
   return (
-    <Text color={tone}>
-      {" "}
-      {marker} {text}
-    </Text>
+    <Box paddingX={1}>
+      <Text color={tone}>
+        {marker} {text}
+      </Text>
+    </Box>
   );
 }

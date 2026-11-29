@@ -3,8 +3,13 @@ import { resolveShell } from "./platform";
 import { spawnCommandRunner } from "./runner";
 
 export { nodeFileSystem } from "./fs";
-export { resolveShell, shellInvocation } from "./platform";
+export {
+  resolveShell,
+  shellInvocation,
+  _resetShellCacheForTests,
+} from "./platform";
 export { spawnCommandRunner } from "./runner";
+export { createFileSessionStore } from "./session-store";
 
 /** The local implementation of every environment adapter slot. */
 export const localAdapter = {

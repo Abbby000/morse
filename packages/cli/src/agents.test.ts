@@ -24,6 +24,9 @@ function fakeAgent(label: string) {
       history = [...items];
     },
     snapshot,
+    checkpoint: async () => null,
+    restore: async () => true,
+    listCheckpoints: async () => [],
   };
   return { agent, prompts, snapshot };
 }
@@ -70,4 +73,17 @@ test("deps capture core parts so a runtime reload does not retarget an agent", (
   expect(before.instructions).toBe(originalInstructions);
   expect(after.tools).toEqual([]);
   expect(after.instructions("powershell")).toBe("after reload");
+});
+
+test("deps accept host-provided tools", () => {
+  const runtime = createCoreRuntime();
+  const baseTool = runtime.tools[0];
+  if (baseTool === undefined) throw new Error("runtime has no tools");
+  const hostTool = { ...baseTool, name: "record_decision" };
+  const deps = createAgentDeps(
+    { approve: async () => false, tools: [...runtime.tools, hostTool] },
+    runtime,
+  );
+
+  expect(deps.tools.map((tool) => tool.name)).toContain("record_decision");
 });

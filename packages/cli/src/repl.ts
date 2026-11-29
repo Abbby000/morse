@@ -83,6 +83,12 @@ export async function repl(
         continue;
       }
       if (line === "") continue;
+      if (line.startsWith("/")) {
+        process.stdout.write(
+          `${style.dim(`  unknown command ${line.split(/\s+/)[0]}. /help for commands`)}\n`,
+        );
+        continue;
+      }
 
       controller = new AbortController();
       try {

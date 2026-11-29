@@ -1,4 +1,5 @@
-export type ErrorKind = "auth" | "network" | "provider" | "cancelled";
+export type ErrorKind =
+  "auth" | "network" | "provider" | "cancelled" | "unavailable";
 
 export class MorseError extends Error {
   readonly kind: ErrorKind;

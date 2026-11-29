@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "@morse/core";
-import { initialState, notice, reduce, settle, statusLine } from "./state";
+import { initialState, notice, reduce, settleRun, statusLine } from "./state";
 
 const config = { model: "luna" };
 
@@ -41,8 +41,46 @@ describe("tui reducer", () => {
     ]);
     expect(state.settled.map((item) => item.kind)).toEqual(["assistant"]);
     expect(state.settled[0]).toMatchObject({ streaming: false });
-    expect(state.live.map((item) => item.kind)).toEqual(["tool"]);
+    expect(state.live.map((item) => item.kind)).toEqual(["tool_group"]);
+    if (state.live[0]?.kind === "tool_group")
+      expect(state.live[0].calls.map((call) => call.phase)).toEqual([
+        "running",
+      ]);
     expect(state.run.phase).toBe("tool_running");
+  });
+
+  test("streaming text settles exactly once across a tool boundary", () => {
+    const state = apply([
+      { type: "assistant_text_delta", text: "before " },
+      { type: "tool_call", call: { name: "read", args: { path: "a.ts" } } },
+      {
+        type: "tool_result",
+        call: { name: "read", args: { path: "a.ts" } },
+        result: { ok: true, output: "a" },
+      },
+      { type: "assistant_text_delta", text: "after" },
+      {
+        type: "run_complete",
+        stopReason: "end_turn",
+        usage: { inputTokens: 1, outputTokens: 1 },
+        durationMs: 1,
+        model: "luna",
+        contextPercent: 1,
+      },
+    ]);
+
+    const texts = [...state.settled, ...state.live].flatMap((item) =>
+      item.kind === "assistant" ? [item.text] : [],
+    );
+    expect(texts).toEqual(["before ", "after"]);
+    expect(state.live).toHaveLength(0);
+    expect(
+      state.settled.filter(
+        (item) =>
+          (item.kind === "assistant" || item.kind === "reasoning") &&
+          item.streaming,
+      ),
+    ).toHaveLength(0);
   });
 
   test("a tool result lands on the matching call and clears the active id", () => {
@@ -52,10 +90,33 @@ describe("tui reducer", () => {
       { type: "tool_result", call, result: { ok: true, output: "line 1" } },
     ]);
     expect(state.live[0]).toMatchObject({
-      kind: "tool",
-      call: { phase: "done", result: { ok: true, output: "line 1" } },
+      kind: "tool_group",
+      calls: [{ phase: "done", result: { ok: true, output: "line 1" } }],
     });
     expect(state.run.activeToolId).toBeUndefined();
+  });
+
+  test("consecutive live calls share one group and keep their results", () => {
+    const readA = { name: "read", args: { path: "a.ts" } };
+    const readB = { name: "read", args: { path: "b.ts" } };
+    const state = apply([
+      { type: "tool_call", call: readA },
+      { type: "tool_result", call: readA, result: { ok: true, output: "a" } },
+      { type: "tool_call", call: readB },
+      { type: "tool_result", call: readB, result: { ok: true, output: "b" } },
+    ]);
+    expect(state.live).toHaveLength(1);
+    if (state.live[0]?.kind !== "tool_group") throw new Error("no live group");
+    expect(
+      state.live[0].calls.map((call) => [
+        call.summary,
+        call.phase,
+        call.result,
+      ]),
+    ).toEqual([
+      ["a.ts", "done", { ok: true, output: "a" }],
+      ["b.ts", "done", { ok: true, output: "b" }],
+    ]);
   });
 
   test("a completed run collapses consecutive tools into one group", () => {
@@ -106,7 +167,7 @@ describe("tui reducer", () => {
         result: { ok: true, output: "a.ts" },
       },
     ]);
-    const settled = settle(state);
+    const settled = settleRun(state);
     const groups = settled.settled.filter((item) => item.kind === "tool_group");
     expect(groups).toHaveLength(1);
     if (groups[0]?.kind === "tool_group")

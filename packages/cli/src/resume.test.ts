@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Interface } from "node:readline/promises";
 import type { Agent, HistoryItem } from "@morse/core";
+import { createFileSessionStore } from "@morse/adapters-local";
 import { parseRecording, readRecording, ResumeError } from "./resume";
 import { repl } from "./repl";
 
@@ -245,27 +246,57 @@ test("a recorded file on disk is read back", async () => {
   ]);
 });
 
+test("a checkpoint resume preserves opaque assistant continuation", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morse-resume-checkpoint-"));
+  const path = join(dir, "session.json");
+  const store = createFileSessionStore(path);
+  const checkpoint = {
+    version: 1 as const,
+    id: "cp-1",
+    createdAt: new Date().toISOString(),
+    history: [
+      { role: "user" as const, text: "hi" },
+      {
+        role: "assistant" as const,
+        text: "thinking",
+        continuation: [{ type: "reasoning", encrypted: "opaque" }],
+      },
+    ] as HistoryItem[],
+  };
+  await store.save(checkpoint);
+  const recording = await readRecording(path);
+  expect(recording.items[1]).toEqual(checkpoint.history[1]);
+});
+
 type FakeAgent = {
   agent: Agent;
   resumed: HistoryItem[];
+  runs: string[];
 };
 
 function fakeAgent(): FakeAgent {
   const resumed: HistoryItem[] = [];
+  const runs: string[] = [];
   const agent: Agent = {
-    run: async () => ({
-      text: "",
-      stopReason: "end_turn",
-      usage: { inputTokens: 0, outputTokens: 0 },
-    }),
+    run: async (prompt: string) => {
+      runs.push(prompt);
+      return {
+        text: "",
+        stopReason: "end_turn",
+        usage: { inputTokens: 0, outputTokens: 0 },
+      };
+    },
     reset: () => {},
     resume: (items) => {
       resumed.length = 0;
       resumed.push(...items);
     },
     snapshot: () => resumed.map((item) => ({ ...item })),
+    checkpoint: async () => null,
+    restore: async () => true,
+    listCheckpoints: async () => [],
   };
-  return { agent, resumed };
+  return { agent, resumed, runs };
 }
 
 function readerFor(lines: readonly string[]): Interface {
@@ -384,4 +415,13 @@ test("resume without a file shows the usage", async () => {
 
   expect(resumed.length).toBe(0);
   expect(out).toContain("/resume <file.jsonl>");
+});
+
+test("an unknown slash command is not sent to the agent", async () => {
+  const { agent, runs } = fakeAgent();
+
+  const { out } = await runSession(agent, ["/frobnicate now", "/exit"]);
+
+  expect(runs).toEqual([]);
+  expect(out).toContain("unknown command /frobnicate");
 });

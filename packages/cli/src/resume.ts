@@ -24,6 +24,65 @@ export type Recording = {
   unknownTypes: string[];
 };
 
+function parseCheckpoint(text: string, source: string): Recording | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const record = asRecord(parsed);
+  if (record === null || record["version"] !== 1) return null;
+  if (!Array.isArray(record["history"])) return null;
+  const history = record["history"] as unknown[];
+  const items: HistoryItem[] = [];
+  for (const item of history) {
+    const entry = asRecord(item);
+    if (entry === null) continue;
+    if (entry["kind"] === "tool_round") {
+      const call = readCall(entry["call"], source, 1);
+      const result = readResult(entry["result"], source, 1);
+      items.push({
+        kind: "tool_round",
+        call: { id: call.id ?? "call", name: call.name, args: call.args },
+        result,
+      });
+      continue;
+    }
+    const role = entry["role"];
+    if (role !== "user" && role !== "assistant" && role !== "summary") {
+      continue;
+    }
+    const messageText = entry["text"];
+    if (typeof messageText !== "string") continue;
+    if (role === "assistant") {
+      const continuation = Array.isArray(entry["continuation"])
+        ? (entry["continuation"] as readonly unknown[])
+        : undefined;
+      items.push({ role, text: messageText, continuation });
+    } else {
+      items.push({ role, text: messageText } as HistoryItem);
+    }
+  }
+  let userMessages = 0;
+  let assistantMessages = 0;
+  let toolRounds = 0;
+  for (const item of items) {
+    if ("kind" in item) toolRounds += 1;
+    else if (item.role === "user") userMessages += 1;
+    else if (item.role === "assistant") assistantMessages += 1;
+  }
+  if (items.length === 0) return null;
+  return {
+    items,
+    userMessages,
+    assistantMessages,
+    toolRounds,
+    droppedCalls: 0,
+    unknownTypes: [],
+  };
+}
+
 /**
  * Rebuilds a conversation from a recorded session.
  *
@@ -40,6 +99,8 @@ export async function readRecording(path: string): Promise<Recording> {
       `cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
+  const checkpoint = parseCheckpoint(text, path);
+  if (checkpoint !== null) return checkpoint;
   return parseRecording(text, path);
 }
 

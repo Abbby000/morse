@@ -3,16 +3,23 @@ import { session } from "./session";
 import { reloadModule } from "./hot";
 
 test("reloading the renderer swaps it without losing the run state", async () => {
+  const turns = session.turns;
+  const atLineStart = session.atLineStart;
   session.turns = 3;
   session.atLineStart = false;
   const before = session.render;
 
-  const reloaded = await reloadModule("render.ts", () => {});
+  try {
+    const reloaded = await reloadModule("render.ts", () => {});
 
-  expect(reloaded).toBe(true);
-  expect(session.render).not.toBe(before);
-  expect(session.turns).toBe(3);
-  expect(session.atLineStart).toBe(false);
+    expect(reloaded).toBe(true);
+    expect(session.render).not.toBe(before);
+    expect(session.turns).toBe(3);
+    expect(session.atLineStart).toBe(false);
+  } finally {
+    session.turns = turns;
+    session.atLineStart = atLineStart;
+  }
 });
 
 test("reloading the style keeps the same slot object", async () => {

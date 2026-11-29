@@ -4,6 +4,7 @@ import type { CredentialSource } from "../ports/credentials";
 import type { FileSystem } from "../ports/fs";
 import type { ModelCatalog, ModelProvider } from "../ports/model";
 import type { CommandRunner, ShellKind } from "../ports/runner";
+import type { SessionStore } from "../ports/session";
 import type { ToolEntry } from "./tools/index";
 
 export type AbsolutePath = string & { readonly __absolute: unique symbol };
@@ -20,7 +21,9 @@ export type StopReason = "end_turn" | "turn_limit" | "context_limit";
 export type Usage = { inputTokens: number; outputTokens: number };
 
 export type ToolResult =
-  { ok: true; output: string } | { ok: false; error: string };
+  | { ok: true; output: string }
+  | { ok: false; error: string }
+  | { ok: false; unavailable: string; error: string };
 
 export type ToolCall =
   | { id: string; name: string; args: Record<string, unknown> }
@@ -76,6 +79,8 @@ export type Deps = {
   tools: readonly ToolEntry[];
   /** Builds the system instructions for a shell. */
   instructions: (shell: ShellKind) => string;
+  /** Optional durable checkpoint store. */
+  sessionStore?: SessionStore;
 };
 
 export type ToolCallInfo = {

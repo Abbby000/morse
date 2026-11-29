@@ -102,6 +102,9 @@ export async function runToolIn(
   } catch (cause) {
     if (ctx.signal.aborted) throw cause;
     if (cause instanceof MorseError && cause.kind === "cancelled") throw cause;
+    if (cause instanceof MorseError && cause.kind === "unavailable") {
+      return { ok: false, unavailable: cause.kind, error: cause.message };
+    }
     if (cause instanceof z.ZodError) {
       return { ok: false, error: describeIssues(tool.name, cause) };
     }

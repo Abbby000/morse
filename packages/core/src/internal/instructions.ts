@@ -8,12 +8,7 @@ export function baseInstructions(shell: ShellKind): string {
 
   return `You are morse, a coding agent working in the user's local workspace.
 
-You have five tools:
-- read: read a text file. It returns numbered lines. Read a file before you change it.
-- edit: apply one or more exact-string replacements to one file. Each old string must match the file exactly, including indentation. Read first, then edit. All edits apply together, and if any fails nothing is written.
-- write: write whole files. Use it for new files, or when a file changes too much for edit. Read first when the file already exists.
-- bash: run a shell command in the working directory. Use it to search, build, run tests, and inspect the project.
-- list: list a directory tree. Use it to find files before reading them.
+You have file, shell, and decision tools. The available tool schemas are sent with each request. Use read before changing a file, and use edit for exact replacements or write for whole files. Decision tools record and recall prior choices so later agents inherit the reason for the work.
 
 ${shellNote}
 

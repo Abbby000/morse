@@ -398,10 +398,14 @@ async function modelsCheck(options: DoctorOptions): Promise<Check> {
     status: "pass",
     detail: `${models.length} model(s) for this account`,
     required: true,
-    lines: models.map(
-      (model) =>
-        `${model.slug}  ctx=${model.contextWindow}  efforts=${model.reasoningLevels.join(", ")}`,
-    ),
+    lines: models.map((model) => {
+      const ctx = "contextWindow" in model ? model.contextWindow : "n/a";
+      const efforts =
+        "reasoningLevels" in model && Array.isArray(model.reasoningLevels)
+          ? model.reasoningLevels.join(", ")
+          : "n/a";
+      return `${model.slug}  ctx=${ctx}  efforts=${efforts}`;
+    }),
   };
 }
 

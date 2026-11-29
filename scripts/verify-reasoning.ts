@@ -10,7 +10,7 @@ import {
 
 const tokens = createTokenSource(defaultAuthFile());
 const models = await fetchModels(tokens);
-const model = resolveModel(models, "gpt-5.6-luna");
+const model = resolveModel(models, process.env["MORSE_MODEL"]);
 const { bearer, account } = await tokens.access();
 
 const base = {

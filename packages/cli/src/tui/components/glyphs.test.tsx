@@ -3,16 +3,17 @@ import { DARK, GLYPH, SPINNER_FRAMES } from "@morse/ui";
 import { renderToString } from "ink";
 import type { ReactNode } from "react";
 import { initialState } from "../state";
+import { helpText } from "../command-help";
 import { ThemeProvider } from "../theme";
 import type { ApprovalState, ToolCallState } from "../types";
 import { ApprovalView } from "./approval";
-import { Rule } from "./chrome";
+import { Rule, StatusBar } from "./chrome";
 import { Composer } from "./composer";
+import { RunStatus } from "./phase";
 import { Spinner } from "./spinner";
 import { ToolGroupView } from "./tool-group";
-import { TranscriptItemView } from "./transcript";
+import { RunSummaryLine, TranscriptItemView } from "./transcript";
 
-/** Renders through the real dark theme, the way the shell paints it. */
 function render(node: ReactNode): string {
   return renderToString(<ThemeProvider theme={DARK}>{node}</ThemeProvider>);
 }
@@ -20,9 +21,67 @@ function render(node: ReactNode): string {
 describe("tui glyphs", () => {
   test("the composer starts with the arrow prompt", () => {
     const out = render(
-      <Composer state={initialState({ model: "m" }).composer} />,
+      <Composer state={initialState({ model: "m" }).composer} menu={null} />,
     );
     expect(out).toContain(GLYPH.prompt);
+  });
+
+  test("the composer has top and bottom rule lines and padded content", () => {
+    const out = render(
+      <Composer state={initialState({ model: "m" }).composer} menu={null} />,
+    );
+    const rows = out.split("\n");
+    expect(rows[0]?.startsWith(GLYPH.rule)).toBe(true);
+    expect(rows[0]?.endsWith(GLYPH.rule)).toBe(true);
+    expect(rows[1]).toContain(`${GLYPH.prompt} `);
+    expect(rows.at(-1)?.startsWith(GLYPH.rule)).toBe(true);
+    expect(out).not.toContain("│");
+    for (const corner of ["╭", "╮", "╰", "╯"])
+      expect(out).not.toContain(corner);
+  });
+
+  test("a multiline draft grows the composer and keeps continuation rows aligned", () => {
+    const out = render(
+      <Composer
+        state={{
+          ...initialState({ model: "m" }).composer,
+          text: "one\ntwo",
+          cursor: 7,
+        }}
+        menu={null}
+      />,
+    );
+    const rows = out.split("\n");
+    expect(rows).toHaveLength(4);
+    expect(rows[1]).toContain(`${GLYPH.prompt} one`);
+    expect(rows[2]).toContain("  two");
+  });
+
+  test("a locked composer keeps its prompt and text visible", () => {
+    const initial = initialState({ model: "m" }).composer;
+    const out = render(
+      <Composer
+        state={{ ...initial, text: "draft", cursor: 5, locked: true }}
+        menu={null}
+      />,
+    );
+    expect(out).toContain(GLYPH.prompt);
+    expect(out).toContain("draft");
+    expect(
+      render(<Composer state={{ ...initial, locked: true }} menu={null} />),
+    ).toContain(initial.placeholder);
+  });
+
+  test("the thinking indicator sits above the composer, not inside it", () => {
+    const composer = render(
+      <Composer state={initialState({ model: "m" }).composer} menu={null} />,
+    );
+    expect(composer).not.toContain("thinking");
+
+    const status = render(
+      <RunStatus phase="thinking" startedAt={Date.now()} />,
+    );
+    expect(status).toContain("thinking");
   });
 
   test("the user bubble is a full-width box without the left block glyph", () => {
@@ -49,7 +108,7 @@ describe("tui glyphs", () => {
     ];
     const out = render(<ToolGroupView calls={calls} />);
     expect(out).toContain(GLYPH.tool);
-    expect(out).toContain("Explored 1 file");
+    expect(out).toContain("Read 1 file");
   });
 
   test("the approval marks the selected choice with the active glyph", () => {
@@ -80,25 +139,76 @@ describe("tui glyphs", () => {
     expect([...out].every((ch) => ch === GLYPH.rule)).toBe(true);
   });
 
-  test("the run summary reports the cost of the run", () => {
+  test("the status bar shows path, model, tokens, and percent", () => {
+    const out = render(
+      <StatusBar
+        cwd="C:/demo/project"
+        model="GPT 6.1 luna"
+        contextPercent={24}
+        contextTokens={150000}
+      />,
+    );
+    expect(out).not.toContain("ready");
+    expect(out).not.toContain(GLYPH.idle);
+    expect(out).toContain("C:/demo/project");
+    expect(out).toContain("luna");
+    expect(out).toContain("150.0k (24%)");
+    expect(out).not.toContain(GLYPH.block);
+    expect(out).not.toContain("enter send");
+  });
+
+  test("the status bar shows zero context as numbers", () => {
+    const out = render(
+      <StatusBar
+        cwd="C:/demo/project"
+        model="GPT 6.1 luna"
+        contextPercent={0}
+        contextTokens={0}
+      />,
+    );
+    expect(out).toContain("0 (0%)");
+    expect(out).not.toContain(GLYPH.block);
+  });
+
+  test("a multi-line notice keeps every row in one gutter", () => {
     const out = render(
       <TranscriptItemView
         item={{
-          id: "r1",
-          kind: "run_summary",
-          stopReason: "end_turn",
-          usage: { inputTokens: 10, outputTokens: 2 },
-          durationMs: 900,
-          model: "luna",
-          contextPercent: 4,
-          turns: 2,
+          id: "help",
+          kind: "system",
+          variant: "warn",
+          text: helpText(),
           ts: 0,
         }}
         reasoning={false}
       />,
     );
-    expect(out).toContain("2 turns");
-    expect(out).toContain("ctx 4%");
-    expect(out).toContain("0.9s");
+    const rows = out.split("\n").filter((row) => row.trim().length > 0);
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.every((row) => row.startsWith(" /"))).toBe(true);
+  });
+
+  test("the run summary reports speed and duration", () => {
+    const out = render(
+      <RunSummaryLine
+        item={{
+          id: "r1",
+          kind: "run_summary",
+          stopReason: "end_turn",
+          usage: { inputTokens: 10, outputTokens: 30 },
+          durationMs: 1000,
+          model: "luna",
+          contextPercent: 4,
+          turns: 2,
+          ts: 0,
+        }}
+      />,
+    );
+    expect(out).toContain("30.0 tok/s");
+    expect(out).toContain("1.0s");
+    expect(out).not.toContain("luna");
+    expect(out).not.toContain("ctx 4%");
+    expect(out).not.toContain("2 turns");
+    expect(out).not.toContain(GLYPH.done);
   });
 });

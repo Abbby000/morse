@@ -5,6 +5,7 @@ import type {
   HistoryItem,
   RunOptions,
   RunResult,
+  ToolEntry,
 } from "@morse/core";
 import {
   createTokenSource,
@@ -17,25 +18,56 @@ import {
   resolveShell,
   spawnCommandRunner,
 } from "@morse/adapters-local";
+import { createConnectModelProvider } from "@morse/adapters-connect";
+import type { RemoteDeps } from "./connect";
+
+import type { SessionStore } from "@morse/core";
+import type { ConnectManager } from "@morse/connect";
 
 type Options = {
   cwd?: string;
   approve: (request: { command: string; cwd: string }) => Promise<boolean>;
   authFile?: string;
   baseUrl?: string;
+  connect?: ConnectManager;
+  remote?: RemoteDeps;
+  sessionStore?: SessionStore;
+  tools?: readonly ToolEntry[];
 };
 
-export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
-  const credentials = createTokenSource(options.authFile ?? defaultAuthFile());
+function connectDeps(
+  options: Options,
+): Pick<Deps, "model" | "credentials" | "models"> | undefined {
+  if (options.remote !== undefined) return undefined;
+  const manager = options.connect;
+  if (manager === undefined) return undefined;
   return {
-    model: {
-      streamTurn: (request) =>
-        requestTurn({ ...request, baseUrl: options.baseUrl }),
+    model: createConnectModelProvider(manager),
+    credentials: {
+      access: async () => manager.remoteDeps()!.credentials.access(),
+      invalidate: async () => manager.remoteDeps()!.credentials.invalidate(),
     },
+    models: { list: () => manager.remoteDeps()!.models.list() },
+  };
+}
+
+export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
+  const connectDepsValue = connectDeps(options);
+  const credentials =
+    options.remote?.credentials ??
+    connectDepsValue?.credentials ??
+    createTokenSource(options.authFile ?? defaultAuthFile());
+  return {
+    model: options.remote?.model ??
+      connectDepsValue?.model ?? {
+        streamTurn: (request) =>
+          requestTurn({ ...request, baseUrl: options.baseUrl }),
+      },
     credentials,
-    models: {
-      list: () => fetchModels(credentials, options.baseUrl),
-    },
+    models: options.remote?.models ??
+      connectDepsValue?.models ?? {
+        list: () => fetchModels(credentials, options.baseUrl),
+      },
     fs: nodeFileSystem(),
     shell: spawnCommandRunner(),
     shellKind: resolveShell(),
@@ -46,8 +78,9 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
           cwd: request.cwd || options.cwd || process.cwd(),
         }),
     },
-    tools: [...runtime.tools],
+    tools: options.tools ?? [...runtime.tools],
     instructions: runtime.instructions,
+    sessionStore: options.sessionStore,
   };
 }
 
@@ -92,6 +125,18 @@ export function createReloadableAgent(build: () => Agent): ReloadableAgent {
     snapshot() {
       applyPending();
       return current.snapshot();
+    },
+    async checkpoint() {
+      applyPending();
+      return current.checkpoint();
+    },
+    async restore(id?: string) {
+      applyPending();
+      return current.restore(id);
+    },
+    async listCheckpoints() {
+      applyPending();
+      return current.listCheckpoints();
     },
   };
 

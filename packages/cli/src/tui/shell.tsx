@@ -1,29 +1,76 @@
 import type { Agent, AgentEvent, ApprovalRequest } from "@morse/core";
 import { MorseError } from "@morse/core";
-import { Box, Static, render, useApp, useInput } from "ink";
+import {
+  Box,
+  render,
+  Text,
+  useApp,
+  useInput,
+  usePaste,
+  useWindowSize,
+} from "ink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   formatTokens,
   resolveTheme,
+  THEMES,
   type Theme,
   type ThemeMode,
 } from "@morse/ui";
-import { themeFromEnv } from "./env";
+import type {
+  ConnectBridge,
+  ConnectProviderView,
+  ConnectView,
+} from "../connect";
 import {
+  CONNECT_HELP,
+  formatConnectKeys,
+  formatConnectModels,
+  formatConnectProviders,
+  formatConnectStatus,
+  modelListForProvider,
+  parseConnectCommand,
+} from "../connect-command";
+import { commandPattern } from "../approve";
+import {
+  debugRenderEnabled,
+  supportsKittyKeyboard,
+  supportsSynchronizedOutput,
+  themeFromEnv,
+} from "./env";
+import { formatRenderSummary, summarizeRenderTimes } from "./debug";
+import { withoutSynchronizedOutput } from "./terminal";
+import {
+  closeConnect,
+  hintFor,
   initialState,
   notice,
+  openConnect,
   reduce,
-  setComposer,
+  setConnectBusy,
+  setConnectMessage,
+  setSessionSelection,
   statusLine,
   type TuiConfig,
 } from "./state";
 import { ThemeProvider } from "./theme";
-import type { AppState, ApprovalChoice } from "./types";
+import type { AppState, Effect } from "./types";
+import {
+  transcriptCapacity,
+  transcriptLines,
+  windowTranscript,
+} from "./viewport";
+import { beginRun, finishRun, handleInput } from "./input";
+import { toInputEvent } from "./input/keys";
+import { slashMenu } from "./input/slash";
 import { ApprovalView } from "./components/approval";
-import { Header, Rule, StatusBar, Welcome } from "./components/chrome";
+import { ConnectOverlayView } from "./components/connect";
+import { Header, StatusBar } from "./components/chrome";
 import { Composer } from "./components/composer";
-import { TranscriptItemView } from "./components/transcript";
+
+import { RunStatus } from "./components/phase";
+import { RunSummaryLine, TranscriptItemView } from "./components/transcript";
 
 type Recorder = ((event: AgentEvent) => void) | null | undefined;
 
@@ -33,17 +80,62 @@ export type InkTuiOptions = TuiConfig & {
   readonly approvalBridge?: {
     request?: (request: ApprovalRequest) => Promise<boolean>;
   };
+  readonly connect?: ConnectBridge;
+  readonly onConnectChange?: () => void | Promise<void>;
+  readonly onCommand?: (text: string) => void | Promise<void>;
+  readonly alternateScreen?: boolean | undefined;
 };
 
 export function startInkTui(options: InkTuiOptions): Promise<void> {
   const theme = resolveTheme(options.theme ?? themeFromEnv(), {
     colorFgBg: process.env["COLORFGBG"],
   });
+  const stdout = supportsSynchronizedOutput()
+    ? process.stdout
+    : withoutSynchronizedOutput(process.stdout);
+  const debugRender = debugRenderEnabled();
+  const renderTimes: number[] = [];
   return render(<MorseTui options={options} theme={theme} />, {
+    stdout,
     exitOnCtrlC: false,
+    alternateScreen: options.alternateScreen ?? true,
+    incrementalRendering: true,
+    maxFps: 120,
+    kittyKeyboard: supportsKittyKeyboard()
+      ? { mode: "enabled", flags: ["disambiguateEscapeCodes"] }
+      : undefined,
+    onRender: debugRender
+      ? (metrics) => {
+          renderTimes.push(metrics.renderTime);
+        }
+      : undefined,
   })
     .waitUntilExit()
-    .then(() => undefined);
+    .then(() => {
+      if (debugRender) {
+        process.stderr.write(
+          formatRenderSummary(summarizeRenderTimes(renderTimes)),
+        );
+      }
+    });
+}
+
+function applyConnectSelection(
+  state: AppState,
+  view: ConnectView,
+  config: TuiConfig,
+): AppState {
+  return setSessionSelection(state, {
+    model:
+      view.backend === "connect"
+        ? (view.activeModelLabel ?? view.activeModelRef ?? "connect")
+        : config.model,
+    effort: view.effort ?? config.effort ?? null,
+  });
+}
+
+function connectErrorText(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 export function MorseTui({
@@ -54,8 +146,9 @@ export function MorseTui({
   theme: Theme;
 }): ReactNode {
   const { exit } = useApp();
+  const { rows, columns } = useWindowSize();
   const [state, setState] = useState<AppState>(() => initialState(options));
-  const [running, setRunning] = useState(false);
+  const menu = slashMenu(state);
   const [themeOverride, setThemeOverride] = useState<
     ThemeMode | "auto" | undefined
   >(undefined);
@@ -64,62 +157,59 @@ export function MorseTui({
   const abort = useRef<AbortController | null>(null);
   const remembered = useRef(new Set<string>());
   const approvalResolve = useRef<((allow: boolean) => void) | null>(null);
-  const historyRef = useRef<string[]>([]);
-  const historyIndexRef = useRef<number | null>(null);
-  const lastInterrupt = useRef(0);
   const activeTheme =
     themeOverride === undefined
       ? theme
       : resolveTheme(themeOverride, { colorFgBg: process.env["COLORFGBG"] });
+  const transcriptWindow = windowTranscript(
+    state.settled.filter((item) => item.kind !== "run_summary"),
+    transcriptLines,
+    transcriptCapacity(rows),
+    state.viewport.offset,
+  );
 
   const run = useCallback(
     async (prompt: string) => {
-      if (running || prompt.trim() === "") return;
       const submitted = prompt.trim();
-      historyRef.current = [...historyRef.current.slice(-49), submitted];
-      historyIndexRef.current = null;
-      setRunning(true);
-      abort.current = new AbortController();
-      setState((current) => ({
-        ...current,
-        composer: { ...current.composer, text: "", cursor: 0, locked: true },
-        run: { ...current.run, phase: "thinking", startedAt: Date.now() },
-      }));
+      if (submitted === "" || abort.current !== null) return;
+      const controller = new AbortController();
+      abort.current = controller;
+      let cancelled = false;
+      setState((current) => beginRun(current, submitted));
       try {
         await options.agent.run(submitted, {
-          signal: abort.current.signal,
+          signal: controller.signal,
           onEvent: (event) => {
             options.recorder?.(event);
             setState((current) => reduce(current, event));
           },
         });
       } catch (error) {
-        const cancelled =
-          error instanceof MorseError && error.kind === "cancelled";
+        cancelled = error instanceof MorseError && error.kind === "cancelled";
         const text = cancelled
           ? "Interrupted"
           : error instanceof Error
             ? error.message
             : String(error);
-        setState((current) =>
-          notice(current, text, cancelled ? "warn" : "error"),
-        );
+        setState((current) => {
+          const next = notice(current, text, cancelled ? "warn" : "error");
+          return cancelled
+            ? { ...next, run: { ...next.run, phase: "cancelled" } }
+            : next;
+        });
       } finally {
         abort.current = null;
-        setRunning(false);
-        setState((current) => ({
-          ...current,
-          composer: { ...current.composer, locked: false },
-        }));
+        setState((current) => finishRun(current, cancelled));
       }
     },
-    [options, running],
+    [options],
   );
 
   const askApproval = useCallback(
     (request: ApprovalRequest) =>
       new Promise<boolean>((resolve) => {
-        if (remembered.current.has(request.command)) {
+        const pattern = commandPattern(request.command);
+        if (pattern !== "" && remembered.current.has(pattern)) {
           resolve(true);
           return;
         }
@@ -148,259 +238,441 @@ export function MorseTui({
     };
   }, [options.approvalBridge, askApproval]);
 
-  const choose = useCallback(
-    (choice: ApprovalChoice) => {
-      const approval = stateRef.current.approval;
-      if (approval === null) return;
-      if (choice === "allow_session")
-        remembered.current.add(approval.request.command);
-      approvalResolve.current?.(choice !== "deny");
-      approvalResolve.current = null;
-      setState((current) => ({
-        ...current,
-        approval: null,
-        composer: { ...current.composer, locked: running },
-        run: { ...current.run, phase: running ? "tool_running" : "idle" },
-      }));
+  const reportConnectError = useCallback((cause: unknown) => {
+    const message = connectErrorText(cause);
+    setState((current) =>
+      current.connect === null
+        ? statusLine(current, message)
+        : setConnectMessage(current, message),
+    );
+  }, []);
+
+  const addKeyAndPickModel = useCallback(
+    async (
+      bridge: ConnectBridge,
+      providerId: string,
+      secret: string,
+      label: string | undefined,
+      providers: readonly ConnectProviderView[],
+    ) => {
+      setState((current) => setConnectBusy(current, true));
+      try {
+        const view = await bridge.addKey({
+          provider: providerId,
+          secret,
+          label,
+        });
+        await options.onConnectChange?.();
+        const models = modelListForProvider(view, providerId);
+        setState((current) => {
+          const next = applyConnectSelection(
+            closeConnect(current),
+            view,
+            options,
+          );
+          if (models.length === 0) {
+            return statusLine(
+              next,
+              `${providerId} key saved · no models returned`,
+            );
+          }
+          return openConnect(
+            next,
+            { kind: "model", providerId, models, selected: 0 },
+            providers,
+            view,
+          );
+        });
+      } catch (cause) {
+        reportConnectError(cause);
+      }
     },
-    [running],
+    [options, reportConnectError],
   );
 
-  useInput((input, key) => {
-    const current = stateRef.current;
-
-    if (current.approval !== null) {
-      const digit = Number(input);
-      if (
-        input.length > 0 &&
-        Number.isInteger(digit) &&
-        digit >= 0 &&
-        digit < current.approval.choices.length
-      ) {
-        const choice = current.approval.choices[digit];
-        if (choice !== undefined) return choose(choice);
-      }
-      if (key.escape || input.toLowerCase() === "n") return choose("deny");
-      if (input.toLowerCase() === "y") return choose("allow_once");
-      if (input.toLowerCase() === "a") return choose("allow_session");
-      if (
-        key.leftArrow ||
-        key.upArrow ||
-        key.rightArrow ||
-        key.downArrow ||
-        key.tab
-      ) {
-        setState((value) => {
-          if (value.approval === null) return value;
-          const step = key.leftArrow || key.upArrow ? -1 : 1;
-          return {
-            ...value,
-            approval: {
-              ...value.approval,
-              selected: Math.max(
-                0,
-                Math.min(
-                  value.approval.choices.length - 1,
-                  value.approval.selected + step,
-                ),
-              ),
-            },
-          };
-        });
-        return;
-      }
-      if (key.return) {
-        const choice =
-          current.approval.choices[current.approval.selected] ?? "deny";
-        choose(choice);
-      }
-      return;
-    }
-
-    if (key.ctrl && input === "c") {
-      const now = Date.now();
-      if (now - lastInterrupt.current < 1000) {
-        exit();
-        return;
-      }
-      lastInterrupt.current = now;
-      abort.current?.abort();
-      return;
-    }
-
-    if (key.ctrl && input === "r") {
-      historyIndexRef.current = null;
-      setState((value) => ({
-        ...value,
-        ui: { ...value.ui, showReasoning: !value.ui.showReasoning },
-      }));
-      return;
-    }
-
-    if (key.escape) {
-      setState((value) => setComposer(value, { text: "", cursor: 0 }));
-      return;
-    }
-
-    if (key.return && !(key.meta || key.ctrl)) {
-      const command = current.composer.text.trim();
-      if (command === "/exit") {
-        historyRef.current = [];
-        historyIndexRef.current = null;
-        exit();
-        return;
-      }
-      if (command === "/reset") {
-        options.agent.reset();
-        setState((value) => ({
-          ...initialState(options),
-          ui: value.ui,
-          composer: { ...value.composer, text: "", cursor: 0 },
-        }));
-        return;
-      }
-      if (command === "/help") {
-        setState((value) =>
-          notice(
-            setComposer(value, { text: "", cursor: 0 }),
-            "/reset clear conversation · /help · /exit quit · esc clears input",
-            "warn",
-          ),
+  const mutateConnect = useCallback(
+    async (
+      work: (bridge: ConnectBridge) => Promise<ConnectView>,
+      describe: (view: ConnectView) => string,
+    ) => {
+      const bridge = options.connect;
+      if (bridge === undefined) {
+        setState((current) =>
+          statusLine(current, "/connect needs a provider bridge in this host"),
         );
         return;
       }
-      if (command === "/status") {
-        setState((value) => statusLine(value, statusSummary(value)));
+      setState((current) => setConnectBusy(current, true));
+      try {
+        const view = await work(bridge);
+        await options.onConnectChange?.();
+        setState((current) =>
+          statusLine(
+            applyConnectSelection(closeConnect(current), view, options),
+            describe(view),
+          ),
+        );
+      } catch (cause) {
+        reportConnectError(cause);
+      }
+    },
+    [options, reportConnectError],
+  );
+
+  const runConnectCommand = useCallback(
+    async (text: string) => {
+      const bridge = options.connect;
+      if (bridge === undefined) {
+        setState((current) =>
+          statusLine(current, "/connect needs a provider bridge in this host"),
+        );
         return;
       }
-      if (command === "/theme" || command.startsWith("/theme ")) {
-        const arg = command.slice("/theme".length).trim().toLowerCase();
-        const mode = arg === "" ? "auto" : arg;
-        if (mode !== "dark" && mode !== "light" && mode !== "auto") {
-          setState((value) =>
-            statusLine(
-              value,
-              `/theme expects dark, light, or auto, got "${arg}"`,
-            ),
+      const command = parseConnectCommand(text);
+      switch (command.kind) {
+        case "error":
+          setState((current) => statusLine(current, command.message));
+          return;
+        case "login": {
+          const bridge = options.connect;
+          if (bridge === undefined) {
+            setState((current) =>
+              statusLine(
+                current,
+                "/connect login needs a provider bridge in this host",
+              ),
+            );
+            return;
+          }
+          if (command.secret === undefined || command.secret === "") {
+            setState((current) =>
+              statusLine(current, "enter an API key to log in with"),
+            );
+            return;
+          }
+          await bridge.loginChatGpt(command.secret).then(
+            () => {
+              void options.onConnectChange?.();
+              setState((current) =>
+                statusLine(current, "ChatGPT account added"),
+              );
+            },
+            (cause: unknown) => reportConnectError(cause),
           );
           return;
         }
-        setThemeOverride(mode);
-        setState((value) => ({
-          ...value,
-          ui: { ...value.ui, theme: mode },
-        }));
-        return;
+        case "help":
+          setState((current) => statusLine(current, CONNECT_HELP));
+          return;
+        case "open": {
+          const view = await bridge.view().catch((cause: unknown) => {
+            reportConnectError(cause);
+            return null;
+          });
+          if (view === null) return;
+          const providers = bridge.providers();
+          if (command.provider === undefined) {
+            setState((current) =>
+              openConnect(
+                current,
+                { kind: "provider", selected: 0 },
+                providers,
+                view,
+              ),
+            );
+            return;
+          }
+          const resolved = bridge.resolveProvider(command.provider);
+          if (resolved === undefined) {
+            setState((current) =>
+              statusLine(current, `unknown provider "${command.provider}"`),
+            );
+            return;
+          }
+          if (command.secret === undefined || command.secret.trim() === "") {
+            setState((current) =>
+              openConnect(
+                current,
+                { kind: "secret", providerId: resolved.id, value: "" },
+                providers,
+                view,
+              ),
+            );
+            return;
+          }
+          await addKeyAndPickModel(
+            bridge,
+            resolved.id,
+            command.secret,
+            command.label,
+            providers,
+          );
+          return;
+        }
+        case "status":
+        case "keys":
+        case "models": {
+          const view = await bridge.view().catch((cause: unknown) => {
+            reportConnectError(cause);
+            return null;
+          });
+          if (view === null) return;
+          const text =
+            command.kind === "status"
+              ? formatConnectStatus(view)
+              : command.kind === "keys"
+                ? formatConnectKeys(view)
+                : formatConnectModels(
+                    view,
+                    command.provider === undefined
+                      ? undefined
+                      : (bridge.resolveProvider(command.provider)?.id ??
+                          command.provider),
+                  );
+          setState((current) =>
+            statusLine(applyConnectSelection(current, view, options), text),
+          );
+          return;
+        }
+        case "providers":
+          setState((current) =>
+            statusLine(current, formatConnectProviders(bridge.providers())),
+          );
+          return;
+        case "selectKey":
+          await mutateConnect(
+            (active) => active.selectKey(command.id),
+            () => `selected key ${command.id}`,
+          );
+          return;
+        case "removeKey":
+          await mutateConnect(
+            (active) => active.removeKey(command.id),
+            () => `removed key ${command.id}`,
+          );
+          return;
+        case "refresh": {
+          const provider =
+            command.provider === undefined
+              ? undefined
+              : (bridge.resolveProvider(command.provider)?.id ??
+                command.provider);
+          await mutateConnect(
+            (active) => active.refresh(provider),
+            () =>
+              `refreshed models${provider === undefined ? "" : ` for ${provider}`}`,
+          );
+          return;
+        }
+        case "use": {
+          if (command.ref === "codex") {
+            await mutateConnect(
+              (active) => active.useCodex(),
+              () => "using codex",
+            );
+          } else {
+            await mutateConnect(
+              (active) => active.use(command.ref),
+              () => `using ${command.ref}`,
+            );
+          }
+          return;
+        }
+        case "effort":
+          await mutateConnect(
+            (active) => active.setEffort(command.effort),
+            (view) => `effort ${view.effort ?? "default"}`,
+          );
+          return;
+        case "export": {
+          const bridge = options.connect;
+          if (bridge === undefined) {
+            setState((current) =>
+              statusLine(
+                current,
+                "/connect export needs a provider bridge in this host",
+              ),
+            );
+            return;
+          }
+          await bridge.exportCredentialRef(command.id).then(
+            (ref) => {
+              setState((current) =>
+                statusLine(current, `credential ref ${JSON.stringify(ref)}`),
+              );
+            },
+            (cause: unknown) => reportConnectError(cause),
+          );
+          return;
+        }
+        case "import": {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(command.ref);
+          } catch {
+            setState((current) =>
+              statusLine(current, "credential ref must be valid JSON"),
+            );
+            return;
+          }
+          const bridge = options.connect;
+          if (bridge === undefined) {
+            setState((current) =>
+              statusLine(
+                current,
+                "/connect import needs a provider bridge in this host",
+              ),
+            );
+            return;
+          }
+          await bridge.importCredentialRef(parsed as never).then(
+            () => {
+              void options.onConnectChange?.();
+              setState((current) =>
+                statusLine(current, "credential ref validated"),
+              );
+            },
+            (cause: unknown) => reportConnectError(cause),
+          );
+          return;
+        }
       }
-      void run(current.composer.text);
-      return;
-    }
+    },
+    [options, addKeyAndPickModel, mutateConnect, reportConnectError],
+  );
 
-    if (current.composer.locked) return;
-
-    if (key.backspace || key.delete) {
-      setState((value) => {
-        const cursor = Math.max(0, value.composer.cursor - 1);
-        return setComposer(value, {
-          text:
-            value.composer.text.slice(0, cursor) +
-            value.composer.text.slice(value.composer.cursor),
-          cursor,
-        });
-      });
-      return;
-    }
-
-    if (key.leftArrow || key.rightArrow) {
-      setState((value) =>
-        setComposer(value, {
-          cursor: Math.max(
-            0,
-            Math.min(
-              value.composer.text.length,
-              value.composer.cursor + (key.leftArrow ? -1 : 1),
-            ),
-          ),
-        }),
-      );
-      return;
-    }
-
-    if (key.upArrow || key.downArrow) {
-      if (current.composer.locked || current.composer.text.length > 0) return;
-      const history = historyRef.current;
-      if (key.upArrow) {
-        const next = (historyIndexRef.current ?? history.length - 1) - 1;
-        if (next < 0) return;
-        historyIndexRef.current = next;
-        const text = history[next];
-        if (text === undefined) return;
-        setState((value) => setComposer(value, { text, cursor: text.length }));
-        return;
+  const drainEffects = useCallback(
+    (pending: readonly Effect[]) => {
+      for (const effect of pending) {
+        switch (effect.kind) {
+          case "abort":
+            abort.current?.abort();
+            break;
+          case "exit":
+            exit();
+            break;
+          case "resetAgent":
+            options.agent.reset();
+            break;
+          case "submit":
+            void run(effect.prompt);
+            break;
+          case "resolveApproval": {
+            if (effect.remember)
+              remembered.current.add(commandPattern(effect.command));
+            approvalResolve.current?.(effect.choice !== "deny");
+            approvalResolve.current = null;
+            break;
+          }
+          case "connectCommand":
+            void options.onCommand?.(effect.text);
+            void runConnectCommand(effect.text);
+            break;
+          case "connectAddKey": {
+            const bridge = options.connect;
+            if (bridge === undefined) {
+              setState((current) =>
+                statusLine(
+                  current,
+                  "/connect needs a provider bridge in this host",
+                ),
+              );
+              break;
+            }
+            void addKeyAndPickModel(
+              bridge,
+              effect.provider,
+              effect.secret,
+              undefined,
+              bridge.providers(),
+            );
+            break;
+          }
+          case "connectUseModel":
+            void mutateConnect(
+              (bridge) => bridge.use(effect.ref),
+              () => `using ${effect.ref}`,
+            );
+            break;
+          case "useModel": {
+            const bridge = options.connect;
+            if (bridge === undefined) {
+              setState((current) =>
+                statusLine(
+                  current,
+                  "model selection needs a provider bridge in this host",
+                ),
+              );
+              break;
+            }
+            void bridge
+              .use(effect.ref)
+              .then((selected) =>
+                bridge
+                  .setEffort(effect.effort)
+                  .then((view) => ({ selected, view })),
+              )
+              .then(async ({ view }) => {
+                await options.onConnectChange?.();
+                setState((current) =>
+                  applyConnectSelection(current, view, options),
+                );
+              })
+              .catch(reportConnectError);
+            break;
+          }
+          case "setTheme":
+            setThemeOverride(effect.theme);
+            break;
+        }
       }
-      if (historyIndexRef.current === null) return;
-      const forward = historyIndexRef.current + 1;
-      if (forward >= history.length) {
-        historyIndexRef.current = null;
-        setState((value) => setComposer(value, { text: "", cursor: 0 }));
-        return;
-      }
-      historyIndexRef.current = forward;
-      const text = history[forward];
-      if (text === undefined) return;
-      setState((value) => setComposer(value, { text, cursor: text.length }));
-      return;
-    }
+    },
+    [addKeyAndPickModel, exit, mutateConnect, options, run, runConnectCommand],
+  );
 
-    if (key.return) {
-      setState((value) =>
-        setComposer(value, {
-          text: `${value.composer.text.slice(0, value.composer.cursor)}\n${value.composer.text.slice(value.composer.cursor)}`,
-          cursor: value.composer.cursor + 1,
-        }),
-      );
-      return;
-    }
+  useEffect(() => {
+    if (state.effects.length === 0) return;
+    const pending = state.effects;
+    setState((current) => ({
+      ...current,
+      effects: current.effects.slice(pending.length),
+    }));
+    drainEffects(pending);
+  }, [state.effects, drainEffects]);
 
-    if (input !== "") {
-      historyIndexRef.current = null;
-      setState((value) =>
-        setComposer(value, {
-          text: `${value.composer.text.slice(0, value.composer.cursor)}${input}${value.composer.text.slice(value.composer.cursor)}`,
-          cursor: value.composer.cursor + input.length,
-        }),
-      );
-    }
+  useInput((input, key) => {
+    const event = toInputEvent(input, key, Date.now());
+    setState((current) => handleInput(current, event));
+  });
+
+  usePaste((text) => {
+    setState((current) =>
+      handleInput(current, { kind: "paste", text, now: Date.now() }),
+    );
   });
 
   return (
     <ThemeProvider theme={activeTheme}>
-      <Box flexDirection="column">
-        <Rule />
-        <Header
-          cwd={state.session.cwd}
-          model={state.session.model}
-          effort={state.session.effort}
-        />
-        {state.settled.length === 0 && state.live.length === 0 ? (
-          <Welcome />
-        ) : null}
-        <Static items={state.settled}>
-          {(item) => (
-            <TranscriptItemView
-              key={item.id}
-              item={item}
-              reasoning={state.ui.showReasoning}
-            />
-          )}
-        </Static>
-        {state.live.length > 0 ? (
+      <Box
+        flexDirection="column"
+        height={rows}
+        paddingX={2}
+        backgroundColor={activeTheme.color.background.hex}
+      >
+        <Header hint={hintFor(state)} />
+        {transcriptWindow.items.length > 0 || state.live.length > 0 ? (
           <Box flexDirection="column">
-            {state.live.map((item) => (
+            {transcriptWindow.hiddenOlder > 0 ? (
+              <Text color={activeTheme.color.textFaint.hex}>
+                {`↑ ${transcriptWindow.hiddenOlder} older · pgup/pgdn scroll`}
+              </Text>
+            ) : null}
+            {[...transcriptWindow.items, ...state.live].map((item) => (
               <TranscriptItemView
                 key={item.id}
                 item={item}
                 reasoning={state.ui.showReasoning}
+                showToolCalls={state.ui.showToolCalls}
               />
             ))}
           </Box>
@@ -408,40 +680,33 @@ export function MorseTui({
         {state.approval === null ? null : (
           <ApprovalView approval={state.approval} />
         )}
-        <Box marginTop={1}>
-          <Rule />
+        <ConnectOverlayView state={state} />
+        <Box flexDirection="column" marginTop={1}>
+          <RunStatus phase={state.run.phase} startedAt={state.run.startedAt} />
         </Box>
-        <Composer state={state.composer} />
-        <Rule />
-        <StatusBar
-          phase={state.run.phase}
-          startedAt={state.run.startedAt}
-          hint={hintFor(state, running)}
-          contextPercent={state.run.contextPercent}
-        />
+        <Composer state={state.composer} menu={menu} />
+        <Box flexDirection="column" paddingX={1}>
+          <StatusBar
+            cwd={state.session.cwd}
+            model={state.session.model}
+            effort={state.session.effort}
+            contextPercent={state.run.contextPercent}
+            contextTokens={
+              state.run.usage.inputTokens + state.run.usage.outputTokens
+            }
+          />
+          {(() => {
+            const last = [...state.settled]
+              .reverse()
+              .find((item) => item.kind === "run_summary");
+            return last?.kind === "run_summary" ? (
+              <RunSummaryLine item={last} />
+            ) : null;
+          })()}
+        </Box>
       </Box>
     </ThemeProvider>
   );
-}
-
-function hintFor(state: AppState, running: boolean): string {
-  if (state.approval !== null)
-    return "arrows select · enter confirm · esc deny · 1-3 quick pick";
-  if (running) return "ctrl+c stop";
-  return "enter send · alt+enter newline";
-}
-
-/** The `/status` readout: where we are, and what the run cost. */
-function statusSummary(state: AppState): string {
-  const run = state.run;
-  return [
-    `model ${state.session.model}`,
-    `cwd ${state.session.cwd}`,
-    `phase ${run.phase}`,
-    `${run.turns} turns`,
-    `${formatTokens(run.usage.inputTokens)} in / ${formatTokens(run.usage.outputTokens)} out`,
-    `ctx ${run.contextPercent}%`,
-  ].join(" · ");
 }
 
 function id(): string {

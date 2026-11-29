@@ -7,15 +7,24 @@ import {
   toolResultLines,
   truncate,
   type Theme,
+  type ThemeMode,
   type ThemeRole,
 } from "@morse/ui";
 import { colorEnabled, style } from "./session";
 import { themeFromEnv } from "./tui/env";
 
 /** The classic renderer's theme. `--theme` and `MORSE_THEME` both reach it. */
-const theme: Theme = resolveTheme(themeFromEnv(), {
+let theme: Theme = resolveTheme(themeFromEnv(), {
   colorFgBg: process.env["COLORFGBG"],
 });
+
+export function setTheme(mode: ThemeMode | "auto"): void {
+  theme = resolveTheme(mode, { colorFgBg: process.env["COLORFGBG"] });
+}
+
+export function currentTheme(): Theme {
+  return theme;
+}
 
 function role(name: ThemeRole, text: string): string {
   return colorEnabled

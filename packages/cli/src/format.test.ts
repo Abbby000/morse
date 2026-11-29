@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { formatTokens, resultLines, toolSummary, truncate } from "./format";
+import {
+  currentTheme,
+  formatTokens,
+  resultLines,
+  setTheme,
+  toolSummary,
+  truncate,
+} from "./format";
 
 test("toolSummary shows the argument a person cares about", () => {
   expect(toolSummary("read", { path: "a/b.ts" })).toBe("a/b.ts");
@@ -45,4 +52,12 @@ test("truncate keeps a long value on one row", () => {
 test("formatTokens reads like a person would say it", () => {
   expect(formatTokens(999)).toBe("999");
   expect(formatTokens(11260)).toBe("11.3k");
+});
+
+test("setTheme changes what the classic renderer draws", () => {
+  setTheme("light");
+  expect(currentTheme().mode).toBe("light");
+  setTheme("dark");
+  expect(currentTheme().mode).toBe("dark");
+  setTheme("auto");
 });

@@ -11,20 +11,36 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ShellKind } from "@morse/core";
-import { nodeFileSystem, spawnCommandRunner } from "@morse/adapters-local";
+import {
+  nodeFileSystem,
+  resolveShell,
+  spawnCommandRunner,
+} from "@morse/adapters-local";
 import { absolutePath } from "../types";
+import { z } from "zod";
 import { MorseError } from "../errors";
-import { runTool, TOOLS, toolDefinitions, toolNames } from "./index";
+import {
+  defineTool,
+  runTool,
+  runToolIn,
+  TOOLS,
+  toolDefinitions,
+  toolNames,
+} from "./index";
 import { resolveInside } from "./paths";
 import type { ToolContext } from "../types";
-
-const GIT_BIN = "C:\\Program Files\\Git\\bin";
 
 let root = "";
 let loopPath = "";
 let outsidePath = "";
+const SHELL: ShellKind = resolveShell();
+const ECHO_CMD =
+  SHELL === "git-bash"
+    ? 'printf "morse-tools-ok"'
+    : 'Write-Output "morse-tools-ok"';
+const EXIT3_CMD = SHELL === "git-bash" ? "exit 3" : "exit 3";
 
-function context(shell: ShellKind = "powershell"): ToolContext {
+function context(shell: ShellKind = SHELL): ToolContext {
   return {
     cwd: absolutePath(root),
     shell,
@@ -426,11 +442,7 @@ describe("path containment", () => {
 
 describe("bash", () => {
   test("runs a command and reports exit code 0", async () => {
-    const result = await runTool(
-      "bash",
-      { command: "echo morse-tools-ok" },
-      context(),
-    );
+    const result = await runTool("bash", { command: ECHO_CMD }, context());
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -439,7 +451,7 @@ describe("bash", () => {
   });
 
   test("reports a non-zero exit code", async () => {
-    const result = await runTool("bash", { command: "exit 3" }, context());
+    const result = await runTool("bash", { command: EXIT3_CMD }, context());
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -447,12 +459,11 @@ describe("bash", () => {
   });
 
   test("runs a git-bash command from its absolute path", async () => {
-    const bashExe = join(GIT_BIN, "bash.exe");
-    if (!existsSync(bashExe)) return;
+    if (SHELL !== "git-bash") return;
 
     const result = await runTool(
       "bash",
-      { command: "echo morse-git-bash-ok" },
+      { command: "printf 'morse-git-bash-ok'" },
       context("git-bash"),
     );
     expect(result.ok).toBe(true);
@@ -462,11 +473,11 @@ describe("bash", () => {
   });
 
   test("caps the output at 100000 characters", async () => {
-    const result = await runTool(
-      "bash",
-      { command: "[Console]::Out.Write('x' * 120000)" },
-      context(),
-    );
+    const command =
+      SHELL === "git-bash"
+        ? "head -c 120000 /dev/zero | tr '\\0' x"
+        : "[Console]::Out.Write('x' * 120000)";
+    const result = await runTool("bash", { command }, context());
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -479,7 +490,7 @@ describe("bash", () => {
     const controller = new AbortController();
     const ctx: ToolContext = {
       cwd: absolutePath(root),
-      shell: "powershell",
+      shell: SHELL,
       signal: controller.signal,
       approve: async () => true,
       fs: nodeFileSystem(),
@@ -487,18 +498,13 @@ describe("bash", () => {
     };
     const started = Date.now();
     setTimeout(() => controller.abort(), 250);
+    const command =
+      SHELL === "git-bash" ? "sleep 30" : "Start-Sleep -Seconds 30";
 
-    const error = await runTool(
-      "bash",
-      { command: "Start-Sleep -Seconds 30" },
-      ctx,
-    ).then(
-      () => null,
-      (cause: unknown) => cause,
-    );
-
-    expect(error).toBeInstanceOf(MorseError);
-    expect((error as MorseError).kind).toBe("cancelled");
+    await expect(runTool("bash", { command }, ctx)).rejects.toMatchObject({
+      name: "MorseError",
+      kind: "cancelled",
+    });
     expect(Date.now() - started).toBeLessThan(10_000);
   });
 
@@ -559,6 +565,24 @@ describe("list", () => {
 });
 
 describe("registry", () => {
+  test("surfaces an unavailable capability as a named result", async () => {
+    const tool = defineTool({
+      name: "needs_network",
+      description: "needs a capability that is not wired",
+      schema: z.object({}),
+      execute: async () => {
+        throw new MorseError("unavailable", "network is not available");
+      },
+    });
+
+    const result = await runToolIn([tool], "needs_network", {}, context());
+    expect(result).toEqual({
+      ok: false,
+      unavailable: "unavailable",
+      error: "network is not available",
+    });
+  });
+
   test("the tool list drives both the registry and the wire payload", () => {
     expect(toolNames()).toEqual(["read", "edit", "write", "bash", "list"]);
     expect(TOOLS.length).toBe(5);

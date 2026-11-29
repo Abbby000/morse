@@ -2,9 +2,10 @@
  * Tool presentation, shared by every interface.
  *
  * A run's tool calls are grouped by intent instead of printed one truncated
- * block at a time. The group is the unit a person reads: "Explored 4 files",
+ * block at a time. The group is the unit a person reads: "Read 4 files",
  * then one row per call. Failures keep their detail; successes stay one line.
  */
+import { truncate } from "./format";
 import { GLYPH } from "./glyphs";
 import type { Tone } from "./tones";
 
@@ -23,7 +24,7 @@ export type ToolCallView = {
   readonly result?: ToolResultView | undefined;
 };
 
-export type ToolGroupKind = "explore" | "modify" | "execute" | "other";
+export type ToolGroupKind = "read" | "edit" | "write" | "execute" | "other";
 
 export type ToolGroupSpec = {
   readonly kind: ToolGroupKind;
@@ -35,12 +36,13 @@ export type ToolGroupSpec = {
   readonly tools: readonly string[];
 };
 
+/** Four observed actions. Unknown tools borrow the `ran` verb as a fallback. */
 export const TOOL_GROUPS: Readonly<Record<ToolGroupKind, ToolGroupSpec>> =
   Object.freeze({
-    explore: {
-      kind: "explore",
-      present: "Exploring",
-      past: "Explored",
+    read: {
+      kind: "read",
+      present: "Reading",
+      past: "Read",
       noun: ["file", "files"],
       tools: [
         "read",
@@ -57,23 +59,54 @@ export const TOOL_GROUPS: Readonly<Record<ToolGroupKind, ToolGroupSpec>> =
         "tree",
         "rg",
         "fd",
+        "view",
+        "show",
+        "inspect",
+        "open",
+        "fetch",
+        "get",
+        "lookup",
+        "dir",
+        "pwd",
+        "info",
       ],
     },
-    modify: {
-      kind: "modify",
+    edit: {
+      kind: "edit",
       present: "Editing",
       past: "Edited",
       noun: ["file", "files"],
       tools: [
         "edit",
         "multi_edit",
-        "write",
         "patch",
         "apply_patch",
-        "create",
-        "delete",
-        "move",
+        "update",
+        "insert",
         "rename",
+        "move",
+        "mv",
+        "delete",
+        "remove",
+        "rm",
+        "chmod",
+      ],
+    },
+    write: {
+      kind: "write",
+      present: "Writing",
+      past: "Wrote",
+      noun: ["file", "files"],
+      tools: [
+        "write",
+        "create",
+        "save",
+        "new",
+        "add",
+        "mkdir",
+        "touch",
+        "copy",
+        "cp",
       ],
     },
     execute: {
@@ -81,21 +114,40 @@ export const TOOL_GROUPS: Readonly<Record<ToolGroupKind, ToolGroupSpec>> =
       present: "Running",
       past: "Ran",
       noun: ["command", "commands"],
-      tools: ["bash", "shell", "exec", "run", "test", "powershell", "cmd"],
+      tools: [
+        "bash",
+        "shell",
+        "exec",
+        "run",
+        "test",
+        "powershell",
+        "cmd",
+        "command",
+        "sh",
+        "zsh",
+        "node",
+        "python",
+        "script",
+        "eval",
+        "spawn",
+        "process",
+        "task",
+        "job",
+      ],
     },
     other: {
       kind: "other",
-      present: "Calling",
-      past: "Called",
+      present: "Running",
+      past: "Ran",
       noun: ["tool", "tools"],
       tools: [],
     },
   });
 
-/** Which intent a tool name belongs to. Unknown tools land in `other`. */
+/** Which action a tool name belongs to. Unknown tools land in `other`. */
 export function toolGroupKind(name: string): ToolGroupKind {
   const normalized = name.toLowerCase();
-  for (const kind of ["explore", "modify", "execute"] as const) {
+  for (const kind of ["read", "edit", "write", "execute"] as const) {
     if (TOOL_GROUPS[kind].tools.includes(normalized)) return kind;
   }
   return "other";
@@ -134,12 +186,10 @@ export function groupToolCalls<T extends ToolCallView>(
   }));
 }
 
-/** The group's one-line title, such as "Explored 3 files". */
+/** The group's one-line title, such as "Read 3 files". */
 export function groupHeadline(group: ToolGroup): string {
-  const count = group.calls.length;
-  const verb = group.running ? group.spec.present : group.spec.past;
-  const noun = count === 1 ? group.spec.noun[0] : group.spec.noun[1];
-  return `${verb} ${count} ${noun}`;
+  const part = headlinePart(group.kind, group.calls);
+  return `${part.verb} ${part.target}`;
 }
 
 /** The group marker and the status glyph a row earns. */
@@ -159,12 +209,73 @@ export function callStatusTone(call: ToolCallView): Tone {
   return "success";
 }
 
-export function groupTone(group: ToolGroup): Tone {
-  if (group.running) return "accent";
-  const failed = group.calls.some(
+export function callsTone<T extends ToolCallView>(calls: readonly T[]): Tone {
+  if (calls.some((call) => call.phase === "running")) return "accent";
+  const failed = calls.some(
     (call) => call.phase === "failed" || call.phase === "denied",
   );
   return failed ? "danger" : "text";
+}
+
+export function groupTone(group: ToolGroup): Tone {
+  return callsTone(group.calls);
+}
+
+export type ToolHeadlinePart = {
+  readonly verb: string;
+  readonly target: string;
+};
+
+/** The last path segment a call names, without its directories. */
+function callFileName(call: ToolCallView): string | undefined {
+  const path = call.info.args["path"];
+  const value = typeof path === "string" ? path : call.summary;
+  if (value.length === 0 || value.includes("\n")) return undefined;
+  const segments = value.split(/[\\/]/).filter((part) => part.length > 0);
+  const name = segments.at(-1);
+  return name === undefined ? undefined : truncate(name, 40);
+}
+
+/** One verb and its target. Single edits and writes name the file. */
+function headlinePart<T extends ToolCallView>(
+  kind: ToolGroupKind,
+  calls: readonly T[],
+): ToolHeadlinePart {
+  const spec = TOOL_GROUPS[kind];
+  const single = calls.length === 1;
+  const running = calls.some((call) => call.phase === "running");
+  let target: string;
+  if (single && (kind === "edit" || kind === "write")) {
+    target = callFileName(calls[0]!) ?? `1 ${spec.noun[0]}`;
+  } else if (single && (kind === "execute" || kind === "other")) {
+    target = `a ${spec.noun[0]}`;
+  } else {
+    target = `${calls.length} ${single ? spec.noun[0] : spec.noun[1]}`;
+  }
+  return { verb: running ? spec.present : spec.past, target };
+}
+
+/** Headline segments split into the intent verb and the thing it counts. */
+export function toolRunHeadlineParts<T extends ToolCallView>(
+  calls: readonly T[],
+): ToolHeadlinePart[] {
+  const buckets = new Map<ToolGroupKind, T[]>();
+  for (const call of calls) {
+    const kind = toolGroupKind(call.info.name);
+    const bucket = buckets.get(kind);
+    if (bucket === undefined) buckets.set(kind, [call]);
+    else bucket.push(call);
+  }
+  return [...buckets].map(([kind, bucket]) => headlinePart(kind, bucket));
+}
+
+/** One headline for a whole run, with a count for each intent it used. */
+export function toolRunHeadline<T extends ToolCallView>(
+  calls: readonly T[],
+): string {
+  return toolRunHeadlineParts(calls)
+    .map((part) => `${part.verb} ${part.target}`)
+    .join(", ");
 }
 
 /** The one argument a person reads for a tool call. */

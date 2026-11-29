@@ -8,15 +8,28 @@ import {
   startCoreRuntimeReload,
   type Agent,
   type AgentEvent,
+  type ToolEntry,
 } from "@morse/core";
 import { listModels } from "@morse/adapters-codex";
-import type { ThemeMode } from "@morse/ui";
+import {
+  createConnectManager,
+  createDecisionTools,
+  trackDecisionSession,
+  withDecisionContext,
+} from "@morse/connect";
+import { parseArgs } from "./args";
 import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
+import { setTheme } from "./format";
 import { createRecorder, replayFile } from "./record";
 import { createApprover } from "./approve";
 import { startCliHotReload } from "./hot";
-import { createAgentDeps, createReloadableAgent } from "./agents";
+import {
+  createAgentDeps,
+  createReloadableAgent,
+  type ReloadableAgent,
+} from "./agents";
+import { createFileSessionStore } from "@morse/adapters-local";
 import { session, style } from "./session";
 import { startTui, type StartTuiOptions } from "./tui/app";
 import {
@@ -26,102 +39,9 @@ import {
   runDoctor,
 } from "./doctor";
 
-type Options = {
-  model?: string;
-  effort?: string;
-  theme?: ThemeMode | "auto";
-  showModels: boolean;
-  doctor: boolean;
-  yes: boolean;
-  reasoning: boolean;
-  watch: boolean;
-  classic: boolean;
-  record?: string;
-  replay?: string;
-  task: string;
-};
-
-function parseArgs(argv: readonly string[]): Options {
-  const options: Options = {
-    showModels: false,
-    doctor: false,
-    yes: false,
-    reasoning: false,
-    watch: false,
-    classic: false,
-    task: "",
-  };
-  const words: string[] = [];
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    if (arg === undefined) continue;
-    if (arg === "--model") {
-      const value = argv[index + 1];
-      if (value !== undefined) options.model = value;
-      index += 1;
-      continue;
-    }
-    if (arg === "--think") {
-      const value = argv[index + 1];
-      if (value !== undefined) options.effort = value;
-      index += 1;
-      continue;
-    }
-    if (arg === "--record") {
-      const value = argv[index + 1];
-      if (value !== undefined) options.record = value;
-      index += 1;
-      continue;
-    }
-    if (arg === "--replay") {
-      const value = argv[index + 1];
-      if (value !== undefined) options.replay = value;
-      index += 1;
-      continue;
-    }
-    if (arg === "--models") {
-      options.showModels = true;
-      continue;
-    }
-    if (arg === "--doctor") {
-      options.doctor = true;
-      continue;
-    }
-    if (arg === "--theme") {
-      const value = argv[index + 1];
-      if (value === "dark" || value === "light" || value === "auto") {
-        options.theme = value;
-      } else {
-        process.stderr.write("--theme expects dark, light, or auto\n");
-        process.exit(2);
-      }
-      index += 1;
-      continue;
-    }
-    if (arg === "--yes" || arg === "-y") {
-      options.yes = true;
-      continue;
-    }
-    if (arg === "--reasoning") {
-      options.reasoning = true;
-      continue;
-    }
-    if (arg === "--watch" || arg === "-w") {
-      options.watch = true;
-      continue;
-    }
-    if (arg === "--classic") {
-      options.classic = true;
-      continue;
-    }
-    words.push(arg);
-  }
-  options.task = words.join(" ").trim();
-  return options;
-}
-
 const options = parseArgs(process.argv.slice(2));
 setReasoningVisible(options.reasoning);
+if (options.theme) setTheme(options.theme);
 // Keep the stable session hook pointed at the current renderer (also used by
 // hot reload and the interactive REPL).
 session.render = render;
@@ -153,6 +73,9 @@ if (options.doctor) {
 const emit = (event: AgentEvent): void => session.render(event);
 
 const coreRuntime = createCoreRuntime();
+const connect = createConnectManager();
+const connectView = await connect.view();
+process.on("exit", () => connect.close());
 
 const stops: Array<() => void> = [];
 const notice = (what: string): void => {
@@ -165,14 +88,51 @@ if (options.watch) {
   });
 }
 
+function selectedModel(): string | undefined {
+  const selection = connect.agentSelection();
+  if (selection.backend === "connect") {
+    return selection.modelRef ?? connectView.activeModelRef ?? options.model;
+  }
+  return options.model;
+}
+
+function selectedEffort(): string | undefined {
+  const selection = connect.agentSelection();
+  return options.effort ?? selection.effort ?? undefined;
+}
+
 function buildAgent(
   approve: (request: { command: string; cwd: string }) => Promise<boolean>,
-): Agent {
+): ReloadableAgent {
+  const decisionStore = connect.decisionStore();
+  const tools = (): readonly ToolEntry[] => [
+    ...withDecisionContext(coreRuntime.tools, decisionStore),
+    ...createDecisionTools(decisionStore, {
+      sessionId: decisionSession.sessionId,
+      checkpointId: decisionSession.checkpointId,
+    }),
+  ];
   const reloadable = createReloadableAgent(() =>
     createAgent({
-      model: options.model,
-      reasoning: options.effort ? { effort: options.effort } : undefined,
-      deps: createAgentDeps({ approve, cwd: process.cwd() }, coreRuntime),
+      model: selectedModel(),
+      reasoning: selectedEffort() ? { effort: selectedEffort() } : undefined,
+      extraInstructions:
+        decisionStore.context({
+          scope: {
+            kind: "repo",
+            value: process.cwd(),
+          },
+        }) || undefined,
+      deps: createAgentDeps(
+        {
+          approve,
+          cwd: process.cwd(),
+          remote: connect.remoteDeps() ?? undefined,
+          sessionStore: decisionSession.sessionStore,
+          tools: tools(),
+        },
+        coreRuntime,
+      ),
     }),
   );
   if (options.watch) {
@@ -183,7 +143,7 @@ function buildAgent(
       }),
     );
   }
-  return reloadable.agent;
+  return reloadable;
 }
 
 const sessionState = { reader: null as Interface | null };
@@ -196,6 +156,13 @@ function ensureReader(): Interface {
 const recorder = options.record
   ? createRecorder(options.record, options.task === "")
   : null;
+const sessionStore = options.session
+  ? createFileSessionStore(options.session)
+  : connect.sessionStore();
+const decisionSession = trackDecisionSession(
+  connect.decisionStore(),
+  sessionStore,
+);
 
 const canUseTui =
   !options.classic &&
@@ -216,20 +183,25 @@ if (canUseTui) {
     if (options.yes) return true;
     return approvalBridge.request
       ? approvalBridge.request(request)
-      : approve(request as any);
+      : approve(request);
   };
-  const agent = buildAgent(tuiApprove);
+  const reloadable = buildAgent(tuiApprove);
   await startTui({
-    agent,
-    model: options.model ?? "default",
-    effort: options.effort,
+    agent: reloadable.agent,
+    model: selectedModel() ?? "default",
+    effort: selectedEffort(),
     cwd: process.cwd(),
     watch: options.watch,
     recordPath: options.record,
     recorder,
     reasoning: options.reasoning,
     approvalBridge,
-  } as any);
+    connect,
+    models: connectView.models,
+    theme: options.theme,
+    alternateScreen: !options.noAltScreen,
+    onConnectChange: () => reloadable.reload(),
+  });
 } else {
   const approve = createApprover({
     yes: options.yes,
@@ -237,7 +209,7 @@ if (canUseTui) {
     ask: (prompt) => ensureReader().question(prompt),
   });
 
-  const agent = buildAgent(approve);
+  const agent = buildAgent(approve).agent;
 
   if (options.task) {
     const onEvent = recorder
@@ -250,12 +222,14 @@ if (canUseTui) {
       const result = await agent.run(options.task, { onEvent });
       process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
     } finally {
+      await recorder?.close();
       sessionState.reader?.close();
     }
   } else {
     try {
       await repl(agent, ensureReader(), recorder);
     } finally {
+      await recorder?.close();
       sessionState.reader?.close();
     }
   }

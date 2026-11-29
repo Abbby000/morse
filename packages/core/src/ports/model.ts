@@ -5,6 +5,7 @@ import type {
   ToolCall,
   Usage,
 } from "../internal/types";
+import type { ProviderRouting } from "./credentials";
 
 export type ToolSchema = {
   name: string;
@@ -28,7 +29,7 @@ export type TurnRequest = {
   /** Replaces the stream-stall watchdog timeout, used by tests. */
   stallMs?: number;
   onDelta: (delta: { kind: "text" | "reasoning"; text: string }) => void;
-};
+} & ProviderRouting;
 
 export type TurnOutput = {
   text: string;

@@ -1,16 +1,10 @@
 import { Box, Text } from "ink";
 import type { ReactNode } from "react";
 import { GLYPH } from "@morse/ui";
+import { APPROVAL_HINT, APPROVAL_LABEL } from "../approval-labels";
 import { useTheme } from "../theme";
-import type { ApprovalChoice, ApprovalState } from "../types";
+import type { ApprovalState } from "../types";
 
-const LABEL: Record<ApprovalChoice, string> = {
-  allow_once: "allow once",
-  allow_session: "allow for session",
-  deny: "deny",
-};
-
-/** The one blocking question: may this command run? */
 export function ApprovalView({
   approval,
 }: {
@@ -28,28 +22,28 @@ export function ApprovalView({
       {approval.request.cwd.length > 0 ? (
         <Text color={theme.color.textFaint.hex}> {approval.request.cwd}</Text>
       ) : null}
-      <Text>
+      <Box flexDirection="column">
         {approval.choices.map((choice, index) => {
           const selected = index === approval.selected;
           const color =
             choice === "deny"
               ? theme.color.danger.hex
               : theme.color.success.hex;
+          const label = APPROVAL_LABEL[choice];
           return (
-            <Text
-              key={choice}
-              color={selected ? color : theme.color.textMuted.hex}
-              bold={selected}
-            >
-              {selected ? GLYPH.active : GLYPH.idle} {LABEL[choice]}
-              {index < approval.choices.length - 1 ? "   " : ""}
+            <Text key={choice}>
+              <Text bold color={selected ? color : theme.color.textMuted.hex}>
+                {selected ? GLYPH.active : GLYPH.idle} {index + 1} {label.label}
+              </Text>
+              <Text color={theme.color.textFaint.hex}>
+                {" - "}
+                {label.consequence}
+              </Text>
             </Text>
           );
         })}
-      </Text>
-      <Text color={theme.color.textFaint.hex}>
-        arrows select · enter confirm · esc deny · 1-3 quick pick
-      </Text>
+      </Box>
+      <Text color={theme.color.textFaint.hex}>{APPROVAL_HINT}</Text>
     </Box>
   );
 }

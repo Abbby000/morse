@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   callStatusGlyph,
   callStatusTone,
+  callsTone,
   groupDetails,
   groupHeadline,
   groupMarker,
@@ -9,6 +10,8 @@ import {
   groupTone,
   summarizeToolArgs,
   toolDetailLines,
+  toolRunHeadline,
+  toolRunHeadlineParts,
   toolGroupKind,
   toolResultLines,
   type ToolCallView,
@@ -29,18 +32,26 @@ function call(
 
 describe("tool grouping", () => {
   test("tool names classify by intent", () => {
-    expect(toolGroupKind("read")).toBe("explore");
-    expect(toolGroupKind("list")).toBe("explore");
-    expect(toolGroupKind("edit")).toBe("modify");
-    expect(toolGroupKind("write")).toBe("modify");
+    expect(toolGroupKind("read")).toBe("read");
+    expect(toolGroupKind("list")).toBe("read");
+    expect(toolGroupKind("grep")).toBe("read");
+    expect(toolGroupKind("inspect")).toBe("read");
+    expect(toolGroupKind("edit")).toBe("edit");
+    expect(toolGroupKind("apply_patch")).toBe("edit");
+    expect(toolGroupKind("delete")).toBe("edit");
+    expect(toolGroupKind("write")).toBe("write");
+    expect(toolGroupKind("create")).toBe("write");
+    expect(toolGroupKind("mkdir")).toBe("write");
     expect(toolGroupKind("bash")).toBe("execute");
+    expect(toolGroupKind("powershell")).toBe("execute");
+    expect(toolGroupKind("python")).toBe("execute");
     expect(toolGroupKind("teleport")).toBe("other");
   });
 
   test("consecutive calls of one intent collapse into one group", () => {
     const groups = groupToolCalls([call("read"), call("read"), call("list")]);
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.kind).toBe("explore");
+    expect(groups[0]?.kind).toBe("read");
     expect(groups[0]?.calls).toHaveLength(3);
   });
 
@@ -52,10 +63,10 @@ describe("tool grouping", () => {
       call("read"),
     ]);
     expect(groups.map((group) => group.kind)).toEqual([
-      "explore",
-      "modify",
+      "read",
+      "edit",
       "execute",
-      "explore",
+      "read",
     ]);
   });
 
@@ -65,19 +76,94 @@ describe("tool grouping", () => {
       call("read", { phase: "running" }),
     ]);
     expect(groups[0]?.running).toBe(true);
-    expect(groupHeadline(groups[0]!)).toBe("Exploring 2 files");
+    expect(groupHeadline(groups[0]!)).toBe("Reading 2 files");
   });
 
   test("headlines read as past tense once settled", () => {
     expect(groupHeadline(groupToolCalls([call("read")])[0]!)).toBe(
-      "Explored 1 file",
+      "Read 1 file",
     );
     expect(
       groupHeadline(groupToolCalls([call("read"), call("list")])[0]!),
-    ).toBe("Explored 2 files");
+    ).toBe("Read 2 files");
+    expect(groupHeadline(groupToolCalls([call("edit")])[0]!)).toBe(
+      "Edited a.ts",
+    );
+    expect(groupHeadline(groupToolCalls([call("write")])[0]!)).toBe(
+      "Wrote a.ts",
+    );
+    expect(
+      groupHeadline(groupToolCalls([call("edit"), call("edit")])[0]!),
+    ).toBe("Edited 2 files");
+    expect(
+      groupHeadline(groupToolCalls([call("write"), call("write")])[0]!),
+    ).toBe("Wrote 2 files");
+    expect(groupHeadline(groupToolCalls([call("bash")])[0]!)).toBe(
+      "Ran a command",
+    );
     expect(
       groupHeadline(groupToolCalls([call("bash"), call("bash")])[0]!),
     ).toBe("Ran 2 commands");
+  });
+
+  test("a single edit or write names the file without its directories", () => {
+    const nested = {
+      info: { name: "edit", args: { path: "src/components/new.ts" } },
+      summary: "src/components/new.ts",
+    };
+    expect(groupHeadline(groupToolCalls([call("edit", nested)])[0]!)).toBe(
+      "Edited new.ts",
+    );
+    expect(
+      groupHeadline(
+        groupToolCalls([
+          call("write", {
+            info: { name: "write", args: { path: "C:\\repo\\next.ts" } },
+            summary: "C:\\repo\\next.ts",
+          }),
+        ])[0]!,
+      ),
+    ).toBe("Wrote next.ts");
+  });
+
+  test("one run headline counts each intent it used", () => {
+    const calls = [call("read"), call("list"), call("bash")];
+    expect(toolRunHeadline(calls)).toBe("Read 2 files, Ran a command");
+    expect(
+      toolRunHeadline([...calls, call("read", { phase: "running" })]),
+    ).toBe("Reading 3 files, Ran a command");
+    expect(
+      toolRunHeadline([call("read"), call("bash", { phase: "running" })]),
+    ).toBe("Read 1 file, Running a command");
+    expect(
+      toolRunHeadline([
+        call("read"),
+        call("edit"),
+        call("write"),
+        call("bash"),
+      ]),
+    ).toBe("Read 1 file, Edited a.ts, Wrote a.ts, Ran a command");
+  });
+
+  test("headline parts split the verb from the thing it counts", () => {
+    expect(
+      toolRunHeadlineParts([call("read"), call("bash", { phase: "running" })]),
+    ).toEqual([
+      { verb: "Read", target: "1 file" },
+      { verb: "Running", target: "a command" },
+    ]);
+    expect(toolRunHeadlineParts([call("read"), call("bash")])).toEqual([
+      { verb: "Read", target: "1 file" },
+      { verb: "Ran", target: "a command" },
+    ]);
+  });
+
+  test("a run tone follows its worst call", () => {
+    expect(callsTone([call("read")])).toBe("text");
+    expect(callsTone([call("read", { phase: "running" })])).toBe("accent");
+    expect(callsTone([call("read"), call("bash", { phase: "denied" })])).toBe(
+      "danger",
+    );
   });
 
   test("markers and status glyphs follow the phase", () => {

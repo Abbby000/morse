@@ -77,6 +77,7 @@ function packageDirectories(): string[] {
 }
 
 const UI = resolve(PACKAGES, "ui");
+const CONNECT_SRC = resolve(PACKAGES, "connect", "src");
 const CORE_SRC = resolve(PACKAGES, "core", "src");
 const CLI_SRC = resolve(PACKAGES, "cli", "src");
 
@@ -87,10 +88,21 @@ function uiRule(specifier: string, file: string): string | null {
   return leaves(specifier, file, UI);
 }
 
+function connectRule(specifier: string, file: string): string | null {
+  if (specifier.startsWith(".")) return leaves(specifier, file, CONNECT_SRC);
+  if (specifier.startsWith("node:") || specifier.startsWith("bun:"))
+    return null;
+  for (const name of ["@morse/core", "drizzle-orm", "zod"]) {
+    if (isPackage(specifier, name)) return null;
+  }
+  return `packages/connect may not import "${specifier}"`;
+}
+
 function coreRule(specifier: string, file: string): string | null {
   for (const name of [
     "@morse/ui",
     "@morse/cli",
+    "@morse/connect",
     "@morse/adapters-codex",
     "@morse/adapters-local",
     "ink",
@@ -106,10 +118,11 @@ function coreRule(specifier: string, file: string): string | null {
 function cliRule(specifier: string, file: string): string | null {
   for (const name of [
     "@morse/core",
+    "@morse/connect",
     "@morse/adapters-codex",
     "@morse/adapters-local",
   ]) {
-    if (specifier === `${name}/src` || specifier.startsWith(`${name}/src/`)) {
+    if (specifier.startsWith(`${name}/`)) {
       return `packages/cli may not deep import "${specifier}", use the package entry`;
     }
   }
@@ -154,6 +167,8 @@ for (const dir of packageDirectories()) {
   let rule: Rule;
   if (name === "@morse/ui") {
     rule = uiRule;
+  } else if (name === "@morse/connect") {
+    rule = connectRule;
   } else if (name === "@morse/core") {
     rule = coreRule;
   } else if (name === "@morse/cli") {

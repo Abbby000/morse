@@ -3,14 +3,22 @@ import { readFile } from "node:fs/promises";
 import type { AgentEvent } from "@morse/core";
 import { render } from "./render";
 
-export function createRecorder(
-  path: string,
-  append: boolean,
-): (event: AgentEvent) => void {
+export type Recorder = {
+  (event: AgentEvent): void;
+  close(): Promise<void>;
+};
+
+export function createRecorder(path: string, append: boolean): Recorder {
   const stream = createWriteStream(path, { flags: append ? "a" : "w" });
-  return (event: AgentEvent) => {
+  const record = ((event: AgentEvent) => {
     stream.write(`${JSON.stringify(event)}\n`);
-  };
+  }) as Recorder;
+  record.close = () =>
+    new Promise<void>((resolve, reject) => {
+      stream.once("error", reject);
+      stream.end(resolve);
+    });
+  return record;
 }
 
 export async function replayFile(

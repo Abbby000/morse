@@ -25,7 +25,7 @@ export const TONE_ROLE: Readonly<Record<Tone, ThemeRole>> = Object.freeze({
   warning: "warning",
   danger: "danger",
   info: "info",
-  code: "text",
+  code: "warning",
   selection: "selectionText",
 });
 
@@ -45,6 +45,13 @@ export type Span = {
   readonly bold?: boolean;
   readonly dim?: boolean;
   readonly italic?: boolean;
+  readonly strikethrough?: boolean;
+  /** Inline link target. Renderers that can show links style `text`; others show it plainly. */
+  readonly href?: string;
+  /** Inline link title. */
+  readonly title?: string;
+  /** Image span: `text` is alt text, `href` is the source. */
+  readonly image?: boolean;
 };
 
 export type Line = readonly Span[];

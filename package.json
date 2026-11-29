@@ -13,12 +13,14 @@
     "dev": "bun run packages/cli/src/main.ts --watch",
     "build": "bun build --compile packages/cli/src/main.ts --outfile dist/morse.exe",
     "dup": "jscpd",
-    "boundaries": "bun scripts/check-boundaries.ts"
+    "boundaries": "bun scripts/check-boundaries.ts",
+    "verify-connect": "bun scripts/verify-connect.ts"
   },
   "devDependencies": {
     "@morse/adapters-codex": "workspace:*",
     "@morse/adapters-local": "workspace:*",
     "@morse/core": "workspace:*",
+    "@morse/connect": "workspace:*",
     "@morse/ui": "workspace:*",
     "@types/bun": "^1.4.4",
     "jscpd": "^5.4.3",
