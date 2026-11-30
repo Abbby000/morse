@@ -1,6 +1,6 @@
 import type { Agent, AgentEvent, ApprovalRequest } from "@morse/core";
 import { render } from "ink";
-import { resolveTheme } from "@morse/ui";
+import { resolveTheme } from "@morse/ui/theme";
 import type { ConnectBridge } from "../../connect";
 import { formatRenderSummary, summarizeRenderTimes } from "../debug";
 import {

@@ -50,7 +50,6 @@ export function decodeKey(input: string, key: KeyLike): UiIntent {
 
   if (key.ctrl && lower === "c") return { kind: "interrupt" };
   if (key.ctrl && lower === "r") return { kind: "toggleReasoning" };
-  if (key.ctrl && lower === "t") return { kind: "toggleToolCalls" };
   if (key.ctrl && lower === "a") return edit({ kind: "moveBufferStart" });
   if (key.ctrl && lower === "e") return edit({ kind: "moveBufferEnd" });
   if (key.ctrl && lower === "u") return edit({ kind: "killToStart" });
@@ -66,7 +65,6 @@ export function decodeKey(input: string, key: KeyLike): UiIntent {
   if (key.ctrl && raw === '"') return edit({ kind: "insert", text: '"' });
   if (key.ctrl && raw === "'") return edit({ kind: "insert", text: "'" });
   if (key.meta && lower === "g") return { kind: "dismissSlash" };
-  if (key.meta && lower === "t") return { kind: "toggleToolCalls" };
   if (key.meta && lower === "r") return { kind: "toggleReasoning" };
 
   // Alt+Enter arrives as `ESC CR` in most terminals, as `ESC LF` in a few,

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Agent, HistoryItem } from "@morse/core";
-import { createCoreRuntime } from "@morse/core";
+import { createCoreRuntime } from "@morse/core/runtime";
 import { createAgentDeps, createReloadableAgent } from "./agents";
 
 function fakeAgent(label: string) {

@@ -39,7 +39,11 @@ export const searchTool: Tool<SearchArgs> = {
     "Search the workspace. Use mode 'content' for a literal text pattern and mode 'files' for a glob over file names. The path defaults to the working directory. depth caps how many directory levels are walked, and hidden entries are skipped. Binary files are skipped. Results are literal matches, capped at limit lines or paths.",
   schema: SearchArgsSchema,
   async execute(args, ctx) {
-    const resolved = await resolveInside(ctx.cwd, args.path ?? ".");
+    const resolved = await resolveInside(
+      ctx.cwd,
+      args.path ?? ".",
+      ctx.sandbox,
+    );
     if (!resolved.ok) return { ok: false, error: resolved.error };
     const root = resolved.path;
     const limit = args.limit ?? DEFAULT_LIMIT;

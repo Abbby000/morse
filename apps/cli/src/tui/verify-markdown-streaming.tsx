@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
 import { renderToString } from "ink";
 import { createElement } from "react";
-import {
-  inline,
-  lineText,
-  parseMarkdown,
-  parseMarkdownStreaming,
-} from "@morse/ui";
+import { inline, parseMarkdown, parseMarkdownStreaming } from "@morse/ui/text";
+import { lineText } from "@morse/ui/tones";
 import { Markdown } from "./components/markdown";
 
 const CORPUS = [

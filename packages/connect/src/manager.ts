@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import type {
   AccountId,
   Credential,
@@ -11,6 +11,8 @@ import type {
   TurnRequest,
   TurnOutput,
 } from "@morse/core";
+import { createStableProvider } from "./model-adapter";
+import type { StableProvider } from "./model-adapter";
 import {
   fingerprint,
   loadMasterKey,
@@ -381,6 +383,41 @@ class ConnectManagerImpl implements ConnectManager {
 
   definitionFor(providerId: string): ProviderDefinition {
     return resolveProvider(providerId, this.baseUrls);
+  }
+
+  stableProvider(): StableProvider {
+    return createStableProvider({
+      definitions: definitions(this.baseUrls),
+      route: (request) => {
+        if (this.agentSelection().backend !== "connect") return null;
+        const parsed = parseModelRef(request.model.slug);
+        const providerId = String(parsed.providerId);
+        const row = this.store
+          .listModels()
+          .find(
+            (candidate) =>
+              candidate.providerId === providerId &&
+              candidate.externalId === parsed.externalId,
+          );
+        if (row === undefined) return null;
+        return {
+          definition: this.definitionFor(providerId),
+          model: discoveredOf(row),
+          externalId: row.externalId,
+          secret: this.access().bearer,
+        };
+      },
+      secret: (definition) => {
+        const key = this.pickKey(String(definition.id), undefined);
+        if (key === undefined) return definition.defaultSecret ?? "";
+        return open(
+          { iv: key.iv, authTag: key.authTag, ciphertext: key.ciphertext },
+          this.master,
+        );
+      },
+      models: (definition, secret, signal) =>
+        adapterFor(definition.protocol).fetchModels(definition, secret, signal),
+    });
   }
 
   private keyId(raw: string): string {

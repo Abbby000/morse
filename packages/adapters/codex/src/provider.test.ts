@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AccountId, ToolCall, TurnRequest } from "@morse/core";
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import { requestTurn } from "./provider";
 
 function sse(events: readonly unknown[]): Response {

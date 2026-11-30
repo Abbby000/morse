@@ -1,6 +1,6 @@
 import { Box, Text } from "ink";
 import type { ReactNode } from "react";
-import { GLYPH } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
 import { APPROVAL_HINT, APPROVAL_LABEL } from "../approval-labels";
 import { useTheme } from "../theme";
 import type { ApprovalState } from "../types";

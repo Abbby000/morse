@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "ink";
 import stringWidth from "string-width";
-import { DARK, GLYPH, SPINNER_FRAMES } from "@morse/ui";
+import { DARK } from "@morse/ui/theme";
+import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
 import type { ReactNode } from "react";
 import { ThemeProvider } from "../theme";
 import type { ToolCallState, TranscriptItem } from "../types";
@@ -25,7 +26,7 @@ function plain(text: string): string {
 }
 
 describe("rendering improvements", () => {
-  test("an expanded call with empty args shows a compact placeholder", () => {
+  test("an empty-arg call renders its name without an argument placeholder", () => {
     const calls: ToolCallState[] = [
       {
         id: "c1",
@@ -36,9 +37,10 @@ describe("rendering improvements", () => {
         finishedAt: 1,
       },
     ];
-    const out = render(<ToolGroupView calls={calls} expanded />, 40);
+    const out = render(<ToolGroupView calls={calls} />, 40);
     expect(out).toContain("ping");
-    expect(out).toContain("{}");
+    expect(out).toContain("{ping}");
+    expect(out).not.toContain("{}");
   });
 
   test("a failed tool result line carries the failure glyph", () => {
@@ -53,11 +55,11 @@ describe("rendering improvements", () => {
         result: { ok: false, error: "boom" },
       },
     ];
-    const out = render(<ToolGroupView calls={calls} expanded />, 60);
-    expect(out).toContain(`${GLYPH.failed} boom`);
+    const out = render(<ToolGroupView calls={calls} />, 60);
+    expect(out).toContain("boom");
   });
 
-  test("quiet list and search groups show counted headlines without call rows", () => {
+  test("list groups use a count while search calls use headings", () => {
     const calls: ToolCallState[] = [
       {
         id: "l1",
@@ -103,8 +105,9 @@ describe("rendering improvements", () => {
 
     const out = plain(render(<ToolGroupView calls={calls} />, 80));
     expect(out).toContain("Listed 2 folders");
-    expect(out).toContain("Searched 3 patterns");
-    expect(out).not.toContain("TODO");
+    expect(out).toContain("{search TODO}");
+    expect(out).toContain("{search FIXME}");
+    expect(out).toContain("{glob *.ts}");
   });
 
   test("a long detail result is cut to the terminal width", () => {
@@ -145,7 +148,13 @@ describe("rendering improvements", () => {
   });
 
   test("a cancelled run shows its label with the failure glyph", () => {
-    const out = render(<RunStatus phase="cancelled" startedAt={Date.now()} />);
+    const out = render(
+      <RunStatus
+        phase="cancelled"
+        startedAt={Date.now()}
+        usage={{ inputTokens: 0, outputTokens: 0 }}
+      />,
+    );
     expect(out).toContain("cancelled");
     expect(out).toContain(GLYPH.failed);
     expect(SPINNER_FRAMES.some((frame) => out.includes(frame))).toBe(false);

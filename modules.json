@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "directory": "packages/core/src/capabilities",
+      "files": ["ids.ts", "types.ts", "registry.ts", "index.ts"],
+      "rule": "Core owns grants and checks. Hosts supply grants."
+    },
+    {
+      "directory": "packages/core/src/sandbox",
+      "files": ["types.ts", "policy.ts", "index.ts"],
+      "rule": "Core defines the port. The local adapter runs it."
+    },
+    {
+      "directory": "packages/core/src/skills",
+      "files": ["types.ts", "parse.ts", "registry.ts", "select.ts", "index.ts"],
+      "rule": "Core parses and selects skills. Hosts supply skill files."
+    },
+    {
+      "directory": "packages/core/src/prompt",
+      "files": ["types.ts", "system.ts", "index.ts"],
+      "rule": "Core builds the string from typed sections."
+    },
+    {
+      "directory": "packages/core/src/context",
+      "files": ["types.ts", "assemble.ts", "index.ts"],
+      "rule": "Core merges fragments into a turn under a budget."
+    },
+    {
+      "directory": "packages/core/src/kernel",
+      "files": ["types.ts", "create-kernel.ts", "index.ts"],
+      "rule": "Core owns run state and events. Hosts observe events."
+    },
+    {
+      "directory": "packages/core/src/internal/events",
+      "files": ["journal.ts", "index.ts"],
+      "rule": "Core records and replays agent events for one run."
+    },
+    {
+      "directory": "packages/connect/src/model-adapter",
+      "files": ["types.ts", "adapter.ts", "index.ts"],
+      "rule": "Connect wraps its protocol adapters in one ModelProvider."
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { isThemeMode, type ThemeMode } from "@morse/ui";
+import { isThemeMode, type ThemeMode } from "@morse/ui/theme";
 import { KEYS_HINT } from "../approval-labels";
 import {
   COMMANDS,

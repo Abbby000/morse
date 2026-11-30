@@ -32,7 +32,7 @@ export const editTool: Tool<EditArgs> = {
     "Apply one or more exact-string replacements to one text file. Each edit is matched against the file as it stands after the earlier edits. The file's line endings (CRLF or LF) and byte-order mark are detected once and restored on write. Each oldString must appear exactly once unless replaceAll is true. If any edit fails, the file is left unchanged. Relative paths resolve against the working directory.",
   schema: EditArgsSchema,
   async execute(args, ctx) {
-    const resolved = await resolveInside(ctx.cwd, args.path);
+    const resolved = await resolveInside(ctx.cwd, args.path, ctx.sandbox);
     if (!resolved.ok) return { ok: false, error: resolved.error };
     const target = resolved.path;
 

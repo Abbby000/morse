@@ -17,8 +17,8 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { listModels } from "@morse/adapters-codex";
-import type { ModelSummary } from "@morse/core";
-import { GLYPHS } from "@morse/ui";
+import type { ModelSummary } from "@morse/core/model-selection";
+import { GLYPHS } from "@morse/ui/glyphs";
 import { readFont } from "./font";
 
 export type CheckStatus = "pass" | "fail" | "warn";

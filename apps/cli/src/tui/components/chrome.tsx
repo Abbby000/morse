@@ -1,7 +1,8 @@
 import { Box, Text, useWindowSize } from "ink";
 import stringWidth from "string-width";
 import type { ReactNode } from "react";
-import { displayPath, formatTokens, GLYPH, truncate } from "@morse/ui";
+import { displayPath, formatTokens, truncate } from "@morse/ui/format";
+import { GLYPH } from "@morse/ui/glyphs";
 import { homeDirectory } from "../env";
 import { useTheme } from "../theme";
 

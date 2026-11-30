@@ -1,6 +1,7 @@
 import { Box, Text, useWindowSize } from "ink";
 import type { ReactNode } from "react";
-import { GLYPH, truncate } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
+import { truncate } from "@morse/ui/format";
 import { composerView } from "../composer-view";
 import type { SlashMenu } from "../input/slash";
 import { useTheme } from "../theme";

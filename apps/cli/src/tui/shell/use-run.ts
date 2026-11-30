@@ -1,5 +1,5 @@
 import type { ApprovalRequest } from "@morse/core";
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import { useCallback, useEffect } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ApprovalCoordinator } from "../approval";

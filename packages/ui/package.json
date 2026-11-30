@@ -3,7 +3,15 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./css": "./src/css.ts",
+    "./format": "./src/format.ts",
+    "./glyphs": "./src/glyphs.ts",
+    "./text": "./src/text.ts",
+    "./theme": "./src/theme.ts",
+    "./tones": "./src/tones.ts",
+    "./tools": "./src/tools/index.ts",
+    "./markdown": "./src/markdown.ts"
   },
   "sideEffects": false
 }

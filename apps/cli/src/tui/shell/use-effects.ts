@@ -1,4 +1,4 @@
-import type { ThemeMode } from "@morse/ui";
+import type { ThemeMode } from "@morse/ui/theme";
 import { useCallback, useEffect } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ApprovalCoordinator } from "../approval";

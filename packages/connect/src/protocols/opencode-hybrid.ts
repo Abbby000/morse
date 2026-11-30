@@ -1,4 +1,4 @@
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import { openAiAdapter } from "./openai";
 import { opencodeServerAdapter } from "./opencode-server";
 import type {

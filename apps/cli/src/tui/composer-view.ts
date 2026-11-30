@@ -1,4 +1,4 @@
-import { GLYPH } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
 
 export type ComposerLine = {
   readonly lead: string;

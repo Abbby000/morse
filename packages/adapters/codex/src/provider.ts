@@ -1,4 +1,4 @@
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import { CODEX_BASE_URL } from "./config";
 import { parseSse } from "./sse";
 import type {

@@ -1,4 +1,5 @@
-import { GLYPH, type Line, type Span } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
+import { type Line, type Span } from "@morse/ui/tones";
 import stringWidth from "string-width";
 
 const SEPARATOR_WIDTH = 3;

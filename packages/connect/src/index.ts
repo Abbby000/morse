@@ -6,6 +6,7 @@ export type {
   StableRoute,
 } from "./model-adapter";
 export { connectDeps } from "./host-deps";
+export { stableConnectDeps } from "./stable-deps";
 export {
   createDecisionTools,
   trackDecisionSession,

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { capabilityId, type CapabilityGrant } from "@morse/core";
+import { capabilityId, type CapabilityGrant } from "@morse/core/capabilities";
+import { OPEN_POLICY } from "@morse/core/sandbox";
 import { composeCli } from "./compose";
 
 test("the CLI composition registers its own grants", () => {
@@ -13,5 +14,5 @@ test("the CLI composition registers its own grants", () => {
   ];
   const composed = composeCli(grants);
   expect(composed.capabilities.allows(id)).toBe(true);
-  expect(composed.kernel.snapshot().phase).toBe("idle");
+  expect(composed.sandbox).toBe(OPEN_POLICY);
 });

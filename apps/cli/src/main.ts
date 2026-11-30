@@ -21,6 +21,7 @@ import {
   type DecisionStore,
 } from "@morse/connect";
 import { parseArgs } from "./args";
+import { loadCliSkills, selectCliSkills } from "./skills";
 import { usageText } from "./usage";
 import { versionText } from "./version";
 import { repl } from "./repl";
@@ -48,6 +49,11 @@ import {
 
 const options = parseArgs(process.argv.slice(2));
 const cwd = options.cwd ?? process.cwd();
+const enabledSkills = process.env["MORSE_SKILLS"]
+  ?.split(",")
+  .map((id) => id.trim())
+  .filter((id) => id !== "");
+const skills = selectCliSkills(await loadCliSkills(cwd), enabledSkills);
 setReasoningVisible(options.reasoning);
 if (options.theme) setTheme(options.theme);
 // Keep the stable session hook pointed at the current renderer (also used by
@@ -202,6 +208,7 @@ function buildAgent(
       reasoning: selectedEffort() ? { effort: selectedEffort() } : undefined,
       maxTurns: options.maxTurns,
       extraInstructions: assembledDecisionContext(decisionStore, cwd),
+      skills,
       deps: createAgentDeps(
         {
           approve,

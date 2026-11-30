@@ -27,13 +27,6 @@ describe("interaction improvements", () => {
     expect(state.composer.cursor).toBe(0);
   });
 
-  test("alt+t toggles tool calls without touching the draft", () => {
-    const state = press(type(base(), "draft"), "t", { meta: true });
-    expect(state.ui.showToolCalls).toBe(true);
-    expect(state.composer.text).toBe("draft");
-    expect(state.effects).toEqual([]);
-  });
-
   test("alt+r toggles reasoning without touching the draft", () => {
     const state = press(type(base(), "draft"), "r", { meta: true });
     expect(state.ui.showReasoning).toBe(true);

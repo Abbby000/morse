@@ -69,6 +69,43 @@ test("a malformed package manifest fails closed", () => {
   }
 });
 
+test("tests are checked and may import their own package", () => {
+  const { root, cleanup } = fixture();
+  try {
+    const dir = join(root, "packages/ui");
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "@morse/ui" }),
+    );
+    writeFileSync(join(dir, "src/index.test.ts"), 'import "@morse/ui";\n');
+
+    expect(checkBoundaries(root)).toEqual([]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a forbidden import in a test still reports the boundary", () => {
+  const { root, cleanup } = fixture();
+  try {
+    const dir = join(root, "packages/ui");
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ name: "@morse/ui" }),
+    );
+    writeFileSync(join(dir, "src/index.test.ts"), 'import "zod";\n');
+
+    const violations = checkBoundaries(root);
+    expect(
+      violations.some((line) => line.includes('may not import "zod"')),
+    ).toBe(true);
+  } finally {
+    cleanup();
+  }
+});
+
 test("a known package with a forbidden import reports the boundary", () => {
   const { root, cleanup } = fixture();
   try {

@@ -4,7 +4,7 @@
  * A missing glyph renders as a tofu box, which silently ruins the layout, so
  * the doctor and the font gate share this parser instead of trusting the font.
  */
-import { GLYPHS } from "@morse/ui";
+import { GLYPHS } from "@morse/ui/glyphs";
 
 export type FontGlyph = { glyph: string; code: number; usage: string };
 export type FontReport = { family: string; missing: readonly FontGlyph[] };

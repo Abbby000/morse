@@ -1,4 +1,5 @@
 export { createAgent, type Agent } from "./internal/agent";
+export { composeRuntime, toolGrants, type RuntimeComposition } from "./compose";
 export {
   capabilityId,
   createCapabilityRegistry,
@@ -10,6 +11,7 @@ export {
   type CapabilityScope,
 } from "./capabilities";
 export {
+  checkCommand,
   checkLimits,
   checkNetwork,
   checkPath,
@@ -20,7 +22,9 @@ export {
 export {
   createSkillRegistry,
   parseSkill,
+  selectSkills,
   skillId,
+  skillInstructions,
   type Skill,
   type SkillId,
   type SkillRegistry,

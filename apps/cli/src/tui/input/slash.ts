@@ -1,4 +1,4 @@
-import { formatTokens } from "@morse/ui";
+import { formatTokens } from "@morse/ui/format";
 import {
   COMMANDS,
   subcommands,

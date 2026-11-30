@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { CapabilityRegistry } from "../capabilities";
 import type { SandboxPolicy } from "../sandbox";
+import type { Skill } from "../skills";
 import type { ApprovalGate } from "../ports/approval";
 import type { CredentialSource } from "../ports/credentials";
 import type { FileSystem } from "../ports/fs";
@@ -136,6 +137,8 @@ export type AgentConfig = {
   model?: string;
   reasoning?: { effort?: string; summaries?: boolean };
   extraInstructions?: string;
+  /** Enabled skills appended to the system instructions. */
+  skills?: readonly Skill[];
   maxTurns?: number;
   deps: Deps;
 };

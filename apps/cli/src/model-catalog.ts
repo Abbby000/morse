@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import type { ModelSummary } from "@morse/core";
+import type { ModelSummary } from "@morse/core/model-selection";
 import { listModels } from "@morse/adapters-codex";
 import type { ConnectBridge, ConnectModelView } from "./connect";
 

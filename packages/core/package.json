@@ -3,7 +3,18 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./capabilities": "./src/capabilities/index.ts",
+    "./compose": "./src/compose.ts",
+    "./context": "./src/context/index.ts",
+    "./errors": "./src/internal/errors.ts",
+    "./kernel": "./src/kernel/index.ts",
+    "./model-selection": "./src/internal/model-selection.ts",
+    "./ports": "./src/ports/index.ts",
+    "./prompt": "./src/prompt/index.ts",
+    "./runtime": "./src/internal/runtime.ts",
+    "./sandbox": "./src/sandbox/index.ts",
+    "./skills": "./src/skills/index.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

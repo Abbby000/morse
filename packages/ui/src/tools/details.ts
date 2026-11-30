@@ -1,7 +1,13 @@
 import type { Tone } from "../tones";
 import type { ToolCallView, ToolResultView } from "./types";
 
-export type DetailLine = { readonly text: string; readonly tone: Tone };
+export type DetailLine = {
+  readonly text: string;
+  readonly tone: Tone;
+  readonly kind?: "diff";
+  readonly oldText?: string;
+  readonly newText?: string;
+};
 
 export type CallDetail<T extends ToolCallView> = {
   readonly call: T;
@@ -55,37 +61,21 @@ export function toolDetailLines(call: ToolCallView, limit = 2): DetailLine[] {
     .map((text) => text.trimEnd())
     .filter((text) => text.trim().length > 0);
 
+  if (name === "read" || name === "list") return [];
+  if (name === "edit") return editDiffLines(call);
+  if (name === "write") return writeContentLines(call);
   if (
-    name === "read" ||
-    name === "list" ||
     name === "search" ||
     name === "grep" ||
-    name === "glob"
+    name === "glob" ||
+    name === "rg" ||
+    name === "fd"
   ) {
-    return [];
-  }
-  if (name === "edit") {
-    return lines.slice(0, 1).map((text) => ({ text, tone: "muted" as const }));
-  }
-  if (name === "write") {
-    if (lines.length > 0) {
-      return lines
-        .slice(0, limit)
-        .map((text) => ({ text, tone: "muted" as const }));
-    }
-    const files = Array.isArray(call.info.args["files"])
-      ? call.info.args["files"].length
-      : 0;
-    return [
-      {
-        text: files === 1 ? "wrote 1 file" : `wrote ${files} files`,
-        tone: "muted",
-      },
-    ];
+    return lines.slice(0, 2).map((text) => ({ text, tone: "muted" as const }));
   }
   if (name === "bash") {
     if (lines.length === 0) return [{ text: "no output", tone: "faint" }];
-    return lines.slice(-limit).map((text) => ({
+    return lines.slice(0, 3).map((text) => ({
       text,
       tone: /^exit code: [1-9]/.test(text)
         ? ("danger" as const)
@@ -97,6 +87,47 @@ export function toolDetailLines(call: ToolCallView, limit = 2): DetailLine[] {
     .map((text) => ({ text, tone: "muted" as const }));
 }
 
+function writeContentLines(call: ToolCallView): DetailLine[] {
+  const files = call.info.args["files"];
+  if (!Array.isArray(files)) return [];
+  const file = files[0];
+  if (file === null || typeof file !== "object" || !("content" in file)) {
+    return [];
+  }
+  const content = typeof file.content === "string" ? file.content : "";
+  return content
+    .split("\n")
+    .map((text: string) => text.trimEnd())
+    .filter((text: string) => text.trim().length > 0)
+    .slice(0, 5)
+    .map((text: string) => ({ text, tone: "muted" as const }));
+}
+
+function editDiffLines(call: ToolCallView): DetailLine[] {
+  const edits = call.info.args["edits"];
+  if (!Array.isArray(edits) || edits.length === 0) return [];
+  const rows: DetailLine[] = [];
+  for (const edit of edits) {
+    if (edit === null || typeof edit !== "object") continue;
+    const oldText = typeof edit.oldString === "string" ? edit.oldString : "";
+    const newText = typeof edit.newString === "string" ? edit.newString : "";
+    const oldLines = oldText.split("\n").map((line: string) => line.trimEnd());
+    const newLines = newText.split("\n").map((line: string) => line.trimEnd());
+    const count = Math.max(oldLines.length, newLines.length);
+    for (let index = 0; index < count; index += 1) {
+      rows.push({
+        text: "",
+        tone: "muted",
+        kind: "diff",
+        oldText: oldLines[index] ?? "",
+        newText: newLines[index] ?? "",
+      });
+    }
+    if (rows.length >= 5) break;
+  }
+  return rows.slice(0, 5);
+}
+
 /**
  * Details for a whole group, with a shared budget so a chatty command cannot
  * push the transcript off screen.
@@ -105,8 +136,8 @@ export function groupDetails<T extends ToolCallView>(
   group: { readonly calls: readonly T[] },
   options: { readonly perCall?: number; readonly total?: number } = {},
 ): { readonly details: CallDetail<T>[]; readonly hidden: number } {
-  const perCall = options.perCall ?? 2;
-  const total = options.total ?? 6;
+  const perCall = options.perCall ?? 3;
+  const total = options.total ?? 12;
   const details: CallDetail<T>[] = [];
   let used = 0;
   let hidden = 0;

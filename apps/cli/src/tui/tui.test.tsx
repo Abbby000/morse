@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { GLYPH } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
 import type { AgentEvent } from "@morse/core";
 import { driveTui } from "./verify-tui";
 
@@ -121,20 +121,22 @@ describe("driven TUI", () => {
     try {
       await driver.send("go");
       await driver.send("\r");
-      await driver.waitForFrame("thinking");
+      await driver.waitForFrame("morsing");
       const screen = driver.screen();
       const rows = screen.split("\n");
-      const phaseRow = rows.findIndex((row) => row.includes("thinking"));
-      const composerRow = rows.findIndex((row) => row.includes(GLYPH.prompt));
+      const phaseRow = rows.findIndex((row) => row.includes("morsing"));
+      const composerRow = rows.findIndex((row) =>
+        row.includes("Type a message"),
+      );
       expect(phaseRow).toBeGreaterThan(-1);
       expect(composerRow).toBeGreaterThan(phaseRow);
-      expect(screen).toMatch(/\d+\.\d+s/);
+      expect(screen).toMatch(/\(\d+(?:\.\d+)?[kM]? · \d+\.\d+s\)/);
     } finally {
       await driver.stop();
     }
   });
 
-  test("quiet tool groups show counted list and search headlines", async () => {
+  test("quiet tool groups show counted list headlines", async () => {
     const driver = await driveTui(
       {},
       {
@@ -182,12 +184,13 @@ describe("driven TUI", () => {
     try {
       await driver.send("go");
       await driver.send("\r");
-      await driver.waitForFrame("Searched 2 patterns");
+      await driver.waitForFrame("Listed 2 folders");
       const screen = driver.screen();
       expect(screen).toContain("Listed 2 folders");
-      expect(screen).toContain("Searched 2 patterns");
-      expect(screen).not.toContain("TODO");
-      expect(screen).not.toContain("FIXME");
+      expect(screen).toContain("{search TODO}");
+      expect(screen).toContain("{search FIXME}");
+      expect(screen).toContain("TODO");
+      expect(screen).toContain("FIXME");
     } finally {
       await driver.stop();
     }
@@ -218,6 +221,7 @@ describe("driven TUI", () => {
       expect(screen).toContain("luna");
       expect(screen).toContain("170.0 tok/s");
       expect(screen).toContain("2.0s");
+      expect(screen).toContain("morsed for 2.0s");
       expect(screen).not.toContain("1 turn");
       expect(screen).not.toContain("1.2k in / 340 out");
       expect(screen).not.toContain("ctx 12%");
@@ -358,11 +362,15 @@ describe("driven TUI", () => {
       expect(driver.runs()).toEqual(["fix the test"]);
       const screen = driver.screen();
       expect(screen).toContain("fix the test");
-      const bubbleRow = screen
-        .split("\n")
-        .find((row) => row.includes("fix the test"));
+      const rows = screen.split("\n");
+      const bubbleRow = rows.find((row) => row.includes("fix the test"));
+      const composerRow = rows.find((row) => row.includes("Type a message"));
       expect(bubbleRow).toBeDefined();
-      expect(bubbleRow).not.toContain(GLYPH.prompt);
+      expect(bubbleRow).toContain(GLYPH.prompt);
+      expect(composerRow).toBeDefined();
+      expect(bubbleRow?.indexOf(GLYPH.prompt)).toBe(
+        composerRow?.indexOf(GLYPH.prompt),
+      );
     } finally {
       await driver.stop();
     }
@@ -410,7 +418,7 @@ describe("driven TUI", () => {
     }
   });
 
-  test("ctrl+t opens tool-call details in the renderer", async () => {
+  test("tool call headlines have no expansion hint", async () => {
     const driver = await driveTui(
       {},
       {
@@ -422,10 +430,11 @@ describe("driven TUI", () => {
     try {
       await driver.send("look");
       await driver.send("\r");
-      await driver.waitForFrame(["ctrl+t show"]);
-      expect(driver.frame()).not.toContain("a.ts");
+      await driver.waitForFrame("{read a.ts}");
+      expect(driver.frame()).not.toContain("ctrl+t");
+      expect(driver.frame()).toContain("{read a.ts}");
       await driver.send("\u0014");
-      await driver.waitForFrame(["ctrl+t hide", "a.ts"]);
+      expect(driver.frame()).toContain("{read a.ts}");
     } finally {
       await driver.stop();
     }
@@ -648,9 +657,47 @@ describe("driven TUI", () => {
     try {
       await driver.send("go");
       await driver.send("\r");
-      await driver.waitForFrame("Compacted 7 older items");
+      await driver.waitForFrame("Compacted 8 older items");
       expect(driver.frame()).not.toContain("pgup/pgdn");
       expect(driver.frame()).not.toContain("older ·");
+    } finally {
+      await driver.stop();
+    }
+  });
+
+  test("a second turn keeps the first question and answer visible", async () => {
+    let run = 0;
+    const driver = await driveTui(
+      { columns: 80, rows: 24 },
+      {
+        onRun: () => {
+          run += 1;
+          return [
+            { type: "assistant_text_delta", text: `answer ${run}` },
+            {
+              type: "run_complete",
+              stopReason: "end_turn",
+              usage: { inputTokens: 10, outputTokens: 10 },
+              durationMs: 100,
+              model: "luna",
+              contextPercent: 1,
+            },
+          ];
+        },
+      },
+    );
+    try {
+      await driver.send("question one");
+      await driver.send("\r");
+      await driver.waitForFrame("answer 1");
+      await driver.send("question two");
+      await driver.send("\r");
+      await driver.waitForFrame("answer 2");
+      const screen = driver.screen();
+      expect(screen).toContain("question one");
+      expect(screen).toContain("answer 1");
+      expect(screen).toContain("question two");
+      expect(screen).toContain("answer 2");
     } finally {
       await driver.stop();
     }

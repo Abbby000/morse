@@ -228,7 +228,7 @@ test("a submit while a run is active is ignored", async () => {
   const driver = await driveTui({}, { gate: true });
   try {
     await submit(driver, "first");
-    await driver.waitForFrame("thinking");
+    await driver.waitForFrame("morsing");
     await submit(driver, "second");
     expect(driver.runs()).toEqual(["first"]);
     driver.releaseRun();
@@ -241,7 +241,7 @@ test("an aborted run settles as cancelled once when the agent ignores the signal
   const driver = await driveTui({}, { gate: true });
   try {
     await submit(driver, "first");
-    await driver.waitForFrame("thinking");
+    await driver.waitForFrame("morsing");
     await driver.send("\u0003");
     driver.releaseRun();
     await driver.waitForFrame("cancelled");
@@ -255,7 +255,7 @@ test("an approval choice drains its effect and resumes the run", async () => {
   const driver = await driveTui({}, { gate: true });
   try {
     await submit(driver, "first");
-    await driver.waitForFrame("thinking");
+    await driver.waitForFrame("morsing");
     const pending = driver.requestApproval({
       command: "run risky",
       cwd: "/demo",

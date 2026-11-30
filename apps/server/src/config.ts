@@ -5,7 +5,11 @@ import {
   fetchModels,
   requestTurn,
 } from "@morse/adapters-codex";
-import { connectDeps, type RemoteDeps } from "@morse/connect";
+import {
+  connectDeps,
+  stableConnectDeps,
+  type RemoteDeps,
+} from "@morse/connect";
 import type { ServerConfig, ServerOptions } from "./types";
 
 export function resolveServerConfig(options: ServerOptions): ServerConfig {
@@ -24,7 +28,11 @@ export function resolveServerConfig(options: ServerOptions): ServerConfig {
       ? resolve(process.env["MORSE_SESSION_DIR"]!)
       : undefined;
   const approve = options.approve ?? (async () => false);
-  const suppliedRemote = connectDeps(options.connect);
+  const stableRemote =
+    options.connect === undefined
+      ? undefined
+      : stableConnectDeps(options.connect);
+  const suppliedRemote = stableRemote ?? connectDeps(options.connect);
   const credentials =
     suppliedRemote?.credentials ?? createTokenSource(authFile);
   const remote: RemoteDeps = suppliedRemote ?? {

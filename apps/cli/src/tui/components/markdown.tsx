@@ -1,23 +1,22 @@
 import { Box, Text, useWindowSize } from "ink";
 import stringWidth from "string-width";
 import type { ReactNode } from "react";
+import { GLYPH } from "@morse/ui/glyphs";
 import {
-  GLYPH,
   parseMarkdown,
-  toneColor,
-  type Line,
   type MarkdownBlock,
-  type Span,
   type TableAlign,
-} from "@morse/ui";
+} from "@morse/ui/text";
+import { toneColor, type Line, type Span } from "@morse/ui/tones";
 import { useTheme } from "../theme";
 import { clipCell, fitColumnWidths } from "./table-width";
 
 /**
  * Renders the shared markdown blocks with terminal styles.
  *
- * Streaming frames use the same parser with open constructs closed at EOF, so
- * a completed frame converges on the strict render without leaking markers.
+ * Streaming keeps one stable text node per source line. Blank lines become a
+ * single spacer row, so paragraphs and blocks stay separated while tokens land
+ * without remounting earlier lines.
  */
 export function Markdown({
   text,
@@ -26,13 +25,143 @@ export function Markdown({
   text: string;
   streaming?: boolean;
 }): ReactNode {
+  if (streaming) return <StreamingMarkdown text={text} />;
+  const blocks = parseMarkdown(text);
   return (
     <Box flexDirection="column">
-      {parseMarkdown(text, { streaming }).map((block, index) => (
-        <BlockView key={blockKey(block, index)} block={block} />
+      {blocks.map((block, index) => (
+        <Box
+          key={blockKey(block, index)}
+          flexDirection="column"
+          marginBottom={index === blocks.length - 1 ? 0 : 1}
+        >
+          <BlockView block={block} />
+        </Box>
       ))}
     </Box>
   );
+}
+
+type StreamingRow = {
+  readonly key: number;
+  readonly spacer: boolean;
+  readonly text: string;
+  readonly heading: boolean;
+};
+
+function StreamingMarkdown({ text }: { readonly text: string }): ReactNode {
+  const theme = useTheme();
+  const { columns } = useWindowSize();
+  const rows = streamingRows(text, Math.max(1, columns));
+  return (
+    <Box flexDirection="column">
+      {rows.map((row) =>
+        row.spacer ? (
+          <Text key={row.key}> </Text>
+        ) : (
+          <Text
+            key={row.key}
+            bold={row.heading}
+            color={row.heading ? theme.color.accent.hex : undefined}
+          >
+            {row.text === "" ? " " : row.text}
+          </Text>
+        ),
+      )}
+    </Box>
+  );
+}
+
+function streamingRows(text: string, columns: number): StreamingRow[] {
+  const source = text.replace(/\r\n/g, "\n").split("\n");
+  const rows: StreamingRow[] = [];
+  let fence: string | null = null;
+  for (let index = 0; index < source.length; index += 1) {
+    const line = source[index] ?? "";
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker !== undefined) {
+      const kind = marker[0] ?? "`";
+      if (fence === null) {
+        fence = kind;
+        continue;
+      }
+      if (kind === fence) {
+        fence = null;
+        continue;
+      }
+    }
+    if (line.trim() === "") {
+      if (fence !== null) {
+        rows.push({ key: index, spacer: false, text: " ", heading: false });
+      } else if (rows.length > 0 && rows[rows.length - 1]?.spacer !== true) {
+        rows.push({ key: index, spacer: true, text: "", heading: false });
+      }
+      continue;
+    }
+    if (fence !== null) {
+      rows.push({ key: index, spacer: false, text: line, heading: false });
+      continue;
+    }
+    rows.push({
+      key: index,
+      spacer: false,
+      ...classifyStreamLine(line, columns),
+    });
+  }
+  while (rows.length > 0 && rows[rows.length - 1]?.spacer === true) rows.pop();
+  return rows;
+}
+
+function classifyStreamLine(
+  line: string,
+  columns: number,
+): { readonly text: string; readonly heading: boolean } {
+  const heading = /^ {0,3}#{1,6}[ \t]+(.*)$/.exec(line);
+  if (heading !== null) {
+    return { text: inlineText(heading[1] ?? ""), heading: true };
+  }
+  const unordered = /^ {0,3}[-*+][ \t]+(.*)$/.exec(line);
+  if (unordered !== null) {
+    return {
+      text: `${GLYPH.separator} ${inlineText(unordered[1] ?? "")}`,
+      heading: false,
+    };
+  }
+  const ordered = /^ {0,3}(\d{1,9})[.)][ \t]+(.*)$/.exec(line);
+  if (ordered !== null) {
+    return {
+      text: `${ordered[1]}. ${inlineText(ordered[2] ?? "")}`,
+      heading: false,
+    };
+  }
+  const quote = /^ {0,3}>[ \t]?(.*)$/.exec(line);
+  if (quote !== null)
+    return { text: inlineText(quote[1] ?? ""), heading: false };
+  if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) {
+    return { text: GLYPH.rule.repeat(columns), heading: false };
+  }
+  return { text: inlineText(line), heading: false };
+}
+
+function inlineText(content: string): string {
+  if (content === "") return "";
+  const first = parseMarkdown(content, { streaming: true })[0];
+  if (first === undefined) return "";
+  return (firstLineOf(first) ?? []).map((span) => span.text).join("");
+}
+
+function firstLineOf(block: MarkdownBlock): Line | undefined {
+  switch (block.kind) {
+    case "heading":
+      return block.line;
+    case "paragraph":
+    case "quote":
+      return block.lines[0];
+    case "list":
+      return block.items[0];
+    default:
+      return undefined;
+  }
 }
 
 function blockKey(block: MarkdownBlock, index: number): string {

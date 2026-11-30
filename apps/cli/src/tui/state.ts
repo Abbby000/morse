@@ -1,6 +1,6 @@
 import type { AgentEvent, ToolResult } from "@morse/core";
 import { formatTokens, summarizeToolArgs } from "@morse/ui";
-import type { ThemeMode } from "@morse/ui";
+import type { ThemeMode } from "@morse/ui/theme";
 import { APPROVAL_HINT } from "./approval-labels";
 import { makeId } from "./ids";
 import type {
@@ -32,7 +32,6 @@ export function initialState(config: TuiConfig): AppState {
   return {
     ui: {
       showReasoning: config.reasoning ?? false,
-      showToolCalls: false,
       theme: config.theme ?? "auto",
       lastInterruptAt: null,
     },
@@ -300,6 +299,7 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
         run: {
           ...finalized.run,
           phase: "completed",
+          durationMs: event.durationMs,
           activeToolId: undefined,
           contextPercent: event.contextPercent,
         },

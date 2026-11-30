@@ -1,4 +1,4 @@
-import type { ThemeMode } from "@morse/ui";
+import type { ThemeMode } from "@morse/ui/theme";
 
 export type Options = {
   model?: string;

@@ -19,6 +19,30 @@ export function checkPath(
   return { allowed: false, reason: `path outside sandbox: ${path}` };
 }
 
+const NETWORK_COMMAND = /\b(?:curl|wget|fetch|http|https|nc|netcat)\b/i;
+const PATH_TOKEN = /(?:^|\s)(?:\.{1,2}[\\/]|[\\/]|[A-Za-z]:[\\/])[^\s]*/g;
+
+export function checkCommand(
+  policy: SandboxPolicy,
+  cwd: string,
+  command: string,
+): PathCheck {
+  const limits = checkLimits(policy);
+  if (!limits.allowed) return limits;
+  if (!policy.allowNetwork && NETWORK_COMMAND.test(command)) {
+    return { allowed: false, reason: "network access is disabled" };
+  }
+  if (policy.allowedRoots.length === 0) return { allowed: true };
+  const cwdCheck = checkPath(policy, cwd, cwd);
+  if (!cwdCheck.allowed) return cwdCheck;
+  for (const match of command.matchAll(PATH_TOKEN)) {
+    const token = match[0].trim();
+    const check = checkPath(policy, cwd, token);
+    if (!check.allowed) return check;
+  }
+  return { allowed: true };
+}
+
 export function checkNetwork(policy: SandboxPolicy): PathCheck {
   return policy.allowNetwork
     ? { allowed: true }

@@ -1,4 +1,5 @@
 import { createKernel, type KernelState } from "../kernel";
+import { skillInstructions } from "../skills";
 import {
   createContextTracker,
   digest,
@@ -52,7 +53,7 @@ export type Agent = {
   /** List saved checkpoints, newest first. */
   listCheckpoints(): Promise<readonly SessionCheckpointRef[]>;
   /** Current kernel phase for hosts that show run state. */
-  kernelState(): KernelState;
+  kernelState?(): KernelState;
 };
 
 const DEFAULT_MAX_TURNS = 200;
@@ -90,13 +91,16 @@ export function createAgent(config: AgentConfig): Agent {
   let running = false;
   let pendingSave: Promise<void> = Promise.resolve();
   const tracker = createContextTracker();
+  const kernel = createKernel();
 
   async function ensureReady(): Promise<void> {
     const catalog = await deps.models.list();
     const chosen = resolveModel(catalog, config.model);
-    const addendum = config.extraInstructions
-      ? `\n\n${config.extraInstructions}`
-      : "";
+    const parts: string[] = [];
+    if (config.extraInstructions) parts.push(config.extraInstructions);
+    const skills = skillInstructions(config.skills ?? []);
+    if (skills !== "") parts.push(skills);
+    const addendum = parts.length === 0 ? "" : `\n\n${parts.join("\n\n")}`;
     tokens = deps.credentials;
     model = chosen;
     instructions = `${deps.instructions(shell)}${addendum}`;
@@ -270,6 +274,7 @@ export function createAgent(config: AgentConfig): Agent {
       }
       if (running) throw new Error("agent is already running");
       running = true;
+      kernel.transition({ kind: "start" });
       const signal = options.signal ?? new AbortController().signal;
       const journal = createRunJournal(options.onEvent);
       const usage: Usage = { inputTokens: 0, outputTokens: 0 };
@@ -362,6 +367,7 @@ export function createAgent(config: AgentConfig): Agent {
             ).length;
             const info = preview(call);
             journal.toolCall(info);
+            kernel.transition({ kind: "tool_call" });
             const result: ToolResult =
               repeated > MAX_REPEATED_CALLS
                 ? {
@@ -370,6 +376,7 @@ export function createAgent(config: AgentConfig): Agent {
                   }
                 : await dispatch(call, signal);
             journal.toolResult(info, result);
+            kernel.transition({ kind: "tool_result" });
             history.push({ kind: "tool_round", call, result });
             assertNotAborted(signal);
           }
@@ -385,6 +392,7 @@ export function createAgent(config: AgentConfig): Agent {
         return { text: lastAssistantText(), stopReason: "turn_limit", usage };
       } finally {
         running = false;
+        kernel.transition({ kind: signal.aborted ? "cancel" : "finish" });
         if (signal.aborted || history.length > 0) {
           await saveCheckpoint((error) => journal.checkpointFailed(error));
         }
@@ -419,6 +427,7 @@ export function createAgent(config: AgentConfig): Agent {
       if (store?.list === undefined) return [];
       return store.list();
     },
+    kernelState: () => kernel.snapshot(),
   };
 }
 

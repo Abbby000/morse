@@ -1,3 +1,4 @@
+import type { SandboxPolicy } from "../sandbox";
 import type { ToolResult } from "../internal/types";
 
 /** The shell a command runner uses for a tool call. */
@@ -11,6 +12,8 @@ export type CommandRunOptions = {
   cwd: string;
   /** Aborting kills the child; the run rejects with a cancelled result. */
   signal?: AbortSignal;
+  /** Optional sandbox enforcement for this process. */
+  policy?: SandboxPolicy;
 };
 
 /**

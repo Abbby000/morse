@@ -1,168 +1,82 @@
 import { Box, Text, useWindowSize } from "ink";
 import type { ReactNode } from "react";
 import {
-  callStatusTone,
+  classifyTool,
   GLYPH,
-  groupDetails,
-  groupHeadline,
   groupToolCalls,
-  groupTone,
-  MAX_GROUP_DETAIL_LINES,
-  toneColor,
-  toneRole,
+  toolRunHeadlineParts,
   truncate,
   type ToolGroup,
 } from "@morse/ui";
 import { useTheme } from "../theme";
 import type { ToolCallState } from "../types";
-import { Spinner } from "./spinner";
+import { ToolCallView } from "./tool-call-view";
 
 export function ToolGroupView({
   calls,
-  expanded = false,
   header = true,
+  expanded = true,
 }: {
   calls: readonly ToolCallState[];
-  expanded?: boolean;
   header?: boolean;
+  expanded?: boolean;
 }): ReactNode {
+  void expanded;
   const groups = groupToolCalls(calls);
+  const reads = calls.filter((call) => call.info.name === "read");
+  const singleRead = reads.length === 1 ? reads[0] : undefined;
+  const quietCalls = calls.filter(
+    (call) =>
+      classifyTool(call.info.name).presentation === "quiet" &&
+      call !== singleRead,
+  );
+  const detailGroups = groups.filter(
+    (group) => group.spec.presentation === "detail",
+  );
+
   return (
     <Box flexDirection="column" marginTop={1} paddingX={1}>
-      {groups.map((group, index) => (
-        <GroupView
-          key={`${group.kind}-${index}`}
-          group={group}
-          expanded={expanded}
-          header={header}
-        />
+      {header ? <QuietHeadline calls={quietCalls} /> : null}
+      {singleRead === undefined ? null : <ToolCallView call={singleRead} />}
+      {detailGroups.map((group, index) => (
+        <GroupView key={`${group.kind}-${index}`} group={group} />
       ))}
     </Box>
   );
 }
 
-function GroupView<T extends ToolCallState>({
-  group,
-  expanded,
-  header,
+function QuietHeadline({
+  calls,
 }: {
-  group: ToolGroup<T>;
-  expanded: boolean;
-  header: boolean;
-}): ReactNode {
-  const detailGroup = group.spec.presentation === "detail";
-  return (
-    <Box flexDirection="column">
-      {header ? <GroupHeader group={group} expanded={expanded} /> : null}
-      {detailGroup || expanded ? (
-        <CallRows group={group} expanded={expanded} />
-      ) : null}
-    </Box>
-  );
-}
-
-function GroupHeader<T extends ToolCallState>({
-  group,
-  expanded,
-}: {
-  group: ToolGroup<T>;
-  expanded: boolean;
+  calls: readonly ToolCallState[];
 }): ReactNode {
   const theme = useTheme();
   const { columns } = useWindowSize();
-  const tone = groupTone(group);
-  const failed = group.calls.some(
+  const parts = toolRunHeadlineParts(calls);
+  if (parts.length === 0) return null;
+  const text = parts.map((part) => `${part.verb} ${part.target}`).join(", ");
+  const failed = calls.some(
     (call) => call.phase === "failed" || call.phase === "denied",
   );
-  const showHint = columns >= 48;
-  const headlineWidth = Math.max(12, columns - 3 - (showHint ? 14 : 0));
 
   return (
-    <Text>
-      {group.running ? (
-        <Spinner active tone={tone} />
-      ) : failed ? (
-        <Text color={toneColor("danger", theme).hex}>{GLYPH.failed}</Text>
-      ) : null}
-      <Text color={theme.color.text.hex}>
-        {" " + groupHeadline(group, headlineWidth)}
-      </Text>
-      {showHint ? (
-        <Text color={theme.color.textFaint.hex}>
-          {"  "}
-          {expanded ? "ctrl+t hide" : "ctrl+t show"}
-        </Text>
-      ) : null}
+    <Text color={theme.color.textMuted.hex}>
+      {failed ? `${GLYPH.failed} ` : ""}
+      {truncate(text, Math.max(12, columns - 3))}
     </Text>
   );
 }
 
-function CallRows<T extends ToolCallState>({
+function GroupView<T extends ToolCallState>({
   group,
-  expanded,
 }: {
   group: ToolGroup<T>;
-  expanded: boolean;
 }): ReactNode {
-  const theme = useTheme();
-  const { columns } = useWindowSize();
-  const { details, hidden } = groupDetails(group, {
-    perCall: expanded ? 4 : 1,
-    total: MAX_GROUP_DETAIL_LINES,
-  });
-
   return (
     <Box flexDirection="column">
-      {group.calls.map((call, index) => {
-        const room = Math.max(16, columns - call.info.name.length - 10);
-        const summary =
-          call.summary === "" && Object.keys(call.info.args).length === 0
-            ? "{}"
-            : call.summary;
-        return (
-          <Box key={call.id} flexDirection="column">
-            <Text>
-              {"  "}
-              {call.phase === "running" ? (
-                <Spinner active tone={callStatusTone(call)} />
-              ) : call.phase === "failed" || call.phase === "denied" ? (
-                <Text color={toneColor("danger", theme).hex}>
-                  {GLYPH.failed}
-                </Text>
-              ) : null}
-              <Text color={theme.color.text.hex}> {call.info.name}</Text>
-              {summary === "" ? null : (
-                <Text color={theme.color.textMuted.hex}>
-                  {"  "}
-                  {truncate(summary, room)}
-                </Text>
-              )}
-            </Text>
-            {(details[index]?.lines ?? []).map((line, lineIndex) => {
-              const failed = line.tone === "danger";
-              const detailRoom = failed
-                ? Math.max(12, columns - 8)
-                : Math.max(16, columns - 6);
-              return (
-                <Text
-                  key={lineIndex}
-                  color={theme.color[toneRole(line.tone)].hex}
-                >
-                  {"    "}
-                  {failed ? `${GLYPH.failed} ` : ""}
-                  {truncate(line.text, detailRoom)}
-                </Text>
-              );
-            })}
-          </Box>
-        );
-      })}
-      {expanded && hidden > 0 ? (
-        <Text color={theme.color.textFaint.hex}>
-          {"    "}
-          {GLYPH.ellipsis} {hidden} more line{hidden === 1 ? "" : "s"}
-        </Text>
-      ) : null}
+      {group.calls.map((call) => (
+        <ToolCallView key={call.id} call={call} />
+      ))}
     </Box>
   );
 }

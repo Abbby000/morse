@@ -21,7 +21,7 @@ export const BOUNDARY_RULES: readonly BoundaryRule[] = [
   {
     name: "@morse/ui",
     src: "packages/ui/src",
-    relativeBase: "packages/ui",
+    relativeBase: "packages/ui/src",
     allow: {
       builtins: false,
       self: false,

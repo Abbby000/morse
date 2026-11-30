@@ -1,4 +1,4 @@
-import type { ThemeMode } from "@morse/ui";
+import type { ThemeMode } from "@morse/ui/theme";
 
 /** The user's home directory, for shortening paths in the chrome. */
 export function homeDirectory(): string | undefined {

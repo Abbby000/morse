@@ -33,7 +33,7 @@ export const writeTool: Tool<WriteArgs> = {
 
     for (let index = 0; index < args.files.length; index += 1) {
       const file = args.files[index]!;
-      const resolved = await resolveInside(ctx.cwd, file.path);
+      const resolved = await resolveInside(ctx.cwd, file.path, ctx.sandbox);
       if (!resolved.ok) return { ok: false, error: resolved.error };
       const target = resolved.path;
       const style = await existingStyle(ctx, target);

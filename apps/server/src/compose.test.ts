@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { capabilityId, type CapabilityGrant } from "@morse/core";
+import { capabilityId, type CapabilityGrant } from "@morse/core/capabilities";
+import { OPEN_POLICY } from "@morse/core/sandbox";
 import { composeServer } from "./compose";
 
 test("the server composition keeps network disabled unless granted", () => {
@@ -13,5 +14,5 @@ test("the server composition keeps network disabled unless granted", () => {
   ];
   const composed = composeServer(grants);
   expect(composed.capabilities.allows(id)).toBe(false);
-  expect(composed.kernel.snapshot().phase).toBe("idle");
+  expect(composed.sandbox).toBe(OPEN_POLICY);
 });

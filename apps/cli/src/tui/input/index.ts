@@ -145,8 +145,6 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
       return state.slash === null ? state : { ...state, slash: null };
     case "toggleReasoning":
       return toggleUi(state, { showReasoning: !state.ui.showReasoning });
-    case "toggleToolCalls":
-      return toggleUi(state, { showToolCalls: !state.ui.showToolCalls });
     case "scroll": {
       const max = renderedCount(state);
       const offset = Math.max(

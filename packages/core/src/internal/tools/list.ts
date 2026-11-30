@@ -27,7 +27,11 @@ export const listTool: Tool<ListArgs> = {
     "List a directory as an indented tree, directories before files. Symlinks and Windows junctions are listed but never followed, so the walk cannot loop. depth caps how many levels below the target are listed (default 3). Entries whose name starts with a dot are skipped unless includeHidden is true.",
   schema: ListArgsSchema,
   async execute(args, ctx) {
-    const resolved = await resolveInside(ctx.cwd, args.path ?? ".");
+    const resolved = await resolveInside(
+      ctx.cwd,
+      args.path ?? ".",
+      ctx.sandbox,
+    );
     if (!resolved.ok) return { ok: false, error: resolved.error };
     const target = resolved.path;
     const depth = args.depth ?? DEFAULT_DEPTH;

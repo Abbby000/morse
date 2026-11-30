@@ -1,48 +1,46 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const root = resolve(import.meta.dir, "..");
-
-const modules: Readonly<Record<string, readonly string[]>> = {
-  "packages/core/src/capabilities": [
-    "ids.ts",
-    "types.ts",
-    "registry.ts",
-    "index.ts",
-  ],
-  "packages/core/src/sandbox": ["types.ts", "policy.ts", "index.ts"],
-  "packages/core/src/skills": [
-    "types.ts",
-    "parse.ts",
-    "registry.ts",
-    "index.ts",
-  ],
-  "packages/core/src/prompt": ["types.ts", "system.ts", "index.ts"],
-  "packages/core/src/context": ["types.ts", "assemble.ts", "index.ts"],
-  "packages/core/src/kernel": ["types.ts", "create-kernel.ts", "index.ts"],
-  "packages/connect/src/model-adapter": ["types.ts", "adapter.ts", "index.ts"],
+type ModuleManifest = {
+  readonly version: number;
+  readonly modules: readonly {
+    readonly directory: string;
+    readonly files: readonly string[];
+  }[];
 };
+
+const root = resolve(import.meta.dir, "..");
+const manifest = JSON.parse(
+  readFileSync(resolve(root, "modules.json"), "utf8"),
+) as ModuleManifest;
+
+if (manifest.version !== 1) {
+  console.error("unsupported module manifest version");
+  process.exit(1);
+}
 
 const banned = new Set(["utils.ts", "helpers.ts", "shared.ts", "common.ts"]);
 const failures: string[] = [];
 
-for (const [relative, required] of Object.entries(modules)) {
-  const directory = resolve(root, relative);
-  for (const name of required) {
+for (const module of manifest.modules) {
+  const directory = resolve(root, module.directory);
+  for (const name of module.files) {
     if (!existsSync(resolve(directory, name))) {
-      failures.push(`${relative}/${name} is missing`);
+      failures.push(`${module.directory}/${name} is missing`);
     }
   }
   for (const entry of readdirSync(directory)) {
-    if (banned.has(entry)) failures.push(`${relative}/${entry} is too generic`);
+    if (banned.has(entry))
+      failures.push(`${module.directory}/${entry} is too generic`);
   }
-  const source = readFileSync(resolve(directory, "index.ts"), "utf8");
-  if (!source.includes("export "))
-    failures.push(`${relative}/index.ts exports nothing`);
+  const index = resolve(directory, "index.ts");
+  if (existsSync(index) && !readFileSync(index, "utf8").includes("export ")) {
+    failures.push(`${module.directory}/index.ts exports nothing`);
+  }
 }
 
 if (failures.length > 0) {
   for (const failure of failures) console.error(failure);
   process.exit(1);
 }
-console.log(`modules ok (${Object.keys(modules).length})`);
+console.log(`modules ok (${manifest.modules.length})`);

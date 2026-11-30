@@ -1,6 +1,7 @@
 import { Box, Text, useWindowSize } from "ink";
 import type { ReactNode } from "react";
-import { formatTokens, GLYPH, truncate } from "@morse/ui";
+import { formatTokens, truncate } from "@morse/ui/format";
+import { GLYPH } from "@morse/ui/glyphs";
 import { useTheme } from "../theme";
 import { hyperlinkLabel } from "../osc";
 import type { AppState } from "../types";

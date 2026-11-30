@@ -1,6 +1,6 @@
 import { PassThrough } from "node:stream";
 import { render } from "ink";
-import { resolveTheme } from "@morse/ui";
+import { resolveTheme } from "@morse/ui/theme";
 import type {
   Agent,
   AgentEvent,

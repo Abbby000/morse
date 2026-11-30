@@ -4,15 +4,15 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 
 ## Package boundaries
 
-| Package                 | Source                        | Imports                                                                                                                       |
-| ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `@morse/ui`             | `packages/ui/src`             | relative only                                                                                                                 |
-| `@morse/connect`        | `packages/connect/src`        | relative, builtins, @morse/core, drizzle-orm, zod                                                                             |
-| `@morse/core`           | `packages/core/src`           | relative, all packages except @morse/ui, @morse/cli, @morse/connect, @morse/adapters-codex, @morse/adapters-local, ink, react |
-| `@morse/cli`            | `apps/cli/src`                | relative, all packages                                                                                                        |
-| `@morse/server`         | `apps/server/src`             | relative, builtins, @morse/core, @morse/connect, @morse/adapters-codex, @morse/adapters-local                                 |
-| `@morse/adapters-codex` | `packages/adapters/codex/src` | relative, builtins, @morse/core                                                                                               |
-| `@morse/adapters-local` | `packages/adapters/local/src` | relative, builtins, @morse/core                                                                                               |
+| Package                 | Source                        | Imports                                                                                                                       | Deep imports denied                                                       |
+| ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `@morse/ui`             | `packages/ui/src`             | relative only                                                                                                                 | none                                                                      |
+| `@morse/connect`        | `packages/connect/src`        | relative, builtins, @morse/core, drizzle-orm, zod                                                                             | none                                                                      |
+| `@morse/core`           | `packages/core/src`           | relative, all packages except @morse/ui, @morse/cli, @morse/connect, @morse/adapters-codex, @morse/adapters-local, ink, react | none                                                                      |
+| `@morse/cli`            | `apps/cli/src`                | relative, all packages                                                                                                        | @morse/core, @morse/connect, @morse/adapters-codex, @morse/adapters-local |
+| `@morse/server`         | `apps/server/src`             | relative, builtins, @morse/core, @morse/connect, @morse/adapters-codex, @morse/adapters-local                                 | none                                                                      |
+| `@morse/adapters-codex` | `packages/adapters/codex/src` | relative, builtins, @morse/core                                                                                               | none                                                                      |
+| `@morse/adapters-local` | `packages/adapters/local/src` | relative, builtins, @morse/core                                                                                               | none                                                                      |
 
 ## Scripts
 

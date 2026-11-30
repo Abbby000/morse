@@ -1,5 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import type { AccountId, CredentialSource } from "@morse/core";
 
 const OAUTH_TOKEN_URL = "https://auth.openai.com/oauth/token";

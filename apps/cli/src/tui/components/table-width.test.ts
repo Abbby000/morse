@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import stringWidth from "string-width";
-import { GLYPH } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
 import { clipCell, fitColumnWidths } from "./table-width";
 
 function width(cells: readonly { readonly text: string }[]): number {

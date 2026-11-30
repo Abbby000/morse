@@ -35,5 +35,5 @@ export const APPROVAL_HINT = `${Math.min(...DIGITS)}-${Math.max(...DIGITS)} pick
 
 export const KEYS_HINT =
   "enter send · alt+enter newline · tab complete · esc dismiss · " +
-  "ctrl+c stop · ctrl+r reasoning · ctrl+t tools · ctrl+p/n history · " +
+  "ctrl+c stop · ctrl+r reasoning · ctrl+p/n history · " +
   "pgup pgdn scroll";

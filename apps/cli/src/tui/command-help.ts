@@ -1,4 +1,4 @@
-import { THEMES } from "@morse/ui";
+import { THEMES } from "@morse/ui/theme";
 
 export type SlashOption = {
   readonly value: string;

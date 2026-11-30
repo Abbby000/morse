@@ -1,4 +1,4 @@
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import type { CredentialSource, ModelInfo, ModelSummary } from "@morse/core";
 import { createTokenSource } from "./auth";
 import { CLIENT_VERSION, CODEX_BASE_URL, defaultAuthFile } from "./config";

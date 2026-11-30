@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { DARK, GLYPH, SPINNER_FRAMES } from "@morse/ui";
+import { DARK } from "@morse/ui/theme";
+import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
 import { renderToString } from "ink";
 import type { ReactNode } from "react";
 import { initialState } from "../state";
@@ -72,19 +73,24 @@ describe("tui glyphs", () => {
     ).toContain(initial.placeholder);
   });
 
-  test("the thinking indicator sits above the composer, not inside it", () => {
+  test("the morsing indicator stays out of the composer", () => {
     const composer = render(
       <Composer state={initialState({ model: "m" }).composer} menu={null} />,
     );
-    expect(composer).not.toContain("thinking");
+    expect(composer).not.toContain("morsing");
 
     const status = render(
-      <RunStatus phase="thinking" startedAt={Date.now()} />,
+      <RunStatus
+        phase="thinking"
+        startedAt={Date.now()}
+        usage={{ inputTokens: 12, outputTokens: 3 }}
+      />,
     );
-    expect(status).toContain("thinking");
+    expect(status).toContain("morsing");
+    expect(status).toContain("15");
   });
 
-  test("the user bubble is a full-width box without the left block glyph", () => {
+  test("the user bubble uses the composer arrow as its left gutter", () => {
     const out = render(
       <TranscriptItemView
         item={{ id: "u1", kind: "user", text: "hello", ts: 0 }}
@@ -92,6 +98,7 @@ describe("tui glyphs", () => {
       />,
     );
     expect(out).toContain("hello");
+    expect(out).toContain(GLYPH.prompt);
     expect(out).not.toContain(GLYPH.block);
   });
 
@@ -108,7 +115,7 @@ describe("tui glyphs", () => {
     ];
     const out = render(<ToolGroupView calls={calls} />);
     expect(out).not.toContain(GLYPH.done);
-    expect(out).toContain("Read 1 file");
+    expect(out).toContain("{read a.ts}");
   });
 
   test("the approval marks the selected choice with the active glyph", () => {

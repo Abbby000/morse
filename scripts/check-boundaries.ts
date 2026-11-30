@@ -4,8 +4,8 @@
  *   bun scripts/check-boundaries.ts
  *
  * The rules come from architecture.json through the generated module. An
- * unknown package fails the gate. The check reads production sources, not
- * tests, because the boundary is about what ships in the package.
+ * unknown package fails the gate. Tests follow the same rules except that a
+ * test may import its own package by name.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -15,6 +15,21 @@ const ROOT = resolve(import.meta.dir, "..");
 
 type Rule = (specifier: string, file: string) => string | null;
 type Import = { specifier: string; line: number };
+
+const SUBPATH_ALLOWLIST = new Set([
+  "@morse/core/capabilities",
+  "@morse/core/compose",
+  "@morse/core/context",
+  "@morse/core/errors",
+  "@morse/core/kernel",
+  "@morse/core/model-selection",
+  "@morse/core/ports",
+  "@morse/core/prompt",
+  "@morse/core/runtime",
+  "@morse/core/sandbox",
+  "@morse/core/skills",
+  "@morse/connect/types",
+]);
 
 const IMPORT_PATTERNS = [
   /\bimport\s+(?:type\s+)?(?:[^"'();]*?\s+from\s+)?["']([^"']+)["']/g,
@@ -42,10 +57,7 @@ function sourceFiles(directory: string): string[] {
     const path = resolve(directory, entry.name);
     if (entry.isDirectory()) {
       files.push(...sourceFiles(path));
-    } else if (
-      /\.(ts|tsx)$/.test(entry.name) &&
-      !/\.test\.(ts|tsx)$/.test(entry.name)
-    ) {
+    } else if (/\.(ts|tsx)$/.test(entry.name)) {
       files.push(path);
     }
   }
@@ -63,23 +75,29 @@ function leaves(specifier: string, file: string, base: string): string | null {
   return `relative import "${specifier}" leaves ${relative(ROOT, base).replace(/\\/g, "/")}`;
 }
 
-function ruleFor(rule: BoundaryRule, root: string): Rule {
+function ruleFor(rule: BoundaryRule, root: string, isTest = false): Rule {
   const base = resolve(root, rule.relativeBase);
   return (specifier, file) => {
     if (specifier.startsWith(".")) return leaves(specifier, file, base);
+    for (const name of rule.allow.deepImportDenied) {
+      if (!specifier.startsWith(`${name}/`)) continue;
+      if (SUBPATH_ALLOWLIST.has(specifier)) continue;
+      return `${rule.name} may not deep import "${specifier}", use the package entry`;
+    }
+    if (
+      isTest &&
+      (/^(node|bun):/.test(specifier) || specifier.startsWith("@morse/"))
+    ) {
+      return null;
+    }
     for (const name of rule.deny) {
       if (isPackage(specifier, name)) {
         return `${rule.name} may not import "${specifier}"`;
       }
     }
-    for (const name of rule.allow.deepImportDenied) {
-      if (specifier.startsWith(`${name}/`)) {
-        return `${rule.name} may not deep import "${specifier}", use the package entry`;
-      }
-    }
     if (rule.allow.builtins && /^(node|bun):/.test(specifier)) return null;
     if (
-      rule.allow.self &&
+      (rule.allow.self || isTest) &&
       (specifier === rule.name || specifier.startsWith(`${rule.name}/`))
     ) {
       return null;
@@ -148,6 +166,7 @@ export function checkBoundaries(root = ROOT): string[] {
     }
 
     const rule = ruleFor(config, root);
+    const testRule = ruleFor(config, root, true);
     const src = resolve(root, config.src);
     let files: string[];
     try {
@@ -161,8 +180,9 @@ export function checkBoundaries(root = ROOT): string[] {
 
     for (const file of files) {
       const source = readFileSync(file, "utf8");
+      const isTest = /\.test\.(ts|tsx)$/.test(file);
       for (const { specifier, line } of importsOf(source)) {
-        const problem = rule(specifier, file);
+        const problem = (isTest ? testRule : rule)(specifier, file);
         if (problem) {
           const path = relative(root, file).replace(/\\/g, "/");
           violations.push(`${path}:${line}: ${problem}`);

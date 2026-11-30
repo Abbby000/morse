@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import type {
   HistoryItem,
   ToolCall,

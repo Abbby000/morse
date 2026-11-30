@@ -29,7 +29,7 @@ export const TOOL_SPECS: Readonly<Record<ToolIntent, ToolSpec>> = Object.freeze(
     },
     search: {
       intent: "search",
-      presentation: "quiet",
+      presentation: "detail",
       present: "Searching",
       past: "Searched",
       noun: ["pattern", "patterns"],

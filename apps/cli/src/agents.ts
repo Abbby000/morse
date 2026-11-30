@@ -22,6 +22,7 @@ import {
 import type { SessionStore } from "@morse/core";
 import {
   connectDeps,
+  stableConnectDeps,
   type ConnectManager,
   type RemoteDeps,
 } from "@morse/connect";
@@ -38,8 +39,12 @@ type Options = {
 };
 
 export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
+  const stable =
+    options.connect === undefined
+      ? undefined
+      : stableConnectDeps(options.connect);
   const remote: RemoteDeps | undefined =
-    options.remote ?? connectDeps(options.connect);
+    options.remote ?? stable ?? connectDeps(options.connect);
   const credentials =
     remote?.credentials ??
     createTokenSource(options.authFile ?? defaultAuthFile());
@@ -55,7 +60,7 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
       list: () => fetchModels(credentials, options.baseUrl),
     },
     fs: nodeFileSystem(),
-    shell: spawnCommandRunner(),
+    shell: spawnCommandRunner(composition.sandbox),
     shellKind: resolveShell(),
     approval: {
       approve: (request) =>
@@ -66,6 +71,7 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
     },
     tools,
     capabilities: composition.capabilities,
+    sandbox: composition.sandbox,
     instructions: runtime.instructions,
     sessionStore: options.sessionStore,
   };

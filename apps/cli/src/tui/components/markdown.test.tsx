@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "ink";
 import stringWidth from "string-width";
-import { GLYPH } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
 import { Markdown } from "./markdown";
 
 function render(text: string): string {
@@ -70,6 +70,41 @@ describe("markdown rendering", () => {
       expect([...row].every((ch) => ch === GLYPH.rule)).toBe(true);
       expect(stringWidth(row)).toBeLessThanOrEqual(3);
     }
+  });
+
+  test("completed markdown separates blocks", () => {
+    const out = plain(
+      render("# Heading\n\nFirst paragraph\n\n- alpha\n- beta"),
+    );
+    const rows = out
+      .split("\n")
+      .filter((row, index) => index > 0 || row !== "");
+    expect(rows[0]).toBe("Heading");
+    expect(rows[1]?.trim()).toBe("");
+    expect(rows[2]).toBe("First paragraph");
+    expect(rows[3]?.trim()).toBe("");
+    expect(rows[4]).toBe(`${GLYPH.separator} alpha`);
+  });
+
+  test("streaming keeps one blank row between blocks", () => {
+    const out = plain(
+      renderToString(
+        <Markdown
+          text={"# Heading\n\nFirst paragraph\n\n- alpha\n- beta"}
+          streaming
+        />,
+        { columns: 100 },
+      ),
+    );
+    const rows = out
+      .split("\n")
+      .filter((row, index) => index > 0 || row !== "");
+    expect(rows[0]).toBe("Heading");
+    expect(rows[1]?.trim()).toBe("");
+    expect(rows[2]).toBe("First paragraph");
+    expect(rows[3]?.trim()).toBe("");
+    expect(rows[4]).toBe(`${GLYPH.separator} alpha`);
+    expect(rows[5]).toBe(`${GLYPH.separator} beta`);
   });
 
   test("streaming lines do not print raw block markers", () => {

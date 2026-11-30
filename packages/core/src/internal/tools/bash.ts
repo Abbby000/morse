@@ -31,6 +31,7 @@ export const bashTool: Tool<BashArgs> = {
       shell: ctx.shell,
       cwd: ctx.cwd,
       signal: ctx.signal,
+      policy: ctx.sandbox,
     });
   },
 };

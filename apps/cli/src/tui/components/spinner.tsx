@@ -1,6 +1,7 @@
 import { Text, useAnimation } from "ink";
 import type { ReactNode } from "react";
-import { GLYPH, SPINNER_FRAMES, toneColor, type Tone } from "@morse/ui";
+import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
+import { toneColor, type Tone } from "@morse/ui/tones";
 import { useTheme } from "../theme";
 
 /** The glyph a frame draws. An idle spinner never reads the frame. */

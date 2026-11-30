@@ -5,7 +5,7 @@ import type {
   ToolResult,
   Usage,
 } from "@morse/core";
-import type { ThemeMode } from "@morse/ui";
+import type { ThemeMode } from "@morse/ui/theme";
 import type {
   ConnectModelView,
   ConnectProviderView,
@@ -169,7 +169,6 @@ export type UiIntent =
   | { readonly kind: "clear" }
   | { readonly kind: "dismissSlash" }
   | { readonly kind: "toggleReasoning" }
-  | { readonly kind: "toggleToolCalls" }
   | { readonly kind: "scroll"; readonly direction: -1 | 1 }
   | { readonly kind: "interrupt" }
   | { readonly kind: "complete" }
@@ -192,6 +191,7 @@ export type ComposerState = {
 export type RunState = {
   phase: RunPhase;
   startedAt: number;
+  durationMs?: number;
   activeToolId?: string;
   usage: Usage;
   turns: number;
@@ -200,7 +200,6 @@ export type RunState = {
 
 export type UiState = {
   showReasoning: boolean;
-  showToolCalls: boolean;
   theme: ThemeMode | "auto";
   lastInterruptAt: number | null;
 };

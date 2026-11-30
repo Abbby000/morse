@@ -24,7 +24,7 @@ export const readTool: Tool<ReadArgs> = {
     "Read a text file and return it with line numbers, one line per row, formatted as `   12| the line text`. The line number is the stable anchor for edit. Relative paths resolve against the working directory. Binary files are refused instead of dumped as bytes. Use offset and limit to page through a large file.",
   schema: ReadArgsSchema,
   async execute(args, ctx) {
-    const resolved = await resolveInside(ctx.cwd, args.path);
+    const resolved = await resolveInside(ctx.cwd, args.path, ctx.sandbox);
     if (!resolved.ok) return { ok: false, error: resolved.error };
     const target = resolved.path;
 

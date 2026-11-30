@@ -1,6 +1,7 @@
 import { Box, Text } from "ink";
 import type { ReactNode } from "react";
-import { GLYPH, formatDuration, formatTokens } from "@morse/ui";
+import { GLYPH } from "@morse/ui/glyphs";
+import { formatDuration, formatTokens } from "@morse/ui/format";
 import { useTheme } from "../theme";
 import type { TranscriptItem } from "../types";
 import { Markdown } from "./markdown";
@@ -9,11 +10,9 @@ import { ToolGroupView } from "./tool-group";
 export function TranscriptItemView({
   item,
   reasoning,
-  showToolCalls = false,
 }: {
   item: TranscriptItem;
   reasoning: boolean;
-  showToolCalls?: boolean;
 }): ReactNode {
   switch (item.kind) {
     case "user":
@@ -27,7 +26,7 @@ export function TranscriptItemView({
     case "reasoning":
       return reasoning ? <ReasoningView text={item.text} /> : null;
     case "tool_group":
-      return <ToolGroupView calls={item.calls} expanded={showToolCalls} />;
+      return <ToolGroupView calls={item.calls} />;
     case "system":
       return <SystemLine variant={item.variant} text={item.text} />;
     case "run_summary":
@@ -64,18 +63,22 @@ export function RunSummaryLine({
 function UserBubble({ text }: { text: string }): ReactNode {
   const theme = useTheme();
   const lines = text.split("\n");
+  const gutter = `${GLYPH.prompt} `;
+  const indent = " ".repeat(gutter.length);
   return (
-    <Box flexDirection="column" marginTop={1} paddingX={1}>
+    <Box flexDirection="column" marginTop={1} width="100%">
       {lines.map((line, index) => (
-        <Box
-          key={index}
-          width="100%"
-          backgroundColor={theme.color.userBubbleBg.hex}
-        >
-          <Text color={theme.color.userBubbleText.hex}>
-            {" "}
-            {line === "" ? " " : line}{" "}
-          </Text>
+        <Box key={index} flexDirection="row" width="100%" paddingRight={1}>
+          <Box width={gutter.length} flexShrink={0}>
+            <Text color={theme.color.accent.hex}>
+              {index === 0 ? gutter : indent}
+            </Text>
+          </Box>
+          <Box flexGrow={1} backgroundColor={theme.color.userBubbleBg.hex}>
+            <Text color={theme.color.userBubbleText.hex}>
+              {line === "" ? " " : line}{" "}
+            </Text>
+          </Box>
         </Box>
       ))}
     </Box>

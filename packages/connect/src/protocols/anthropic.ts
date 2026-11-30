@@ -1,4 +1,4 @@
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/core/errors";
 import type { HistoryItem, ToolSchema, TurnOutput, Usage } from "@morse/core";
 import type { DiscoveredModel } from "../domain";
 import {

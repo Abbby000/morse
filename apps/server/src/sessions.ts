@@ -27,6 +27,9 @@ export function createServerSessions(
   runtime: CoreRuntime,
 ): ServerSessions {
   const sessions = new Map<string, SessionEntry>();
+  const serverComposition = composeServer(
+    serverToolGrants(runtime.tools.map((tool) => tool.name)),
+  );
 
   async function restoreSessions(): Promise<void> {
     if (config.sessionDir === undefined) return;
@@ -138,7 +141,7 @@ export function createServerSessions(
         credentials: config.remote.credentials,
         models: config.remote.models,
         fs: nodeFileSystem(),
-        shell: spawnCommandRunner(),
+        shell: spawnCommandRunner(serverComposition.sandbox),
         shellKind: resolveShell(),
         approval: {
           approve: (request) =>
@@ -148,9 +151,8 @@ export function createServerSessions(
             }),
         },
         tools: runtime.tools,
-        capabilities: composeServer(
-          serverToolGrants(runtime.tools.map((tool) => tool.name)),
-        ).capabilities,
+        capabilities: serverComposition.capabilities,
+        sandbox: serverComposition.sandbox,
         instructions: runtime.instructions,
         sessionStore,
       },

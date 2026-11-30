@@ -105,6 +105,7 @@ export interface ConnectManager {
   readonly sessionStore: () => SessionStore;
   readonly decisionStore: () => DecisionStore;
   readonly definitionFor: (providerId: string) => ProviderDefinition;
+  readonly stableProvider: () => import("./model-adapter").StableProvider;
   readonly addKey: (input: {
     provider: string;
     secret: string;

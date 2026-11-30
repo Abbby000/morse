@@ -1,0 +1,65 @@
+---
+name: commit-messages
+description: Rules for writing git commit messages in this repo. Use when staging, committing, amending, or drafting commit text.
+---
+
+# Commit messages
+
+Write commit messages that name the change and its effect. A reader should know what changed without opening the diff.
+
+## Subject
+
+- Use an imperative verb: `Add`, `Fix`, `Remove`, `Refactor`, `Move`, `Rename`, `Stream`.
+- Name the affected area or behavior: `Stream OpenCode prompt turns through event SSE`.
+- Say what changed, not how much work it felt like.
+- Keep the subject specific and short enough to scan in `git log --oneline`.
+
+## Body
+
+- Add a body when the reason, constraint, or tradeoff is not obvious from the subject.
+- Explain what changed for users or maintainers, and why the change took this shape.
+- Mention verification only when it matters to the change, such as a manual check or a known gap.
+
+## Split large changes
+
+- Split a large change set into small commits that are easy to verify and review.
+- Make each commit stand on its own. It should pass the relevant checks and leave the repo in a working state.
+- Group files by purpose. Keep files that must change together in the same commit so the split does not create broken or unreasonable intermediate states.
+- Leave changes that do not belong with the current commit in the worktree. Do not stage them just to empty the worktree.
+- Give those changes their own commit when they can stand alone.
+- Combine leftover changes in one commit only when they form one verifiable unit and cannot be isolated without breaking checks or losing shared context.
+- Write a modular subject for each commit. Each message should describe that commit's scope, not the entire work queue.
+
+## Do not
+
+- Do not write vague subjects: `Update files`, `Misc fixes`, `Stuff`, `WIP cleanup`.
+- Do not dump counts or brag: `Add 50 feature blah bah blha stuff`.
+- Do not list every file. The diff already does that.
+- Do not hide unrelated changes behind one generic message. Split the commit or describe the actual shared purpose.
+- Do not fold incompatible work into the current commit to clean the worktree.
+- Do not claim tests or verification you did not run.
+
+## Examples
+
+Bad:
+
+- `Add 50 feature blah bah blha stuff`
+- `Update code`
+- `Fix bugs and misc stuff`
+
+Good:
+
+- `Add Codex and OpenCode models to composer catalog`
+- `Stream OpenCode prompt turns through event SSE`
+- `Keep Codex selection when connect key is chosen`
+
+Good with body:
+
+```text
+Stream OpenCode prompt turns through event SSE
+
+Use /api/session/{id}/prompt with /api/event for tool-less turns so text
+and reasoning deltas reach the TUI as they arrive. Keep /generate for
+tool turns because the prompt path does not expose parseable morse tool
+calls.
+```

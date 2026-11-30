@@ -22,7 +22,7 @@ export type ToolGroup<T extends ToolCallView = ToolCallView> = {
   readonly running: boolean;
 };
 
-export const MAX_GROUP_DETAIL_LINES = 6;
+export const MAX_GROUP_DETAIL_LINES = 12;
 
 /** Collapses consecutive calls that share an intent. Order is preserved. */
 export function groupToolCalls<T extends ToolCallView>(

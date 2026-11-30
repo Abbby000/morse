@@ -274,14 +274,15 @@ describe("tool detail", () => {
     ]);
   });
 
-  test("a shell call shows the tail of its output", () => {
+  test("a shell call shows up to three output lines", () => {
     expect(
       toolDetailLines(
         call("bash", {
-          result: { ok: true, output: "one\ntwo\nthree" },
+          result: { ok: true, output: "one\ntwo\nthree\nfour" },
         }),
       ),
     ).toEqual([
+      { text: "one", tone: "muted" },
       { text: "two", tone: "muted" },
       { text: "three", tone: "muted" },
     ]);
@@ -297,13 +298,24 @@ describe("tool detail", () => {
     ).toEqual({ text: "exit code: 1", tone: "danger" });
   });
 
-  test("a write with no message counts its files", () => {
+  test("a write shows up to five content lines", () => {
     expect(
       toolDetailLines({
-        ...call("write", { result: { ok: true, output: "" } }),
-        info: { name: "write", args: { files: [{}, {}] } },
+        ...call("write", {
+          result: { ok: true, output: "wrote 1 file: a.md" },
+        }),
+        info: {
+          name: "write",
+          args: { files: [{ path: "a.md", content: "1\n2\n3\n4\n5\n6" }] },
+        },
       }),
-    ).toEqual([{ text: "wrote 2 files", tone: "muted" }]);
+    ).toEqual([
+      { text: "1", tone: "muted" },
+      { text: "2", tone: "muted" },
+      { text: "3", tone: "muted" },
+      { text: "4", tone: "muted" },
+      { text: "5", tone: "muted" },
+    ]);
   });
 
   test("a group spends one shared detail budget and reports the rest", () => {
@@ -311,8 +323,8 @@ describe("tool detail", () => {
       call("bash", { result: { ok: true, output: "a\nb\nc\nd" } }),
       call("bash", { result: { ok: true, output: "e\nf\ng\nh" } }),
     ])[0]!;
-    const { details, hidden } = groupDetails(group, { perCall: 2, total: 3 });
+    const { details, hidden } = groupDetails(group, { perCall: 3, total: 3 });
     expect(details.flatMap((detail) => detail.lines)).toHaveLength(3);
-    expect(hidden).toBe(1);
+    expect(hidden).toBe(3);
   });
 });
