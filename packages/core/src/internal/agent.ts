@@ -99,7 +99,9 @@ export function createAgent(config: AgentConfig): Agent {
     instructions = `${deps.instructions(shell)}${addendum}`;
   }
 
-  async function saveCheckpoint(): Promise<SessionCheckpointRef | null> {
+  async function saveCheckpoint(
+    onError?: (error: string) => void,
+  ): Promise<SessionCheckpointRef | null> {
     const store = deps.sessionStore;
     if (store === undefined) return null;
     const checkpoint = {
@@ -116,7 +118,10 @@ export function createAgent(config: AgentConfig): Agent {
       .then(async () => {
         ref = await store.save(checkpoint);
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        onError?.(message);
+      });
     await pendingSave;
     return ref;
   }
@@ -377,7 +382,7 @@ export function createAgent(config: AgentConfig): Agent {
       } finally {
         running = false;
         if (signal.aborted || history.length > 0) {
-          await saveCheckpoint().catch(() => null);
+          await saveCheckpoint((error) => journal.checkpointFailed(error));
         }
       }
     },

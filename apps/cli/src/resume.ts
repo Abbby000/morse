@@ -203,6 +203,7 @@ export function parseRecording(text: string, source = "recording"): Recording {
       case "run_start":
       case "usage":
       case "compaction":
+      case "checkpoint_failed":
         break;
       case "run_complete": {
         flushText();

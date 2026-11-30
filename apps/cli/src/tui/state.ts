@@ -195,13 +195,6 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
       const next = appendStream(state, "reasoning", event.text);
       return { ...next, run: { ...next.run, phase: "thinking" } };
     }
-    case "assistant_reset":
-      return {
-        ...state,
-        live: state.live.filter(
-          (item) => item.kind !== "assistant" && item.kind !== "reasoning",
-        ),
-      };
     case "assistant_text_delta": {
       const next = appendStream(state, "assistant", event.text);
       return { ...next, run: { ...next.run, phase: "streaming" } };
@@ -268,6 +261,14 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
           },
         ),
       };
+    case "checkpoint_failed":
+      return appendSettled(state, {
+        id: id(),
+        kind: "system",
+        variant: "warn",
+        text: `Checkpoint failed: ${event.error}`,
+        ts: Date.now(),
+      });
     case "run_complete": {
       const finalized = finalizeStreaming(state);
       const summaryUsage =

@@ -54,6 +54,7 @@ test("journal methods emit the domain event shape", () => {
   journal.runStart();
   journal.usage({ inputTokens: 1, outputTokens: 2 });
   journal.compaction(3);
+  journal.checkpointFailed("disk full");
   journal.toolCall({ name: "read", args: { path: "a" } });
   journal.toolResult(
     { name: "read", args: { path: "a" } },
@@ -72,6 +73,7 @@ test("journal methods emit the domain event shape", () => {
     "run_start",
     "usage",
     "compaction",
+    "checkpoint_failed",
     "tool_call",
     "tool_result",
     "run_complete",

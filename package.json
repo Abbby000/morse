@@ -19,6 +19,7 @@
     "build": "bun build --compile apps/cli/src/main.ts --outfile dist/morse.exe",
     "dup": "jscpd",
     "boundaries": "bun scripts/check-boundaries.ts",
+    "modules": "bun scripts/check-modules.ts",
     "verify-connect": "bun scripts/verify-connect.ts",
     "verify-opencode": "bun scripts/verify-opencode.ts"
   },

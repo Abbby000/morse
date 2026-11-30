@@ -105,6 +105,7 @@ export type AgentEvent =
   | { type: "tool_result"; call: ToolCallInfo; result: ToolResult }
   | { type: "usage"; usage: Usage }
   | { type: "compaction"; removed: number }
+  | { type: "checkpoint_failed"; error: string }
   | {
       type: "run_complete";
       stopReason: StopReason;

@@ -699,6 +699,50 @@ test("a checkpoint stores the resolved working directory", async () => {
   expect(saved[0]?.cwd).toBe(process.cwd());
 });
 
+test("a checkpoint failure is reported without failing the run", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const sessionStore: SessionStore = {
+    save: async () => {
+      throw new Error("disk full");
+    },
+    load: async () => null,
+  };
+  const model: ModelProvider = {
+    async streamTurn() {
+      return {
+        text: "ok",
+        calls: [],
+        continuation: [],
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+      sessionStore,
+    }),
+  });
+
+  const events: AgentEvent[] = [];
+  const result = await agent.run("hello", {
+    onEvent: (event) => events.push(event),
+  });
+  expect(result.text).toBe("ok");
+  expect(
+    events.some(
+      (event) =>
+        event.type === "checkpoint_failed" && event.error === "disk full",
+    ),
+  ).toBe(true);
+});
+
 test("a run that hits the turn limit still returns the last answer", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   await writeFile(join(workspace, "note.txt"), "hello\n");

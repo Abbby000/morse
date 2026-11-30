@@ -19,6 +19,7 @@ export type RunJournal = {
   runStart(): void;
   usage(usage: Usage): void;
   compaction(removed: number): void;
+  checkpointFailed(error: string): void;
   toolCall(call: ToolCallInfo): void;
   toolResult(call: ToolCallInfo, result: ToolResult): void;
   runComplete(detail: RunCompleteDetail): void;
@@ -50,6 +51,9 @@ export function createRunJournal(sink: EventSink | undefined): RunJournal {
     },
     compaction(removed) {
       emit({ type: "compaction", removed });
+    },
+    checkpointFailed(error) {
+      emit({ type: "checkpoint_failed", error });
     },
     toolCall(call) {
       emit({ type: "tool_call", call });

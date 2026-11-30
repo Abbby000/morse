@@ -34,6 +34,17 @@ describe("tui reducer", () => {
     ]);
   });
 
+  test("a checkpoint failure is shown as a warning", () => {
+    const state = apply([{ type: "checkpoint_failed", error: "disk full" }]);
+    expect(state.settled).toContainEqual(
+      expect.objectContaining({
+        kind: "system",
+        variant: "warn",
+        text: "Checkpoint failed: disk full",
+      }),
+    );
+  });
+
   test("an assistant reset discards a failed stream before the retry", () => {
     const state = apply([
       { type: "reasoning_delta", text: "old thought" },

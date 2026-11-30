@@ -59,12 +59,16 @@ export function render(event: AgentEvent): void {
     case "usage":
       session.turns += 1;
       break;
-    case "assistant_reset":
-      break;
     case "compaction":
       flushPending(true);
       write(
         `${style.dim(`  ${FRAME} ${BRANCH}  compacted ${event.removed} older items`)}\n`,
+      );
+      break;
+    case "checkpoint_failed":
+      flushPending(true);
+      write(
+        `${style.dim(`  ${FRAME} ${BRANCH}  checkpoint failed: ${event.error}`)}\n`,
       );
       break;
     case "run_complete":

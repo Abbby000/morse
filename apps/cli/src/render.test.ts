@@ -95,6 +95,11 @@ test("an assistant reset discards a partial answer before the retry", () => {
   expect(output).not.toContain("partial");
 });
 
+test("a checkpoint failure is visible", () => {
+  const output = capture([{ type: "checkpoint_failed", error: "disk full" }]);
+  expect(output).toContain("checkpoint failed: disk full");
+});
+
 test("reasoning is hidden unless it is asked for", () => {
   setReasoningVisible(false);
   const hidden = capture([

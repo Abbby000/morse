@@ -4,6 +4,7 @@ import type { Interface } from "node:readline/promises";
 import { readFile } from "node:fs/promises";
 import { stdin, stdout } from "node:process";
 import {
+  assembleContext,
   createAgent,
   createCoreRuntime,
   startCoreRuntimeReload,
@@ -17,6 +18,7 @@ import {
   createDecisionTools,
   trackDecisionSession,
   withDecisionContext,
+  type DecisionStore,
 } from "@morse/connect";
 import { parseArgs } from "./args";
 import { usageText } from "./usage";
@@ -165,6 +167,19 @@ function selectedModel(): string | undefined {
   );
 }
 
+function assembledDecisionContext(
+  store: DecisionStore,
+  cwd: string,
+): string | undefined {
+  const text = store.context({ scope: { kind: "repo", value: cwd } });
+  if (text === "") return undefined;
+  const assembled = assembleContext(
+    [{ id: "decisions", source: "decision", text, priority: 10 }],
+    512,
+  );
+  return assembled.text === "" ? undefined : assembled.text;
+}
+
 function selectedEffort(): string | undefined {
   const selection = connect.agentSelection();
   return options.effort ?? selection.effort ?? undefined;
@@ -186,13 +201,7 @@ function buildAgent(
       model: selectedModel(),
       reasoning: selectedEffort() ? { effort: selectedEffort() } : undefined,
       maxTurns: options.maxTurns,
-      extraInstructions:
-        decisionStore.context({
-          scope: {
-            kind: "repo",
-            value: cwd,
-          },
-        }) || undefined,
+      extraInstructions: assembledDecisionContext(decisionStore, cwd),
       deps: createAgentDeps(
         {
           approve,
