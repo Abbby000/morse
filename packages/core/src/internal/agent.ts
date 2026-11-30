@@ -1,3 +1,4 @@
+import { createKernel, type KernelState } from "../kernel";
 import {
   createContextTracker,
   digest,
@@ -50,6 +51,8 @@ export type Agent = {
   restore(id?: string): Promise<boolean>;
   /** List saved checkpoints, newest first. */
   listCheckpoints(): Promise<readonly SessionCheckpointRef[]>;
+  /** Current kernel phase for hosts that show run state. */
+  kernelState(): KernelState;
 };
 
 const DEFAULT_MAX_TURNS = 200;
@@ -206,6 +209,7 @@ export function createAgent(config: AgentConfig): Agent {
       fs: deps.fs,
       runner: deps.shell,
       capabilities: deps.capabilities,
+      sandbox: deps.sandbox,
     };
     return runToolIn(deps.tools, call.name, call.args, context);
   }

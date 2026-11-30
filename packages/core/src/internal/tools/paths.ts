@@ -1,5 +1,7 @@
 import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { checkPath } from "../../sandbox";
+import type { SandboxPolicy } from "../../sandbox";
 
 /**
  * A path that is safe to touch: lexically inside the working directory and,
@@ -14,7 +16,17 @@ const CASE_INSENSITIVE = process.platform === "win32";
 export async function resolveInside(
   cwd: string,
   requested: string,
+  policy?: SandboxPolicy,
 ): Promise<PathResolution> {
+  if (policy !== undefined) {
+    const check = checkPath(policy, cwd, requested);
+    if (!check.allowed) {
+      return {
+        ok: false,
+        error: check.reason ?? "path is outside the sandbox",
+      };
+    }
+  }
   if (requested.trim() === "") {
     return {
       ok: false,

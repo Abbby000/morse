@@ -179,8 +179,10 @@ function startQuotaOpenAiFake(): Fake {
 function startOpenCodeServerFake(
   password: string,
   generatedText: string,
+  options: { readonly promptText?: string } = {},
 ): Fake {
   const seen: SeenRequest[] = [];
+  const encoder = new TextEncoder();
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -215,6 +217,48 @@ function startOpenCodeServerFake(
       if (parsed.pathname === "/api/session/ses_test/model") {
         return new Response(null, { status: 204 });
       }
+      if (parsed.pathname === "/api/event") {
+        let timer: ReturnType<typeof setInterval> | undefined;
+        let sent = false;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              timer = setInterval(() => {
+                controller.enqueue(encoder.encode(": ping\n\n"));
+              }, 20);
+              setTimeout(() => {
+                if (sent) return;
+                sent = true;
+                const text = options.promptText ?? "streamed answer";
+                controller.enqueue(
+                  encoder.encode(
+                    `event: session.text.delta\ndata: ${JSON.stringify({
+                      type: "session.text.delta",
+                      data: { sessionID: "ses_test", delta: text },
+                    })}\n\n`,
+                  ),
+                );
+                controller.enqueue(
+                  encoder.encode(
+                    `event: session.execution.succeeded\ndata: ${JSON.stringify(
+                      {
+                        type: "session.execution.succeeded",
+                        data: { sessionID: "ses_test" },
+                      },
+                    )}\n\n`,
+                  ),
+                );
+                if (timer !== undefined) clearInterval(timer);
+                controller.close();
+              }, 30);
+            },
+            cancel() {
+              if (timer !== undefined) clearInterval(timer);
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }
       if (parsed.pathname === "/api/session/ses_test/generate") {
         return Response.json({
           data: {
@@ -223,6 +267,9 @@ function startOpenCodeServerFake(
             cost: 0,
           },
         });
+      }
+      if (parsed.pathname === "/api/session/ses_test/prompt") {
+        return Response.json({ data: { id: "msg_1" } });
       }
       return new Response("not found", { status: 404 });
     },

@@ -16,6 +16,7 @@ import {
   isRecord,
   linkSignal,
   numberOr,
+  parseSse,
   stringOf,
   toolCallFrom,
 } from "./shared";
@@ -30,6 +31,11 @@ type OpenCodeServerConfig = {
   readonly password: string;
 };
 
+type SseEvent = {
+  readonly event: string;
+  readonly data: string;
+};
+
 type LocalModel = {
   readonly externalId: string;
   readonly displayName: string;
@@ -41,6 +47,11 @@ function localProvider(provider: ProviderDefinition): ProviderDefinition {
   return { ...provider, baseUrl: "" };
 }
 
+function authHeaders(config: OpenCodeServerConfig): HeadersInit {
+  return {
+    authorization: `Basic ${Buffer.from(`opencode:${config.password}`).toString("base64")}`,
+  };
+}
 function urlOf(baseUrl: string, path: string): string {
   return `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 }
@@ -136,7 +147,7 @@ async function requestJson(
       headers: {
         "content-type": "application/json",
         accept: "application/json",
-        authorization: `Basic ${Buffer.from(`opencode:${config.password}`).toString("base64")}`,
+        ...authHeaders(config),
         ...init.headers,
       },
       signal,
@@ -239,6 +250,14 @@ function historyText(history: readonly HistoryItem[]): string {
 
 function turnPrompt(input: RoutedTurnRequest): string {
   const tools: readonly ToolSchema[] = input.request.tools;
+  if (tools.length === 0) {
+    return [
+      input.request.instructions,
+      "",
+      "Conversation:",
+      historyText(input.request.history),
+    ].join("\n");
+  }
   return [
     input.request.instructions,
     "",
@@ -297,7 +316,214 @@ function decodeTurn(
   return { text, calls };
 }
 
-async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
+async function openEventStream(
+  config: OpenCodeServerConfig,
+  signal: AbortSignal,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(urlOf(config.baseUrl, "/api/event"), {
+      headers: { accept: "text/event-stream", ...authHeaders(config) },
+      signal,
+    });
+  } catch (cause) {
+    if (signal.aborted) {
+      throw new MorseError("cancelled", "OpenCode request aborted");
+    }
+    throw new MorseError(
+      "network",
+      `could not reach the OpenCode server: ${String(cause)}`,
+    );
+  }
+  if (!response.ok) {
+    throw new MorseError(
+      "provider",
+      `OpenCode event stream failed (${response.status})`,
+    );
+  }
+  if (response.body === null) {
+    throw new MorseError("provider", "OpenCode event stream returned no body");
+  }
+  return response;
+}
+
+async function* parseEventSse(
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<SseEvent> {
+  let event = "message";
+  let data: string[] = [];
+  for await (const raw of parseSse(body)) {
+    const chunk = raw.replaceAll("\r\n", "\n");
+    for (const line of chunk.split("\n")) {
+      if (line.startsWith("event:")) {
+        event = line.slice(6).trim();
+        continue;
+      }
+      if (line.startsWith("data:")) {
+        const value = line.slice(5);
+        data.push(value.startsWith(" ") ? value.slice(1) : value);
+      }
+    }
+    if (data.length > 0) {
+      yield { event, data: data.join("\n") };
+      event = "message";
+      data = [];
+    }
+  }
+}
+
+function decodeEvent(data: string): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(data);
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function structuredErrorMessage(value: unknown): string {
+  if (!isRecord(value)) return "OpenCode session failed";
+  const detail = isRecord(value["data"]) ? value["data"] : {};
+  const message = stringOf(detail, "message") ?? stringOf(value, "message");
+  return message === undefined || message === ""
+    ? "OpenCode session failed"
+    : message;
+}
+
+async function streamPromptTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
+  const scoped = localProvider(input.provider);
+  const config: OpenCodeServerConfig = {
+    baseUrl: serverBaseUrl(scoped),
+    password: servicePassword(scoped, input.secret),
+  };
+  const request = input.request;
+  const linked = linkSignal(request.signal, request.stallMs ?? 120_000);
+  linked.reset();
+
+  try {
+    const created = await requestJson(
+      scoped,
+      urlOf(config.baseUrl, "/api/session"),
+      config,
+      linked.signal,
+      {
+        method: "POST",
+        body: JSON.stringify({ title: `morse ${request.cacheKey}` }),
+      },
+    );
+    if (!isRecord(created) || !isRecord(created["data"])) {
+      throw new MorseError(
+        "provider",
+        "OpenCode server did not create a session",
+      );
+    }
+    const sessionId = stringOf(created["data"], "id");
+    if (sessionId === undefined || sessionId === "") {
+      throw new MorseError(
+        "provider",
+        "OpenCode server returned no session id",
+      );
+    }
+    const sessionPath = `/api/session/${encodeURIComponent(sessionId)}`;
+    await requestJson(
+      scoped,
+      urlOf(config.baseUrl, `${sessionPath}/model`),
+      config,
+      linked.signal,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          model: { providerID: "opencode", id: input.externalId },
+        }),
+      },
+    );
+
+    const eventResponse = await openEventStream(config, linked.signal);
+    let text = "";
+    let usage: Usage = { inputTokens: 0, outputTokens: 0 };
+    let failed: MorseError | undefined;
+    const events = (async () => {
+      for await (const frame of parseEventSse(
+        eventResponse.body as ReadableStream<Uint8Array>,
+      )) {
+        linked.reset();
+        const event = decodeEvent(frame.data);
+        if (event === undefined) continue;
+        const type = stringOf(event, "type") ?? frame.event;
+        const data = isRecord(event["data"]) ? event["data"] : {};
+        const eventSession = stringOf(data, "sessionID");
+        if (eventSession !== undefined && eventSession !== sessionId) continue;
+        if (type === "session.text.delta") {
+          const delta = stringOf(data, "delta") ?? "";
+          if (delta !== "") {
+            text += delta;
+            request.onDelta({ kind: "text", text: delta });
+          }
+          continue;
+        }
+        if (type === "session.reasoning.delta") {
+          const delta = stringOf(data, "delta") ?? "";
+          if (delta !== "") request.onDelta({ kind: "reasoning", text: delta });
+          continue;
+        }
+        if (type === "session.step.ended") {
+          const tokens = isRecord(data["tokens"]) ? data["tokens"] : {};
+          usage = {
+            inputTokens: numberOr(tokens, "input", usage.inputTokens),
+            outputTokens: numberOr(tokens, "output", usage.outputTokens),
+          };
+          continue;
+        }
+        if (type === "session.execution.failed") {
+          failed = new MorseError(
+            "provider",
+            structuredErrorMessage(data["error"]),
+          );
+          break;
+        }
+        if (
+          type === "session.execution.succeeded" ||
+          type === "session.idle" ||
+          type === "session.step.failed"
+        ) {
+          if (type === "session.step.failed" && failed === undefined) {
+            failed = new MorseError("provider", "OpenCode session step failed");
+          }
+          break;
+        }
+      }
+    })();
+
+    linked.reset();
+    await requestJson(
+      scoped,
+      urlOf(config.baseUrl, `${sessionPath}/prompt`),
+      config,
+      linked.signal,
+      {
+        method: "POST",
+        body: JSON.stringify({ text: turnPrompt(input), resume: false }),
+      },
+    );
+    await events;
+    if (failed !== undefined) throw failed;
+    if (request.signal.aborted || linked.stalled()) {
+      throw new MorseError("cancelled", "OpenCode request aborted");
+    }
+    return { text, calls: [], continuation: [], usage };
+  } catch (cause) {
+    if (linked.stalled() || request.signal.aborted) {
+      throw new MorseError("cancelled", "OpenCode request aborted");
+    }
+    throw cause;
+  } finally {
+    linked.clear();
+  }
+}
+
+async function streamGenerateTurn(
+  input: RoutedTurnRequest,
+): Promise<TurnOutput> {
   const scoped = localProvider(input.provider);
   const config: OpenCodeServerConfig = {
     baseUrl: serverBaseUrl(scoped),
@@ -387,6 +613,13 @@ async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
   } finally {
     linked.clear();
   }
+}
+
+async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
+  if (input.request.tools.length === 0) {
+    return streamPromptTurn(input);
+  }
+  return streamGenerateTurn(input);
 }
 
 export const opencodeServerAdapter: ProviderAdapter = {

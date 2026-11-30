@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { CapabilityRegistry } from "../capabilities";
+import type { SandboxPolicy } from "../sandbox";
 import type { ApprovalGate } from "../ports/approval";
 import type { CredentialSource } from "../ports/credentials";
 import type { FileSystem } from "../ports/fs";
@@ -60,6 +61,8 @@ export type ToolContext = {
   runner: CommandRunner;
   /** Per-agent capability grants. Absent means no capability gate. */
   capabilities?: CapabilityRegistry;
+  /** Optional sandbox policy for file and process access. */
+  sandbox?: SandboxPolicy;
 };
 
 /** The capabilities `createAgent` requires. The host supplies all of them. */
@@ -82,6 +85,8 @@ export type Deps = {
   tools: readonly ToolEntry[];
   /** Per-agent capability grants. Absent means no capability gate. */
   capabilities?: CapabilityRegistry;
+  /** Optional sandbox policy applied to tools and the process runner. */
+  sandbox?: SandboxPolicy;
   /** Builds the system instructions for a shell. */
   instructions: (shell: ShellKind) => string;
   /** Optional durable checkpoint store. */
