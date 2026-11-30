@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   createCoreRuntime,
   reloadCoreRuntime,
+  startCoreRuntimeReload,
   type CoreRuntime,
 } from "./runtime";
 
@@ -98,6 +99,45 @@ test("unknown files change no runtime and report nothing", async () => {
   expect(other.tools).toBe(otherTools);
   expect(other.instructions).toBe(otherInstructions);
   expect(other.version).toBe(otherVersion);
+});
+
+test("an injected watcher drives reload and reports an unavailable watch", async () => {
+  const target = createCoreRuntime();
+  const reports: string[] = [];
+  let fire: ((filename: string) => void) | undefined;
+  let closed = false;
+  let watched = "";
+  const stop = startCoreRuntimeReload(
+    target,
+    (what) => {
+      reports.push(what);
+    },
+    (directory, onChange) => {
+      watched = directory;
+      fire = onChange;
+      return () => {
+        closed = true;
+      };
+    },
+  );
+
+  expect(watched).toContain("core");
+  await Bun.sleep(DEBOUNCE_WAIT_MS);
+  fire?.("tools\\list.ts");
+  await Bun.sleep(20);
+  expect(reports).toEqual(["tools/list.ts"]);
+  stop();
+  expect(closed).toBe(true);
+
+  const failures: string[] = [];
+  startCoreRuntimeReload(
+    target,
+    (what) => failures.push(what),
+    () => {
+      throw new Error("no fs watch");
+    },
+  );
+  expect(failures[0]).toContain("hot reload unavailable");
 });
 
 test("test files are never reloaded", async () => {

@@ -144,6 +144,7 @@ class ConnectManagerImpl implements ConnectManager {
         id: String(definition.id),
         label: definition.label,
         keyHelpUrl: definition.keyHelpUrl,
+        keyOptional: definition.defaultSecret !== undefined,
       };
     } catch {
       return undefined;
@@ -176,9 +177,9 @@ class ConnectManagerImpl implements ConnectManager {
     label?: string;
   }): Promise<ConnectView> {
     return this.serialize(async () => {
-      const secret = input.secret.trim();
-      if (secret === "") fail("API key must not be empty");
       const definition = this.definitionFor(input.provider);
+      const secret = input.secret.trim() || definition.defaultSecret || "";
+      if (secret === "") fail("API key must not be empty");
       const row = this.store.upsertKey({
         id: `key_${randomUUID().replaceAll("-", "")}`,
         providerId: String(definition.id),

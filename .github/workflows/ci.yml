@@ -17,3 +17,4 @@ jobs:
       - run: bun test
       - run: bun run boundaries
       - run: bun run dup
+      - run: bun run docs:check

@@ -5,7 +5,7 @@ Companion to [design.md](design.md), [implementation-status.md](implementation-s
 
 ## Status
 
-This is a plan. No server is committed at HEAD (`2e726ee`). `packages/server/` and
+This is a plan. No server is committed at HEAD (`2e726ee`). `apps/server/` and
 `scripts/smoke-server.ts` are untracked. The one-shot CLI is the committed entry point.
 
 ## Why a server exists

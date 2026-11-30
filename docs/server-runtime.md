@@ -1,6 +1,6 @@
 # Headless server runtime contract
 
-This describes the server implemented in `packages/server` (`@morse/server`). The code is uncommitted in this worktree, so [server.md](server.md) still describes the plan at HEAD. Merge this file into `server.md` when the server lands.
+This describes the server implemented in `apps/server` (`@morse/server`). The code is uncommitted in this worktree, so [server.md](server.md) still describes the plan at HEAD. Merge this file into `server.md` when the server lands.
 
 Start it with `bun run server`. It binds to `127.0.0.1` by default. `MORSE_HOST` and `MORSE_PORT` override the bind, and the default port is 4123.
 
@@ -34,6 +34,6 @@ A run streams `data: {json}\n\n` frames from the core's `onEvent` callback. The 
 
 ## Verification
 
-- `bun test packages/server` proves route behaviour, auth, cwd containment including a junction escape, cancel-on-delete, the busy-session 409, and event fan-out with close on delete.
+- `bun test apps/server` proves route behaviour, auth, cwd containment including a junction escape, cancel-on-delete, the busy-session 409, and event fan-out with close on delete.
 - `bun run scripts/smoke-server.ts` drives a live server over HTTP with `MORSE_API_TOKEN` set. It checks health, anonymous rejection, session list, create, read, delete, event subscription, run validation, SSE content type, models, and 404s.
 - `bun scripts/check-boundaries.ts` checks the package layer.

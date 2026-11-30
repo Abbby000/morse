@@ -48,6 +48,13 @@ test("a redirect inside quotes is just text", () => {
   expect(needsApproval(`grep ">" file.txt`)).toBe(false);
 });
 
+test("substitution inside double quotes asks", () => {
+  expect(needsApproval(`echo "$(rm -rf /)"`)).toBe(true);
+  expect(needsApproval('echo "`rm -rf /`"')).toBe(true);
+  expect(needsApproval(`echo '$(rm -rf /)'`)).toBe(false);
+  expect(needsApproval('echo "\\$(date)"')).toBe(false);
+});
+
 test("mutating flags on an allowlisted command ask", () => {
   expect(needsApproval("sed -i 's/a/b/' file")).toBe(true);
   expect(needsApproval("sed -i.bak 's/a/b/' file")).toBe(true);

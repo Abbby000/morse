@@ -36,23 +36,33 @@ function recentlyReloaded(name: string): boolean {
   return false;
 }
 
+export type SourceWatcher = (
+  directory: string,
+  onChange: (filename: string) => void,
+) => () => void;
+
+const nodeSourceWatcher: SourceWatcher = (directory, onChange) => {
+  const watcher = watch(directory, { recursive: true }, (_event, filename) => {
+    if (filename) onChange(filename);
+  });
+  return () => watcher.close();
+};
+
 /** Watches the core sources and swaps changed modules into `runtime`. */
 export function startCoreRuntimeReload(
   runtime: CoreRuntime,
   onReload: (what: string) => void,
+  watchSources: SourceWatcher = nodeSourceWatcher,
 ): () => void {
   const sourceDir = join(import.meta.dir, "..");
-  let watcher: ReturnType<typeof watch>;
   try {
-    watcher = watch(sourceDir, { recursive: true }, (_event, filename) => {
-      if (!filename) return;
+    return watchSources(sourceDir, (filename) => {
       void reloadCoreRuntime(runtime, filename.replace(/\\/g, "/"), onReload);
     });
   } catch (cause) {
     onReload(`hot reload unavailable: ${String(cause)}`);
     return () => {};
   }
-  return () => watcher.close();
 }
 
 export async function reloadCoreRuntime(

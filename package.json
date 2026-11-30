@@ -3,18 +3,24 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "apps/*",
     "packages/*",
     "packages/adapters/*"
   ],
   "scripts": {
-    "check": "bun check",
+    "check": "bun check && bun run check:scripts",
+    "check:scripts": "bunx tsc -p tsconfig.scripts.json",
     "fmt": "bun fmt --no-script",
     "test": "bun test",
-    "dev": "bun run packages/cli/src/main.ts --watch",
-    "build": "bun build --compile packages/cli/src/main.ts --outfile dist/morse.exe",
+    "docs:generate": "bun scripts/generate.ts",
+    "docs:check": "bun scripts/generate.ts --check && bun test scripts/docs.test.ts",
+    "dev": "bun run apps/cli/src/main.ts --watch",
+    "server": "bun run apps/server/src/main.ts",
+    "build": "bun build --compile apps/cli/src/main.ts --outfile dist/morse.exe",
     "dup": "jscpd",
     "boundaries": "bun scripts/check-boundaries.ts",
-    "verify-connect": "bun scripts/verify-connect.ts"
+    "verify-connect": "bun scripts/verify-connect.ts",
+    "verify-opencode": "bun scripts/verify-opencode.ts"
   },
   "devDependencies": {
     "@morse/adapters-codex": "workspace:*",

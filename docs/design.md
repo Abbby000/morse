@@ -61,7 +61,7 @@ packages/adapters/local/src/
   runner.ts         spawn-based shell runner
 packages/ui/src/
   css.ts format.ts glyphs.ts text.ts theme.ts tones.ts tools.ts
-packages/cli/src/
+apps/cli/src/
   main.ts           entry for a one-shot task, a TUI in a TTY, or the REPL
   agents.ts         builds per-agent Deps from the adapters and a CoreRuntime
   repl.ts           classic session loop, slash commands, interrupt handling
@@ -203,10 +203,16 @@ dropped groups are discarded outright. The event that fires reports how many ite
 `--think <level>` validated against the model's advertised levels, `--models` to print the live
 catalog, `--theme <mode>`, `--watch`, and `--classic`. Classic slash commands are `/reset`,
 `/resume <file>`, `/help`, and `/exit`. The TUI adds `/status [subcommand]`,
-`/theme [subcommand]`, and `/connect [subcommand]`. A leading `/` opens a command dropdown
-filtered by the typed prefix. Arrow keys move, Tab inserts, and Escape closes it. Enter runs a
-leaf command or opens the choices for `/status` and `/theme`. Both renderers answer a leading `/`
-that matches no command with an unknown command line instead of sending it to the model.
+`/theme [subcommand]`, `/models [model]`, `/variants [model] [variant]`, and
+`/connect [subcommand]`. A leading `/` opens a command dropdown above the status bar, hides the
+repeated slash draft row, and filters by the typed prefix. Arrow keys move, Tab inserts, and
+Escape closes it. Enter runs a leaf command or opens the choices for `/status`, `/theme`,
+`/models`, and `/variants`. `/theme auto` resolves from the terminal background by color value,
+so a light terminal uses the light palette. The light palette paints its background with white ash,
+`#f4f3ef`, across Ink, CSS, and raw 256-color output. `/models` selects a host catalog model. `/variants`
+selects a model and one of its advertised thinking levels. Successful slash mutations change
+state without writing a chat line. Both renderers answer a leading `/` that matches no command
+with an unknown command line instead of sending it to the model.
 
 First Ctrl+C aborts the active run, which cancels the fetch and kills an in-flight bash child.
 A second Ctrl+C within a second exits. Committed history stays valid through an interrupt.
@@ -239,7 +245,7 @@ Core owns the policy, the host owns the human.
 
 ## CLI output
 
-The default interactive path is the Ink-based TUI in `packages/cli/src/tui/`. `main.ts` chooses it
+The default interactive path is the Ink-based TUI in `apps/cli/src/tui/`. `main.ts` chooses it
 when stdout and stdin are TTYs and neither `--classic` nor a one-shot task is given. It redraws a
 fullscreen view as events arrive, with a transcript of the run and a composer box. Theme tokens,
 glyphs, and formatting helpers come from `@morse/ui`.
@@ -279,11 +285,11 @@ The old core `hot` module is gone. `CoreRuntime` is the reload target.
 - `createCoreRuntime` builds the runtime. `startCoreRuntimeReload` watches the core sources, and
   `reloadCoreRuntime` swaps a changed tool or the instruction builder into that runtime. All three
   are exported from `@morse/core`.
-- `createReloadableAgent` in `packages/cli/src/agents.ts` builds each agent from a fresh set of deps.
+- `createReloadableAgent` in `apps/cli/src/agents.ts` builds each agent from a fresh set of deps.
   On reload it calls `Agent.snapshot()` on the current agent, builds the replacement, and calls
   `resume()` with that history. The swap waits until no run is active, so a reload takes effect
   between turns.
-- `startCliHotReload` in `packages/cli/src/hot.ts` swaps the renderer and style modules. Run state
+- `startCliHotReload` in `apps/cli/src/hot.ts` swaps the renderer and style modules. Run state
   stays in the session module, so a renderer change affects later lines without touching what is
   already on screen.
 

@@ -57,7 +57,13 @@ async function fetchModels(
       supportedInApi: true,
     });
   }
-  return out;
+  const pattern =
+    secret === provider.defaultSecret
+      ? provider.defaultModelPattern
+      : undefined;
+  return pattern === undefined
+    ? out
+    : out.filter((model) => pattern.test(model.externalId));
 }
 
 function encodeHistory(

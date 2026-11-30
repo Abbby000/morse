@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { GLYPHS } from "@morse/ui";
-import { readFont } from "../packages/cli/src/font";
+import { readFont } from "../apps/cli/src/font";
 
 const DEFAULT_CANDIDATES = [
   join(homedir(), "AppData/Microsoft/Windows/Fonts/GeistMono-Regular.ttf"),

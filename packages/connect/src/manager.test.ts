@@ -34,9 +34,16 @@ function url(server: ReturnType<typeof Bun.serve>): string {
   return `http://127.0.0.1:${server.port}`;
 }
 
+type CatalogEntry = { id: string; name: string; context_length: number };
+
+const DEFAULT_CATALOG: readonly CatalogEntry[] = [
+  { id: "gpt-test", name: "GPT Test", context_length: 8192 },
+];
+
 function startOpenAiFake(
   chatSecret = "openrouter-a",
   catalogSecret?: string,
+  catalog: readonly CatalogEntry[] = DEFAULT_CATALOG,
 ): Fake {
   const seen: SeenRequest[] = [];
   const server = Bun.serve({
@@ -58,9 +65,7 @@ function startOpenAiFake(
         ) {
           return new Response("bad key", { status: 401 });
         }
-        return Response.json({
-          data: [{ id: "gpt-test", name: "GPT Test", context_length: 8192 }],
-        });
+        return Response.json({ data: catalog });
       }
       if (parsed.pathname === "/chat/completions") {
         if (request.headers.get("authorization") !== `Bearer ${chatSecret}`) {
@@ -118,6 +123,106 @@ function startAnthropicFake(): Fake {
           }),
           frame({ type: "message_delta", usage: { output_tokens: 2 } }),
         ]);
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+  return { url: url(server), seen, stop: () => server.stop(true) };
+}
+
+function basic(password: string): string {
+  return `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`;
+}
+
+function startQuotaOpenAiFake(): Fake {
+  const seen: SeenRequest[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const parsed = new URL(request.url);
+      seen.push({
+        path: parsed.pathname,
+        authorization: request.headers.get("authorization"),
+        xApiKey: request.headers.get("x-api-key"),
+        xGoogApiKey: request.headers.get("x-goog-api-key"),
+        body: request.method === "POST" ? await request.text() : "",
+      });
+      if (parsed.pathname === "/models") {
+        return Response.json({
+          data: [
+            { id: "big-pickle", name: "Big Pickle", context_length: 200_000 },
+            {
+              id: "claude-opus-5",
+              name: "Claude Opus",
+              context_length: 200_000,
+            },
+          ],
+        });
+      }
+      if (parsed.pathname === "/chat/completions") {
+        return Response.json(
+          {
+            error: {
+              message: "Free usage limit reached. Subscribe to continue",
+            },
+          },
+          { status: 429 },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+  return { url: url(server), seen, stop: () => server.stop(true) };
+}
+
+function startOpenCodeServerFake(
+  password: string,
+  generatedText: string,
+): Fake {
+  const seen: SeenRequest[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const parsed = new URL(request.url);
+      seen.push({
+        path: parsed.pathname,
+        authorization: request.headers.get("authorization"),
+        xApiKey: request.headers.get("x-api-key"),
+        xGoogApiKey: request.headers.get("x-goog-api-key"),
+        body: request.method === "POST" ? await request.text() : "",
+      });
+      if (request.headers.get("authorization") !== basic(password)) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      if (parsed.pathname === "/api/model") {
+        return Response.json({
+          data: [
+            {
+              id: "big-pickle",
+              modelID: "big-pickle",
+              providerID: "opencode",
+              name: "Big Pickle",
+              limit: { context: 200_000 },
+            },
+          ],
+        });
+      }
+      if (parsed.pathname === "/api/session") {
+        return Response.json({ data: { id: "ses_test" } });
+      }
+      if (parsed.pathname === "/api/session/ses_test/model") {
+        return new Response(null, { status: 204 });
+      }
+      if (parsed.pathname === "/api/session/ses_test/generate") {
+        return Response.json({
+          data: {
+            text: generatedText,
+            tokens: { input: 11, output: 3, cache: { read: 0, write: 0 } },
+            cost: 0,
+          },
+        });
       }
       return new Response("not found", { status: 404 });
     },
@@ -203,6 +308,140 @@ async function streamWith(
   return { text: output.text, deltas, usage: output.usage };
 }
 
+test("a keyless provider stores its default key and streams turns", async () => {
+  const dataDir = tempDir();
+  const opencode = startOpenAiFake("public", undefined, [
+    {
+      id: "deepseek-v4.1-flash-free",
+      name: "DeepSeek Free",
+      context_length: 200_000,
+    },
+    { id: "claude-opus-5", name: "Claude Opus", context_length: 200_000 },
+  ]);
+  let manager: ReturnType<typeof createConnectManager> | undefined;
+  try {
+    manager = createConnectManager({
+      dataDir,
+      baseUrls: { opencode: opencode.url },
+    });
+    const view = await manager.addKey({ provider: "opencode", secret: "" });
+
+    expect(view.keys).toHaveLength(1);
+    expect(view.keys[0]?.providerId).toBe("opencode");
+    expect(view.models.map((model) => model.ref)).toEqual([
+      "opencode/deepseek-v4.1-flash-free",
+    ]);
+    expect(
+      manager.providers().find((provider) => provider.id === "opencode")
+        ?.keyOptional,
+    ).toBe(true);
+    expect(
+      opencode.seen.some((item) => item.authorization === "Bearer public"),
+    ).toBe(true);
+
+    await manager.use("opencode/deepseek-v4.1-flash-free");
+    const remote = manager.remoteDeps();
+    expect(remote).toBeDefined();
+    const result = await streamWith(
+      remote as RemoteDeps,
+      "opencode/deepseek-v4.1-flash-free",
+    );
+    expect(result.text).toBe("hello world");
+    expect(
+      opencode.seen.some(
+        (item) =>
+          item.path === "/chat/completions" &&
+          item.authorization === "Bearer public",
+      ),
+    ).toBe(true);
+  } finally {
+    manager?.close();
+    opencode.stop();
+  }
+});
+
+test("opencode falls back to the local server when the free API is quota limited", async () => {
+  const dataDir = tempDir();
+  const cloud = startQuotaOpenAiFake();
+  const servicePassword = "service-password";
+  const local = startOpenCodeServerFake(
+    servicePassword,
+    JSON.stringify({
+      text: "local answer",
+      calls: [{ id: "call_1", name: "read", args: { path: "a.ts" } }],
+    }),
+  );
+  const previousUrl = process.env.OPENCODE_SERVER_URL;
+  const previousPassword = process.env.OPENCODE_SERVICE_PASSWORD;
+  process.env.OPENCODE_SERVER_URL = local.url;
+  process.env.OPENCODE_SERVICE_PASSWORD = servicePassword;
+  let manager: ReturnType<typeof createConnectManager> | undefined;
+
+  try {
+    manager = createConnectManager({
+      dataDir,
+      baseUrls: { opencode: cloud.url },
+    });
+    const view = await manager.addKey({ provider: "opencode", secret: "" });
+    expect(view.models.map((model) => model.ref)).toEqual([
+      "opencode/big-pickle",
+    ]);
+
+    await manager.use("opencode/big-pickle");
+    const remote = manager.remoteDeps() as RemoteDeps;
+    const credential = await remote.credentials.access();
+    const deltas: string[] = [];
+    const output = await remote.model.streamTurn({
+      history: [{ role: "user", text: "read a.ts" }],
+      model: { slug: "opencode/big-pickle" },
+      effort: "low",
+      summaries: false,
+      tools: [
+        {
+          name: "read",
+          description: "Read a file",
+          parameters: {
+            type: "object",
+            properties: { path: { type: "string" } },
+            required: ["path"],
+          },
+        },
+      ],
+      instructions: "be brief",
+      cacheKey: "fallback",
+      ...credential,
+      signal: new AbortController().signal,
+      onDelta: (delta) => {
+        if (delta.kind === "text") deltas.push(delta.text);
+      },
+    });
+
+    expect(output.text).toBe("local answer");
+    expect(deltas).toEqual(["local answer"]);
+    expect(output.calls).toEqual([
+      { id: "call_1", name: "read", args: { path: "a.ts" } },
+    ]);
+    expect(output.usage).toEqual({ inputTokens: 11, outputTokens: 3 });
+    expect(cloud.seen.some((item) => item.path === "/chat/completions")).toBe(
+      true,
+    );
+    expect(local.seen.some((item) => item.path === "/api/session")).toBe(true);
+    expect(local.seen.some((item) => item.path === "/api/model")).toBe(false);
+    expect(
+      local.seen.every((item) => item.authorization === basic(servicePassword)),
+    ).toBe(true);
+  } finally {
+    manager?.close();
+    cloud.stop();
+    local.stop();
+    if (previousUrl === undefined) delete process.env.OPENCODE_SERVER_URL;
+    else process.env.OPENCODE_SERVER_URL = previousUrl;
+    if (previousPassword === undefined)
+      delete process.env.OPENCODE_SERVICE_PASSWORD;
+    else process.env.OPENCODE_SERVICE_PASSWORD = previousPassword;
+  }
+});
+
 test("stores many provider keys, fetches models, and survives a restart", async () => {
   const dataDir = tempDir();
   const openRouter = startOpenAiFake();
@@ -229,6 +468,7 @@ test("stores many provider keys, fetches models, and survives a restart", async 
       "mistral",
       "groq",
       "xai",
+      "opencode",
     ]);
 
     await manager.addKey({ provider: "google", secret: "gemini-secret" });

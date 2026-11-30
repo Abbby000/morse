@@ -142,7 +142,17 @@ function scan(command: string): Scan {
     const char = command[index]!;
 
     if (quote) {
+      if (quote === '"' && char === "\\" && index + 1 < command.length) {
+        current += char + command[index + 1]!;
+        index += 1;
+        continue;
+      }
       current += char;
+      if (quote === '"') {
+        if (char === "`" || (char === "$" && command[index + 1] === "(")) {
+          unsafe = true;
+        }
+      }
       if (char === quote) quote = null;
       continue;
     }

@@ -1,0 +1,27 @@
+export function usageText(): string {
+  return [
+    "morse - a coding agent for your terminal",
+    "",
+    "Usage:",
+    "  morse [flags] [task]",
+    "",
+    "Flags:",
+    "  --model <substring>   Pick a model from the live catalog.",
+    "  --think <level>       Set reasoning effort.",
+    "  --models              Print the catalog and exit.",
+    "  --reasoning           Show the model's reasoning.",
+    "  --record <file>       Write each event to a JSONL file.",
+    "  --replay <file>       Re-render a recording without calling the model.",
+    "  --yes, -y             Allow commands without asking.",
+    "  --watch, -w           Swap changed code into the running session.",
+    "  --classic             Use the append-only renderer.",
+    "  --theme <mode>        Start with dark, light, or auto.",
+    "  --session <file>      Persist checkpoints to a file.",
+    "  --doctor              Check auth and setup, then exit.",
+    "  --no-alt-screen       Keep the TUI in terminal scrollback.",
+    "  --help, -h            Print this help and exit.",
+    "",
+    "Run morse without a task to open an interactive session.",
+    "In the TUI, type /help for the slash commands.",
+  ].join("\n");
+}

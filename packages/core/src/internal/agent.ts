@@ -362,6 +362,7 @@ export function createAgent(config: AgentConfig): Agent {
               repeated = 1;
             }
             const info = preview(call);
+            onEvent?.({ type: "tool_call", call: info });
             const result: ToolResult =
               repeated > MAX_REPEATED_CALLS
                 ? {
@@ -369,7 +370,6 @@ export function createAgent(config: AgentConfig): Agent {
                     error: `the same tool call was requested ${repeated} times in a row; you are likely stuck in a loop. Change approach or ask the user what to do next.`,
                   }
                 : await dispatch(call, signal);
-            onEvent?.({ type: "tool_call", call: info });
             onEvent?.({ type: "tool_result", call: info, result });
             history.push({ kind: "tool_round", call, result });
             if (signal.aborted) {

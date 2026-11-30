@@ -49,8 +49,8 @@ function verifyToolContext(cwd: string): ToolContext {
 }
 
 function toolOutput(result: ToolResult): string {
-  assert.ok(result.ok, result.error);
-  return result.output;
+  assert.ok(result.ok, "tool call succeeded");
+  return result.ok ? result.output : "";
 }
 
 function frame(value: unknown): string {
@@ -203,6 +203,7 @@ try {
       "mistral",
       "groq",
       "xai",
+      "opencode",
     ],
   );
 

@@ -64,25 +64,25 @@ Adapters:
 
 CLI:
 
-| File                                                   | Important symbols                                                                                                                      |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/cli/src/main.ts`                             | `Options`, `parseArgs`, `emit`, `buildAgent`, `ensureReader`, `canUseTui`, `tuiApprove`                                                |
-| `packages/cli/src/agents.ts`                           | `Options`, `createAgentDeps`, `ReloadableAgent`, `createReloadableAgent`                                                               |
-| `packages/cli/src/repl.ts`                             | `repl`, `onInterrupt`, `unquote`                                                                                                       |
-| `packages/cli/src/render.ts`                           | `setReasoningVisible`, `render`, `toolLine`, `resultBlock`, `runSummary`                                                               |
-| `packages/cli/src/format.ts`                           | `paint`, `dim`, `bold`, `accent`, `failure`, `terminalWidth`, `truncate`, `toolSummary`, `resultLines`, `formatTokens`, `installStyle` |
-| `packages/cli/src/session.ts`                          | `Style`, `style`, `colorEnabled`, `session`                                                                                            |
-| `packages/cli/src/approve.ts`                          | `Approver`, `Word`, `words`, `wordCount`, `commandPattern`, `matchesPattern`, `createApprover`                                         |
-| `packages/cli/src/record.ts`                           | `createRecorder`, `replayFile`                                                                                                         |
-| `packages/cli/src/resume.ts`                           | `ResumeError`, `Recording`, `readRecording`, `parseRecording`, `readCall`, `readResult`                                                |
-| `packages/cli/src/doctor.ts`                           | `Check`, `DoctorReport`, `DoctorOptions`, `runDoctor`, `failedChecks`, `reportExitCode`, `formatReport`, `readFont`                    |
-| `packages/cli/src/hot.ts`                              | `APPLY`, `startCliHotReload`, `installModule`, `reloadModule`                                                                          |
-| `packages/cli/src/font.ts`                             | TTF font parser used by `scripts/check-font.ts`                                                                                        |
-| `packages/cli/src/tui/app.ts`                          | Re-exports `startTui` and `StartTuiOptions` from `shell`                                                                               |
-| `packages/cli/src/tui/shell.tsx`                       | `InkTuiOptions`, `startInkTui`, `MorseTui`, `run`, `askApproval`, `choose`                                                             |
-| `packages/cli/src/tui/state.ts`                        | `TuiConfig`, `initialState`, `reduce`, `settle`, `notice`, `setComposer`, `statusLine`, `settleItems`                                  |
-| `packages/cli/src/tui/env.ts`, `theme.tsx`, `types.ts` | TUI environment helpers, theme provider, and state types                                                                               |
-| `packages/cli/src/tui/components/*.tsx`                | `ApprovalView`, `Chrome`, `Composer`, `Markdown`, `Spinner`, `ToolGroup`, `Transcript`                                                 |
+| File                                               | Important symbols                                                                                                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/cli/src/main.ts`                             | `Options`, `parseArgs`, `emit`, `buildAgent`, `ensureReader`, `canUseTui`, `tuiApprove`                                                |
+| `apps/cli/src/agents.ts`                           | `Options`, `createAgentDeps`, `ReloadableAgent`, `createReloadableAgent`                                                               |
+| `apps/cli/src/repl.ts`                             | `repl`, `onInterrupt`, `unquote`                                                                                                       |
+| `apps/cli/src/render.ts`                           | `setReasoningVisible`, `render`, `toolLine`, `resultBlock`, `runSummary`                                                               |
+| `apps/cli/src/format.ts`                           | `paint`, `dim`, `bold`, `accent`, `failure`, `terminalWidth`, `truncate`, `toolSummary`, `resultLines`, `formatTokens`, `installStyle` |
+| `apps/cli/src/session.ts`                          | `Style`, `style`, `colorEnabled`, `session`                                                                                            |
+| `apps/cli/src/approve.ts`                          | `Approver`, `Word`, `words`, `wordCount`, `commandPattern`, `matchesPattern`, `createApprover`                                         |
+| `apps/cli/src/record.ts`                           | `createRecorder`, `replayFile`                                                                                                         |
+| `apps/cli/src/resume.ts`                           | `ResumeError`, `Recording`, `readRecording`, `parseRecording`, `readCall`, `readResult`                                                |
+| `apps/cli/src/doctor.ts`                           | `Check`, `DoctorReport`, `DoctorOptions`, `runDoctor`, `failedChecks`, `reportExitCode`, `formatReport`, `readFont`                    |
+| `apps/cli/src/hot.ts`                              | `APPLY`, `startCliHotReload`, `installModule`, `reloadModule`                                                                          |
+| `apps/cli/src/font.ts`                             | TTF font parser used by `scripts/check-font.ts`                                                                                        |
+| `apps/cli/src/tui/app.ts`                          | Re-exports `startTui` and `StartTuiOptions` from `shell`                                                                               |
+| `apps/cli/src/tui/shell.tsx`                       | `InkTuiOptions`, `startInkTui`, `MorseTui`, `run`, `askApproval`, `choose`                                                             |
+| `apps/cli/src/tui/state.ts`                        | `TuiConfig`, `initialState`, `reduce`, `settle`, `notice`, `setComposer`, `statusLine`, `settleItems`                                  |
+| `apps/cli/src/tui/env.ts`, `theme.tsx`, `types.ts` | TUI environment helpers, theme provider, and state types                                                                               |
+| `apps/cli/src/tui/components/*.tsx`                | `ApprovalView`, `Chrome`, `Composer`, `Markdown`, `Spinner`, `ToolGroup`, `Transcript`                                                 |
 
 Shared UI:
 
@@ -123,18 +123,18 @@ Shared UI:
 
 ### CLI
 
-| File                                              | Style                    | What it actually proves                                                                                                                                                                 |
-| ------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/cli/src/agents.test.ts`                 | Unit with fake agents    | A reload builds a new agent and carries history over through `snapshot()` and `resume()`; `createAgentDeps` captures core parts so a runtime reload does not retarget an existing agent |
-| `packages/cli/src/resume.test.ts`                 | Hybrid real fs and fakes | History fold, reasoning excluded, atomic tool rounds, dropped unfinished calls, error messages, `/resume` through fake `Agent` and `Interface`, quoted paths, notices                   |
-| `packages/cli/src/approve.test.ts`                | Unit                     | Pattern extraction, word boundaries, chains, one-word exact match, once and always and deny, failed prompt denies, `--yes`                                                              |
-| `packages/cli/src/render.test.ts`                 | Unit capturing stdout    | Tool line, result summary, failed reason, run summary on its own line, reasoning hidden by default                                                                                      |
-| `packages/cli/src/format.test.ts`                 | Unit                     | `toolSummary` per tool, `resultLines` per tool, truncation, `formatTokens`                                                                                                              |
-| `packages/cli/src/record.test.ts`                 | Real fs                  | Recorded events replay to the same events                                                                                                                                               |
-| `packages/cli/src/hot.test.ts`                    | Unit plus dynamic import | Renderer swap preserves run state; `format.ts` swap changes the style slot; non-swappable files report restart                                                                          |
-| `packages/cli/src/index.test.ts`                  | Real run                 | `createAgent` with `createAgentDeps` runs end to end against a fake Codex backend using a fake auth file and `Bun.serve`                                                                |
-| `packages/cli/src/tui/state.test.ts`              | Unit                     | Reducer folds events into settled transcript items; history index resets when reasoning or exit actions run                                                                             |
-| `packages/cli/src/tui/components/glyphs.test.tsx` | renderToString           | Glyph spec renders as declared                                                                                                                                                          |
+| File                                          | Style                    | What it actually proves                                                                                                                                                                 |
+| --------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/cli/src/agents.test.ts`                 | Unit with fake agents    | A reload builds a new agent and carries history over through `snapshot()` and `resume()`; `createAgentDeps` captures core parts so a runtime reload does not retarget an existing agent |
+| `apps/cli/src/resume.test.ts`                 | Hybrid real fs and fakes | History fold, reasoning excluded, atomic tool rounds, dropped unfinished calls, error messages, `/resume` through fake `Agent` and `Interface`, quoted paths, notices                   |
+| `apps/cli/src/approve.test.ts`                | Unit                     | Pattern extraction, word boundaries, chains, one-word exact match, once and always and deny, failed prompt denies, `--yes`                                                              |
+| `apps/cli/src/render.test.ts`                 | Unit capturing stdout    | Tool line, result summary, failed reason, run summary on its own line, reasoning hidden by default                                                                                      |
+| `apps/cli/src/format.test.ts`                 | Unit                     | `toolSummary` per tool, `resultLines` per tool, truncation, `formatTokens`                                                                                                              |
+| `apps/cli/src/record.test.ts`                 | Real fs                  | Recorded events replay to the same events                                                                                                                                               |
+| `apps/cli/src/hot.test.ts`                    | Unit plus dynamic import | Renderer swap preserves run state; `format.ts` swap changes the style slot; non-swappable files report restart                                                                          |
+| `apps/cli/src/index.test.ts`                  | Real run                 | `createAgent` with `createAgentDeps` runs end to end against a fake Codex backend using a fake auth file and `Bun.serve`                                                                |
+| `apps/cli/src/tui/state.test.ts`              | Unit                     | Reducer folds events into settled transcript items; history index resets when reasoning or exit actions run                                                                             |
+| `apps/cli/src/tui/components/glyphs.test.tsx` | renderToString           | Glyph spec renders as declared                                                                                                                                                          |
 
 ### Shared UI
 
@@ -142,7 +142,7 @@ Six test files cover CSS helpers, formatting, glyphs, text and markdown parsing,
 
 ### Coverage gaps
 
-No direct tests for `packages/adapters/local/src/fs.ts` or `runner.ts`, beyond their use through `tools.test.ts`. No tests for `main.ts`, `session.ts` defaults, `tui/shell.tsx`, or the approval bridge in `main.ts`. `parseArgs` has direct tests in `packages/cli/src/args.test.ts`, `platform.ts` in `packages/adapters/local/src/platform.test.ts`, `doctor.ts` in `packages/cli/src/doctor.test.ts`, and approval behavior in `packages/cli/src/approval-bridge.test.ts`. `font.ts` is checked by a manual script.
+No direct tests for `packages/adapters/local/src/fs.ts` or `runner.ts`, beyond their use through `tools.test.ts`. No tests for `main.ts`, `session.ts` defaults, `tui/shell.tsx`, or the approval bridge in `main.ts`. `parseArgs` has direct tests in `apps/cli/src/args.test.ts`, `platform.ts` in `packages/adapters/local/src/platform.test.ts`, `doctor.ts` in `apps/cli/src/doctor.test.ts`, and approval behavior in `apps/cli/src/approval-bridge.test.ts`. `font.ts` is checked by a manual script.
 
 Other weaknesses that remain:
 
@@ -170,12 +170,12 @@ The earlier misleading `approval.test.ts` title is fixed. The test now asserts t
 | Topic              | Doc says                                                                                                                 | Code does                                                                                                                                                                            |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Compaction         | `docs/design.md` describes summarising compaction with a fallback to truncation                                          | `packages/core/src/internal/agent.ts` (`summarize`) matches the description. This audit finding is now closed                                                                        |
-| Interactive UI     | README describes the Ink TUI as the default interactive path                                                             | `packages/cli/src/main.ts` selects the TUI for interactive TTYs. `--classic` keeps the append-only renderer                                                                          |
+| Interactive UI     | README describes the Ink TUI as the default interactive path                                                             | `apps/cli/src/main.ts` selects the TUI for interactive TTYs. `--classic` keeps the append-only renderer                                                                              |
 | Provider injection | `docs/design.md` records the reversal of the original rejection                                                          | `Deps.model` carries a `ModelProvider`. Only the Codex adapter ships. The design decision now matches the code                                                                       |
-| `morse --doctor`   | `docs/architecture-audit.md` said `doctor.ts` had no `--doctor` flag in `main.ts`                                        | `packages/cli/src/main.ts` parses and runs `--doctor`. This audit finding is now closed                                                                                              |
+| `morse --doctor`   | `docs/architecture-audit.md` said `doctor.ts` had no `--doctor` flag in `main.ts`                                        | `apps/cli/src/main.ts` parses and runs `--doctor`. This audit finding is now closed                                                                                                  |
 | Module map         | `docs/design.md` once placed `provider.ts`, `sse.ts`, `auth.ts`, `models.ts`, and `platform.ts` under `core/internal/`   | Those files now live under `packages/adapters/codex/` and `packages/adapters/local/`; `core/internal/hot.ts` is deleted. This audit finding is now closed                            |
 | Tool count         | `docs/design.md` used to say "four Windows-correct tools" in the rationale and "four different tools" in the probe notes | Five tools are registered. `write` landed at `cd0b8d0`. This audit finding is now closed                                                                                             |
-| Headless server    | `docs/server.md` at HEAD describes a planned server                                                                      | No server is committed. `packages/server/` is untracked. The plan and the committed code agree that this work remains                                                                |
+| Headless server    | `docs/server.md` at HEAD describes a planned server                                                                      | No server is committed. `apps/server/` is untracked. The plan and the committed code agree that this work remains                                                                    |
 | Open questions     | `docs/design.md` still lists default model, refresh rotation, and reasoning replay as open                               | Default model selection uses catalog priority with review models filtered. `auth.test.ts` covers rotation. Reasoning replay is carried in history but not reconstructed by `/resume` |
 
 ## Security evidence (no values exposed)
@@ -185,4 +185,4 @@ The earlier misleading `approval.test.ts` title is fixed. The test now asserts t
 - `packages/core/src/internal/approval.ts` now denies by default. `READ_ONLY_COMMANDS` still includes `sed`, `awk`, `find`, `jq`, and `tree`, while `env` sits in `WRAPPER_COMMANDS`. `MUTATING_COMMANDS`, `WRAPPER_COMMANDS`, `MUTATING_FLAGS`, redirect detection, and substitution detection close the earlier bypasses. `approval.test.ts` covers `sed -i`, `find -delete`, `env rm -rf`, and `awk â€¦ > file`.
 - `packages/core/src/internal/tools/bash.ts` no longer spawns anything. It calls `ctx.runner.run`. The spawn call lives in `packages/adapters/local/src/runner.ts` and still uses an argument array with no `shell: true`. The chosen shell still interprets the command string.
 - `packages/adapters/codex/src/auth.ts` writes to `${authFile}.morse.tmp` then renames, and writes only when the on-disk refresh token still matches the one used. No token values appear in logs or errors.
-- `packages/cli/src/doctor.ts` measures tokens without showing them and does not read the account id.
+- `apps/cli/src/doctor.ts` measures tokens without showing them and does not read the account id.

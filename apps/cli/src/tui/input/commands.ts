@@ -1,0 +1,94 @@
+import { isThemeMode, type ThemeMode } from "@morse/ui";
+import { COMMANDS, COMMAND_HINT, helpText } from "../command-help";
+import {
+  isRunning,
+  notice,
+  resetTranscript,
+  statusLine,
+  statusView,
+} from "../state";
+import type { AppState, Effect } from "../types";
+
+export function applyCommand(
+  state: AppState,
+  command: string,
+): AppState | null {
+  if (!command.startsWith("/")) return null;
+  const [name = "", ...rest] = command.trim().split(/\s+/);
+  const argument = rest.join(" ");
+
+  switch (name) {
+    case "/exit":
+      return withEffect(state, { kind: "exit" });
+    case "/reset":
+      if (isRunning(state)) {
+        return state;
+      }
+      return withEffect(resetTranscript(state), { kind: "resetAgent" });
+    case "/help":
+      return notice(state, helpText(), "warn");
+    case "/status":
+      return statusLine(state, statusView(state, argument));
+    case "/theme":
+      return applyTheme(state, argument);
+    case "/models":
+      return applyModels(state, argument);
+    case "/variants":
+      return applyVariants(state, argument);
+    case "/connect":
+      return withEffect(state, { kind: "connectCommand", text: command });
+    default:
+      return statusLine(state, `unknown command ${name}. ${COMMAND_HINT}`);
+  }
+}
+
+/**
+ * Completes a leading slash command from the typed prefix. Returns the single
+ * match, or null when the prefix is empty, matches nothing, or matches many.
+ */
+export function completeCommand(text: string): string | null {
+  if (!text.startsWith("/")) return null;
+  const prefix = text.slice(1);
+  const matches = COMMANDS.map((command) => command.name.slice(1)).filter(
+    (name) => name.startsWith(prefix),
+  );
+  if (matches.length !== 1) return null;
+  return `/${matches[0]}`;
+}
+
+function applyTheme(state: AppState, argument: string): AppState {
+  const requested = argument.toLowerCase();
+  if (requested === "") return state;
+  if (requested !== "auto" && !isThemeMode(requested)) {
+    return statusLine(
+      state,
+      `/theme expects dark, light, or auto, got "${argument}"`,
+    );
+  }
+  const theme: ThemeMode | "auto" = requested === "auto" ? "auto" : requested;
+  return withEffect(
+    { ...state, ui: { ...state.ui, theme } },
+    { kind: "setTheme", theme },
+  );
+}
+
+function applyModels(state: AppState, argument: string): AppState {
+  const ref = argument.trim();
+  if (ref === "") return state;
+  return withEffect(state, { kind: "useModel", ref, effort: undefined });
+}
+
+function applyVariants(state: AppState, argument: string): AppState {
+  const [ref, ...rest] = argument.trim().split(/\s+/);
+  if (ref === undefined || ref === "") return state;
+  const effort = rest.join(" ");
+  return withEffect(state, {
+    kind: "useModel",
+    ref,
+    effort: effort === "" ? undefined : effort,
+  });
+}
+
+function withEffect(state: AppState, effect: Effect): AppState {
+  return { ...state, effects: [...state.effects, effect] };
+}

@@ -1,6 +1,7 @@
 import type { Deps, SessionStore } from "@morse/core";
 import type {
   AgentActionInput,
+  AgentSelection,
   DecisionEdgeInput,
   DecisionInput,
   DecisionQuery,
@@ -9,12 +10,14 @@ import type {
 import type { ActionRow, DecisionEdgeRow, DecisionRow } from "./store";
 import type { ProviderDefinition } from "./protocols";
 
+export type { AgentSelection } from "./domain";
 export type RemoteDeps = Pick<Deps, "model" | "credentials" | "models">;
 
 export type ConnectProviderView = {
   readonly id: string;
   readonly label: string;
   readonly keyHelpUrl: string;
+  readonly keyOptional: boolean;
 };
 
 export type ConnectKeyView = {
@@ -51,14 +54,6 @@ export type ConnectManagerOptions = {
   readonly masterKeyEnv?: string;
   readonly baseUrls?: Partial<Record<string, string>>;
   readonly now?: () => number;
-};
-
-export type AgentSelection = {
-  readonly backend: "codex" | "connect";
-  readonly modelRef: string | null;
-  readonly keyId: string | null;
-  readonly effort: string | null;
-  readonly updatedAt: number;
 };
 
 export type ConnectCredentialRef = {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  bg256,
   contrastRatio,
   DARK,
   isThemeMode,
@@ -78,6 +79,12 @@ describe("theme tokens", () => {
     }
   });
 
+  test("the light background emits white ash from one token", () => {
+    expect(LIGHT.color.background.hex).toBe("#f4f3ef");
+    expect(LIGHT.color.background.ansi256).toBe(255);
+    expect(bg256(LIGHT.color.background.ansi256)).toBe("\u001b[48;5;255m");
+  });
+
   test("the palette stays inside neutral, red, yellow, and green", () => {
     for (const theme of [DARK, LIGHT]) {
       for (const role of roles) {
@@ -115,6 +122,13 @@ describe("theme resolution", () => {
     expect(resolveTheme("auto", { colorFgBg: "15;0" })).toBe(DARK);
     expect(resolveTheme("auto", { colorFgBg: "0;15" })).toBe(LIGHT);
     expect(resolveTheme("auto", { colorFgBg: "0;7" })).toBe(LIGHT);
+  });
+
+  test("auto judges 256-color backgrounds by color value", () => {
+    expect(resolveTheme("auto", { colorFgBg: "0;233" })).toBe(DARK);
+    expect(resolveTheme("auto", { colorFgBg: "0;236" })).toBe(DARK);
+    expect(resolveTheme("auto", { colorFgBg: "0;255" })).toBe(LIGHT);
+    expect(resolveTheme("auto", { colorFgBg: "0;231" })).toBe(LIGHT);
   });
 
   test("auto without a usable hint defaults to dark", () => {

@@ -13,7 +13,7 @@ score for the Ink interface and made the measurement reproducible:
   person can see: ordering, duplication, live progress, the run summary, block
   indentation, narrow-width fit, approval choices, error recovery, and help
   alignment.
-- The screen model is `packages/cli/src/tui/screen.ts`. Ink writes diffs, not
+- The screen model is `apps/cli/src/tui/screen.ts`. Ink writes diffs, not
   full frames, so replaying those diffs is what makes a full-screen assertion
   possible.
 - Run it with `bun scripts/verify-interface.ts --screens`. Exit code is 0 only
@@ -152,13 +152,13 @@ After:
 
 ## Tests added
 
-Component tests in `packages/cli/src/tui/components/glyphs.test.tsx`:
+Component tests in `apps/cli/src/tui/components/glyphs.test.tsx`:
 
 - The status bar omits the meter at 0% and draws it above 0%.
 - The run summary reports turns, tokens, duration, and context.
 - A multi-line notice keeps every row in one gutter.
 
-Driven TUI tests in `packages/cli/src/tui/tui.test.tsx`:
+Driven TUI tests in `apps/cli/src/tui/tui.test.tsx`:
 
 - The idle frame names the folder once, shows `/help` once, and hides the meter.
 - A running turn shows its phase and elapsed time at the composer.
@@ -168,14 +168,14 @@ Driven TUI tests in `packages/cli/src/tui/tui.test.tsx`:
 
 All run from the repository root after the change:
 
-| Command                                   | Result                                               |
-| ----------------------------------------- | ---------------------------------------------------- |
-| `bun test`                                | 333 pass, 0 fail, exit 0                             |
-| `bun check`                               | no type errors in 143 files, exit 0                  |
-| `bun run boundaries`                      | `boundaries ok`, exit 0                              |
-| `bun run build`                           | bundle 836 modules, compile `dist/morse.exe`, exit 0 |
-| `bun packages/cli/src/tui/verify-tui.tsx` | 13 probes, exit 0                                    |
-| `bun scripts/verify-interface.ts`         | 10/10 checks, exit 0                                 |
+| Command                               | Result                                               |
+| ------------------------------------- | ---------------------------------------------------- |
+| `bun test`                            | 333 pass, 0 fail, exit 0                             |
+| `bun check`                           | no type errors in 143 files, exit 0                  |
+| `bun run boundaries`                  | `boundaries ok`, exit 0                              |
+| `bun run build`                       | bundle 836 modules, compile `dist/morse.exe`, exit 0 |
+| `bun apps/cli/src/tui/verify-tui.tsx` | 13 probes, exit 0                                    |
+| `bun scripts/verify-interface.ts`     | 10/10 checks, exit 0                                 |
 
 ## Limits
 

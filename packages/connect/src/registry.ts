@@ -107,12 +107,26 @@ const DEFINITIONS: readonly ProviderDefinition[] = [
     aliases: ["xai", "x ai", "grok"],
     keyHelpUrl: "https://console.x.ai/",
   },
+  {
+    id: providerIdOf("opencode"),
+    label: "OpenCode",
+    protocol: "opencode-hybrid",
+    auth: "bearer",
+    baseUrl: "https://opencode.ai/inference/openai/v1",
+    modelsPath: "/models",
+    chatPath: "/chat/completions",
+    aliases: ["opencode", "open code"],
+    keyHelpUrl: "https://opencode.ai/docs/console/models/",
+    defaultSecret: "public",
+    defaultModelPattern: /^(?:big-pickle|.*-free)$/,
+  },
 ];
 
 export type ProviderView = {
   readonly id: string;
   readonly label: string;
   readonly keyHelpUrl: string;
+  readonly keyOptional: boolean;
 };
 
 export function providerViews(): readonly ProviderView[] {
@@ -120,6 +134,7 @@ export function providerViews(): readonly ProviderView[] {
     id: String(definition.id),
     label: definition.label,
     keyHelpUrl: definition.keyHelpUrl,
+    keyOptional: definition.defaultSecret !== undefined,
   }));
 }
 

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type {
   AccountId,
   AgentEvent,
@@ -10,6 +11,7 @@ import type {
   KeyId,
   ModelProvider,
   ProviderId,
+  ToolEntry,
 } from "@morse/core";
 import { createCoreRuntime, type HistoryItem } from "@morse/core";
 import {
@@ -199,6 +201,73 @@ test("the loop runs a tool, feeds the result back, and returns the final answer"
     expect(bodies[1]).toContain('"type":"function_call"');
     expect(bodies[1]).toContain('"type":"function_call_output"');
     expect(bodies[1]).toContain("the file says hello");
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("tool_call is emitted before the tool executes", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const authFile = await writeAuthFile(workspace);
+  const order: string[] = [];
+  const probe: ToolEntry = {
+    name: "probe",
+    description: "probe the event order",
+    schema: z.object({ value: z.string() }),
+    async execute() {
+      order.push("execute");
+      return { ok: true, output: "probed" };
+    },
+  };
+
+  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
+    if (url.pathname.endsWith("/responses")) {
+      bodies.push(await request.text());
+      if (bodies.length === 1) {
+        return sse([
+          {
+            type: "response.output_item.done",
+            item: {
+              type: "function_call",
+              call_id: "call_probe",
+              name: "probe",
+              arguments: JSON.stringify({ value: "x" }),
+            },
+          },
+          {
+            type: "response.completed",
+            response: { usage: { input_tokens: 4, output_tokens: 2 } },
+          },
+        ]);
+      }
+      return sse([
+        { type: "response.output_text.delta", delta: "done" },
+        {
+          type: "response.completed",
+          response: { usage: { input_tokens: 5, output_tokens: 1 } },
+        },
+      ]);
+    }
+    return new Response("not found", { status: 404 });
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      reasoning: { effort: "low" },
+      deps: testDeps(authFile, backendUrl(server), { tools: [probe] }),
+    });
+    const result = await agent.run("run probe", {
+      onEvent: (event) => {
+        if (event.type === "tool_call" || event.type === "tool_result") {
+          order.push(event.type);
+        }
+      },
+    });
+    expect(result.stopReason).toBe("end_turn");
+    expect(order).toEqual(["tool_call", "execute", "tool_result"]);
   } finally {
     server.stop(true);
   }

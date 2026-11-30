@@ -11,6 +11,10 @@ export type ProviderDefinition = {
   readonly chatPath: string;
   readonly aliases: readonly string[];
   readonly keyHelpUrl: string;
+  /** Used when the provider grants free access without a user key. */
+  readonly defaultSecret?: string;
+  /** Restricts the catalog to models the default secret can use. */
+  readonly defaultModelPattern?: RegExp;
 };
 
 export type RoutedTurnRequest = {

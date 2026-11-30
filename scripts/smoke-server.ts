@@ -1,3 +1,5 @@
+export {};
+
 const base = "http://127.0.0.1:4123";
 const token = process.env["MORSE_API_TOKEN"];
 

@@ -1,0 +1,686 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type {
+  AccountId,
+  Agent,
+  KeyId,
+  ModelInfo,
+  ProviderId,
+  RunResult,
+} from "@morse/core";
+import type { ConnectManager, RemoteDeps } from "@morse/connect";
+import { createMorseServer, type MorseServerHandle } from "./index";
+
+let handle: MorseServerHandle;
+
+beforeEach(() => {
+  handle = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiToken: "test-token",
+  });
+});
+
+afterEach(async () => {
+  await handle.stop();
+});
+
+function jsonRequest(
+  path: string,
+  init: {
+    method?: string;
+    body?: unknown;
+    token?: string | null;
+  } = {},
+): Request {
+  const token = init.token === undefined ? "test-token" : init.token;
+  const headers: Record<string, string> = {};
+  if (token !== null) headers["authorization"] = `Bearer ${token}`;
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  return new Request(`http://morse.local${path}`, {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+}
+
+test("GET /health answers ok", async () => {
+  const response = await handle.handler(jsonRequest("/health"));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ ok: true });
+});
+
+test("unknown routes answer 404", async () => {
+  const response = await handle.handler(jsonRequest("/nope"));
+  expect(response.status).toBe(404);
+});
+
+test("health is public and every other route needs the token", async () => {
+  const health = await handle.handler(jsonRequest("/health", { token: null }));
+  expect(health.status).toBe(200);
+
+  const paths = [
+    "/models",
+    "/sessions",
+    "/sessions/x",
+    "/sessions/x/runs",
+    "/nope",
+  ];
+  for (const path of paths) {
+    const response = await handle.handler(jsonRequest(path, { token: null }));
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+  }
+});
+
+test("a wrong token is rejected before any session is created", async () => {
+  const response = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {}, token: "wrong" }),
+  );
+  expect(response.status).toBe(401);
+  expect(handle.sessions.size).toBe(0);
+});
+
+test("a generated token is exposed to the operator", async () => {
+  const generated = createMorseServer({ host: "127.0.0.1", port: 0 });
+  try {
+    expect(generated.tokenGenerated).toBe(true);
+    expect(generated.apiToken.length).toBeGreaterThan(0);
+    const denied = await generated.handler(
+      jsonRequest("/sessions", { token: null }),
+    );
+    expect(denied.status).toBe(401);
+  } finally {
+    await generated.stop();
+  }
+});
+
+test("GET /sessions lists created sessions", async () => {
+  const empty = await handle.handler(jsonRequest("/sessions"));
+  expect(((await empty.json()) as { sessions: unknown[] }).sessions).toEqual(
+    [],
+  );
+
+  const created = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {} }),
+  );
+  const { id } = (await created.json()) as { id: string };
+
+  const listed = await handle.handler(jsonRequest("/sessions"));
+  const body = (await listed.json()) as { sessions: Array<{ id: string }> };
+  expect(body.sessions.length).toBe(1);
+  expect(body.sessions[0]!.id).toBe(id);
+});
+
+test("POST /sessions creates, reads, and deletes a session", async () => {
+  const created = await handle.handler(
+    jsonRequest("/sessions", {
+      method: "POST",
+      body: { cwd: "docs", model: "gpt-5.6-luna", effort: "high" },
+    }),
+  );
+  expect(created.status).toBe(201);
+  const body = (await created.json()) as {
+    id: string;
+    cwd: string;
+    model: string;
+    effort: string;
+  };
+  expect(handle.sessions.has(body.id)).toBe(true);
+
+  const got = await handle.handler(jsonRequest(`/sessions/${body.id}`));
+  expect(got.status).toBe(200);
+  expect((await got.json()).id).toBe(body.id);
+
+  const missing = await handle.handler(jsonRequest("/sessions/not-real"));
+  expect(missing.status).toBe(404);
+
+  const del = await handle.handler(
+    jsonRequest(`/sessions/${body.id}`, { method: "DELETE" }),
+  );
+  expect(del.status).toBe(204);
+});
+
+test("POST /sessions/:id/runs validates the prompt", async () => {
+  const created = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {} }),
+  );
+  const createdBody = (await created.json()) as { id: string };
+  const missing = await handle.handler(
+    jsonRequest("/sessions/not-real/runs", {
+      method: "POST",
+      body: { prompt: "hi" },
+    }),
+  );
+  expect(missing.status).toBe(404);
+
+  const invalid = await handle.handler(
+    jsonRequest(`/sessions/${createdBody.id}/runs`, {
+      method: "POST",
+      body: {},
+    }),
+  );
+  expect(invalid.status).toBe(400);
+});
+
+test("POST /sessions/:id/runs answers SSE for a known session", async () => {
+  const created = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {} }),
+  );
+  const { id } = (await created.json()) as { id: string };
+  const run = await handle.handler(
+    jsonRequest(`/sessions/${id}/runs`, {
+      method: "POST",
+      body: { prompt: "say hi" },
+    }),
+  );
+  expect(run.status).toBe(200);
+  expect(run.headers.get("content-type")).toContain("text/event-stream");
+});
+
+test("a second run on a busy session is rejected with 409", async () => {
+  const created = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {} }),
+  );
+  const { id } = (await created.json()) as { id: string };
+
+  const result: RunResult = {
+    text: "",
+    stopReason: "end_turn",
+    usage: { inputTokens: 0, outputTokens: 0 },
+  };
+  const fake: Agent = {
+    run: (_prompt, options) =>
+      new Promise<RunResult>((resolve) => {
+        const signal = options?.signal;
+        if (options === undefined || signal === undefined || signal.aborted) {
+          resolve(result);
+          return;
+        }
+        signal.addEventListener("abort", () => resolve(result), { once: true });
+      }),
+    reset: () => {},
+    resume: () => {},
+    snapshot: () => [],
+    checkpoint: async () => null,
+    restore: async () => true,
+    listCheckpoints: async () => [],
+  };
+  const entry = handle.sessions.get(id)!;
+  handle.sessions.set(id, { ...entry, agent: fake });
+
+  const first = await handle.handler(
+    jsonRequest(`/sessions/${id}/runs`, {
+      method: "POST",
+      body: { prompt: "first" },
+    }),
+  );
+  expect(first.status).toBe(200);
+
+  const second = await handle.handler(
+    jsonRequest(`/sessions/${id}/runs`, {
+      method: "POST",
+      body: { prompt: "second" },
+    }),
+  );
+  expect(second.status).toBe(409);
+  expect((await second.json()).error).toContain("already has a run");
+
+  await handle.handler(jsonRequest(`/sessions/${id}`, { method: "DELETE" }));
+  await first.text();
+});
+
+test("DELETE cancels a run that is still in flight", async () => {
+  const created = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {} }),
+  );
+  const { id } = (await created.json()) as { id: string };
+
+  const result: RunResult = {
+    text: "",
+    stopReason: "end_turn",
+    usage: { inputTokens: 0, outputTokens: 0 },
+  };
+  let aborted = false;
+  const fake: Agent = {
+    run: (_prompt, options) =>
+      new Promise<RunResult>((resolve) => {
+        const signal = options?.signal;
+        if (options === undefined || signal === undefined || signal.aborted) {
+          aborted = true;
+          resolve(result);
+          return;
+        }
+        signal.addEventListener(
+          "abort",
+          () => {
+            aborted = true;
+            options.onEvent?.({
+              type: "run_complete",
+              stopReason: "end_turn",
+              usage: result.usage,
+              durationMs: 0,
+              model: "test",
+              contextPercent: 0,
+            });
+            resolve(result);
+          },
+          { once: true },
+        );
+      }),
+    reset: () => {},
+    resume: () => {},
+    snapshot: () => [],
+    checkpoint: async () => null,
+    restore: async () => true,
+    listCheckpoints: async () => [],
+  };
+
+  const entry = handle.sessions.get(id)!;
+  handle.sessions.set(id, { ...entry, agent: fake });
+
+  const run = await handle.handler(
+    jsonRequest(`/sessions/${id}/runs`, {
+      method: "POST",
+      body: { prompt: "wait" },
+    }),
+  );
+  expect(run.status).toBe(200);
+
+  const del = await handle.handler(
+    jsonRequest(`/sessions/${id}`, { method: "DELETE" }),
+  );
+  expect(del.status).toBe(204);
+
+  const frames = await run.text();
+  expect(aborted).toBe(true);
+  expect(frames).toContain('"type":"run_complete"');
+});
+
+test("GET /sessions/:id/events streams run events and closes on delete", async () => {
+  const created = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {} }),
+  );
+  const { id } = (await created.json()) as { id: string };
+
+  const missing = await handle.handler(jsonRequest("/sessions/nope/events"));
+  expect(missing.status).toBe(404);
+
+  const result: RunResult = {
+    text: "",
+    stopReason: "end_turn",
+    usage: { inputTokens: 0, outputTokens: 0 },
+  };
+  const fake: Agent = {
+    run: async (_prompt, options) => {
+      options?.onEvent?.({
+        type: "run_complete",
+        stopReason: "end_turn",
+        usage: result.usage,
+        durationMs: 0,
+        model: "test",
+        contextPercent: 0,
+      });
+      return result;
+    },
+    reset: () => {},
+    resume: () => {},
+    snapshot: () => [],
+    checkpoint: async () => null,
+    restore: async () => true,
+    listCheckpoints: async () => [],
+  };
+  const entry = handle.sessions.get(id)!;
+  handle.sessions.set(id, { ...entry, agent: fake });
+
+  const events = await handle.handler(jsonRequest(`/sessions/${id}/events`));
+  expect(events.status).toBe(200);
+  expect(events.headers.get("content-type")).toContain("text/event-stream");
+
+  const run = await handle.handler(
+    jsonRequest(`/sessions/${id}/runs`, {
+      method: "POST",
+      body: { prompt: "say hi" },
+    }),
+  );
+  expect(run.status).toBe(200);
+  await run.text();
+
+  await handle.handler(jsonRequest(`/sessions/${id}`, { method: "DELETE" }));
+  const frames = await Promise.race([
+    events.text(),
+    Bun.sleep(2000).then(() => {
+      throw new Error("events stream did not close on delete");
+    }),
+  ]);
+  expect(frames.startsWith(": connected\n\n")).toBe(true);
+  expect(frames).toContain('"type":"run_complete"');
+});
+
+test("session checkpoint endpoints list, save, and restore", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morse-server-checkpoints-"));
+  const handle = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiToken: "test-token",
+    sessionDir: dir,
+  });
+  try {
+    await handle.ready;
+    const created = await handle.handler(
+      jsonRequest("/sessions", { method: "POST", body: {} }),
+    );
+    const { id } = (await created.json()) as { id: string };
+    const entry = handle.sessions.get(id)!;
+    const history: unknown[] = [];
+    entry.agent.snapshot = (() => history) as never;
+    entry.agent.checkpoint = (async () => {
+      const ref = {
+        id: `cp-${history.length}`,
+        createdAt: new Date().toISOString(),
+      };
+      history.push({ role: "user", text: `m${history.length}` });
+      return ref;
+    }) as never;
+    entry.agent.listCheckpoints = (async () => [
+      { id: "cp-1", createdAt: "2026-11-22T00:00:00.000Z" },
+    ]) as never;
+    let restored = "";
+    entry.agent.restore = (async (checkpointId?: string) => {
+      restored = checkpointId ?? "";
+      return true;
+    }) as never;
+
+    const saved = await handle.handler(
+      jsonRequest(`/sessions/${id}/checkpoints`, { method: "POST" }),
+    );
+    expect(saved.status).toBe(201);
+    const listed = await handle.handler(
+      jsonRequest(`/sessions/${id}/checkpoints`),
+    );
+    expect(listed.status).toBe(200);
+    const listBody = (await listed.json()) as {
+      checkpoints: Array<{ id: string }>;
+    };
+    expect(listBody.checkpoints[0]?.id).toBe("cp-1");
+
+    const restore = await handle.handler(
+      jsonRequest(`/sessions/${id}/checkpoints/cp-1`, { method: "POST" }),
+    );
+    expect(restore.status).toBe(200);
+    expect(restored).toBe("cp-1");
+  } finally {
+    await handle.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("sessions persist to disk and restore on restart", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morse-server-sessions-"));
+  const first = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiToken: "test-token",
+    sessionDir: dir,
+  });
+  try {
+    const created = await first.handler(
+      jsonRequest("/sessions", { method: "POST", body: { model: "m1" } }),
+    );
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    await writeFile(
+      join(dir, `${id}.json`),
+      JSON.stringify({
+        version: 1,
+        createdAt: new Date().toISOString(),
+        cwd: process.cwd(),
+        model: "m1",
+        history: [{ role: "user", text: "hello" }],
+      }),
+    );
+
+    await first.stop();
+    const second = createMorseServer({
+      host: "127.0.0.1",
+      port: 0,
+      apiToken: "test-token",
+      sessionDir: dir,
+    });
+    try {
+      await second.ready;
+      const listed = await second.handler(jsonRequest("/sessions"));
+      const body = (await listed.json()) as { sessions: Array<{ id: string }> };
+      expect(body.sessions.some((s) => s.id === id)).toBe(true);
+    } finally {
+      await second.stop();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a restarted server restores conversation history", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morse-server-history-"));
+  const first = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiToken: "test-token",
+    sessionDir: dir,
+  });
+  try {
+    const created = await first.handler(
+      jsonRequest("/sessions", { method: "POST", body: { model: "m1" } }),
+    );
+    const { id } = (await created.json()) as { id: string };
+    await writeFile(
+      join(dir, `${id}.json`),
+      JSON.stringify({
+        version: 1,
+        id,
+        createdAt: new Date().toISOString(),
+        cwd: process.cwd(),
+        model: "m1",
+        history: [{ role: "user", text: "hello" }],
+      }),
+    );
+    await first.stop();
+
+    const second = createMorseServer({
+      host: "127.0.0.1",
+      port: 0,
+      apiToken: "test-token",
+      sessionDir: dir,
+    });
+    try {
+      await second.ready;
+      expect(second.sessions.get(id)?.agent.snapshot()).toEqual([
+        { role: "user", text: "hello" },
+      ]);
+    } finally {
+      await second.stop();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("deleting a session survives a restart", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morse-server-delete-"));
+  const first = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiToken: "test-token",
+    sessionDir: dir,
+  });
+  try {
+    const created = await first.handler(
+      jsonRequest("/sessions", { method: "POST" }),
+    );
+    const { id } = (await created.json()) as { id: string };
+    const deleted = await first.handler(
+      jsonRequest(`/sessions/${id}`, { method: "DELETE" }),
+    );
+    expect(deleted.status).toBe(204);
+    await first.stop();
+
+    const second = createMorseServer({
+      host: "127.0.0.1",
+      port: 0,
+      apiToken: "test-token",
+      sessionDir: dir,
+    });
+    try {
+      await second.ready;
+      const response = await second.handler(jsonRequest("/sessions"));
+      const body = (await response.json()) as {
+        sessions: Array<{ id: string }>;
+      };
+      expect(body.sessions.some((session) => session.id === id)).toBe(false);
+    } finally {
+      await second.stop();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("POST /sessions refuses a cwd outside the server root", async () => {
+  const root = await mkdtemp(join(tmpdir(), "morse-server-root-"));
+  const outside = await mkdtemp(join(tmpdir(), "morse-server-outside-"));
+  const inside = join(root, "inside");
+  await mkdir(inside);
+  const escape = join(root, "escape");
+  await symlink(
+    outside,
+    escape,
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  const scoped = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    cwd: root,
+    apiToken: "test-token",
+  });
+  try {
+    const create = (cwd: string): Promise<Response> =>
+      scoped.handler(
+        jsonRequest("/sessions", { method: "POST", body: { cwd } }),
+      );
+
+    const valid = await create("inside");
+    expect(valid.status).toBe(201);
+    expect(((await valid.json()) as { cwd: string }).cwd).toBe(inside);
+
+    expect((await create("..")).status).toBe(400);
+    expect((await create(outside)).status).toBe(400);
+    expect((await create(escape)).status).toBe(400);
+    expect((await create(join(root, "missing"))).status).toBe(400);
+    expect(scoped.sessions.size).toBe(1);
+  } finally {
+    await scoped.stop();
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("a connect manager supplies the server model, credentials, and models", async () => {
+  const model: ModelInfo = {
+    slug: "connect-model",
+    displayName: "Connect Model",
+    contextWindow: 8192,
+    autoCompactTokenLimit: null,
+    baseInstructions: "",
+    reasoningLevels: ["high"],
+    priority: 1,
+    supportedInApi: true,
+  };
+  const credential = {
+    bearer: "connect-token",
+    account: "acct-connect" as AccountId,
+    providerId: "provider-connect" as ProviderId,
+    keyId: "key-connect" as KeyId,
+  };
+  const seen = {
+    access: 0,
+    streamTurn: 0,
+    list: 0,
+    bearer: "",
+    providerId: "",
+    keyId: "",
+    modelSlug: "",
+  };
+  const remote: RemoteDeps = {
+    model: {
+      async streamTurn(request) {
+        seen.streamTurn += 1;
+        seen.bearer = request.bearer;
+        seen.providerId = String(request.providerId ?? "");
+        seen.keyId = String(request.keyId ?? "");
+        seen.modelSlug = request.model.slug;
+        request.onDelta({ kind: "text", text: "from connect" });
+        return {
+          text: "from connect",
+          calls: [],
+          continuation: [],
+          usage: { inputTokens: 2, outputTokens: 3 },
+        };
+      },
+    },
+    credentials: {
+      async access() {
+        seen.access += 1;
+        return credential;
+      },
+      async invalidate() {
+        throw new Error("connect credentials should not be invalidated");
+      },
+    },
+    models: {
+      async list() {
+        seen.list += 1;
+        return [model];
+      },
+    },
+  };
+  const connect = { remoteDeps: () => remote } as ConnectManager;
+  const server = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiToken: "test-token",
+    connect,
+  });
+  try {
+    const models = await server.handler(jsonRequest("/models"));
+    expect(models.status).toBe(200);
+    expect(await models.json()).toEqual({ models: [model] });
+    expect(seen.list).toBe(1);
+
+    const created = await server.handler(
+      jsonRequest("/sessions", {
+        method: "POST",
+        body: { model: "connect-model" },
+      }),
+    );
+    const { id } = (await created.json()) as { id: string };
+    const run = await server.handler(
+      jsonRequest(`/sessions/${id}/runs`, {
+        method: "POST",
+        body: { prompt: "say hi" },
+      }),
+    );
+    expect(run.status).toBe(200);
+    expect(await run.text()).toContain('"text":"from connect"');
+
+    expect(seen.streamTurn).toBe(1);
+    expect(seen.access).toBe(1);
+    expect(seen.bearer).toBe("connect-token");
+    expect(seen.providerId).toBe("provider-connect");
+    expect(seen.keyId).toBe("key-connect");
+    expect(seen.modelSlug).toBe("connect-model");
+  } finally {
+    await server.stop();
+  }
+});

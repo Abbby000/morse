@@ -1,5 +1,5 @@
 export { createConnectManager } from "./manager";
-export { createConnectModelProvider } from "./model-provider";
+export { connectDeps } from "./host-deps";
 export {
   createDecisionTools,
   trackDecisionSession,
@@ -12,6 +12,7 @@ export type {
 export { DECISION_CONTEXT_LIMIT } from "./decision-context";
 export type {
   AgentActionInput,
+  AgentSelection,
   ConnectProviderId,
   DecisionEdgeInput,
   DecisionEdgeKind,
@@ -23,7 +24,6 @@ export type {
   ProviderProtocol,
 } from "./domain";
 export type {
-  AgentSelection,
   ConnectCredentialRef,
   ConnectKeyView,
   ConnectManager,

@@ -36,4 +36,10 @@ describe("css variables", () => {
       light[`${CSS_PREFIX}background`],
     );
   });
+
+  test("the CSS light background matches the shared white-ash token", () => {
+    expect(cssMap(LIGHT)[`${CSS_PREFIX}background`]).toBe(
+      LIGHT.color.background.hex,
+    );
+  });
 });

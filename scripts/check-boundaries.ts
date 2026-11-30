@@ -3,15 +3,15 @@
  *
  *   bun scripts/check-boundaries.ts
  *
- * The gate reads production sources, not tests, because the boundary is about
- * what ships in the package.
+ * The rules come from architecture.json through the generated module. An
+ * unknown package fails the gate. The check reads production sources, not
+ * tests, because the boundary is about what ships in the package.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
+import { BOUNDARY_RULES, type BoundaryRule } from "./boundary-rules.generated";
 
 const ROOT = resolve(import.meta.dir, "..");
-const PACKAGES = resolve(ROOT, "packages");
-const ADAPTERS = resolve(PACKAGES, "adapters");
 
 type Rule = (specifier: string, file: string) => string | null;
 type Import = { specifier: string; line: number };
@@ -22,7 +22,7 @@ const IMPORT_PATTERNS = [
   /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
 ];
 
-function importsOf(source: string): Import[] {
+export function importsOf(source: string): Import[] {
   const imports: Import[] = [];
   for (const pattern of IMPORT_PATTERNS) {
     pattern.lastIndex = 0;
@@ -63,146 +63,122 @@ function leaves(specifier: string, file: string, base: string): string | null {
   return `relative import "${specifier}" leaves ${relative(ROOT, base).replace(/\\/g, "/")}`;
 }
 
-function packageDirectories(): string[] {
-  const dirs: string[] = [];
-  for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    if (entry.name === "adapters") continue;
-    dirs.push(resolve(PACKAGES, entry.name));
-  }
-  for (const entry of readdirSync(ADAPTERS, { withFileTypes: true })) {
-    if (entry.isDirectory()) dirs.push(resolve(ADAPTERS, entry.name));
-  }
-  return dirs;
-}
-
-const UI = resolve(PACKAGES, "ui");
-const CONNECT_SRC = resolve(PACKAGES, "connect", "src");
-const CORE_SRC = resolve(PACKAGES, "core", "src");
-const CLI_SRC = resolve(PACKAGES, "cli", "src");
-
-function uiRule(specifier: string, file: string): string | null {
-  if (!specifier.startsWith(".")) {
-    return `packages/ui may not import external module "${specifier}"`;
-  }
-  return leaves(specifier, file, UI);
-}
-
-function connectRule(specifier: string, file: string): string | null {
-  if (specifier.startsWith(".")) return leaves(specifier, file, CONNECT_SRC);
-  if (specifier.startsWith("node:") || specifier.startsWith("bun:"))
-    return null;
-  for (const name of ["@morse/core", "drizzle-orm", "zod"]) {
-    if (isPackage(specifier, name)) return null;
-  }
-  return `packages/connect may not import "${specifier}"`;
-}
-
-function coreRule(specifier: string, file: string): string | null {
-  for (const name of [
-    "@morse/ui",
-    "@morse/cli",
-    "@morse/connect",
-    "@morse/adapters-codex",
-    "@morse/adapters-local",
-    "ink",
-    "react",
-  ]) {
-    if (isPackage(specifier, name)) {
-      return `packages/core may not import "${specifier}"`;
+function ruleFor(rule: BoundaryRule, root: string): Rule {
+  const base = resolve(root, rule.relativeBase);
+  return (specifier, file) => {
+    if (specifier.startsWith(".")) return leaves(specifier, file, base);
+    for (const name of rule.deny) {
+      if (isPackage(specifier, name)) {
+        return `${rule.name} may not import "${specifier}"`;
+      }
     }
-  }
-  return leaves(specifier, file, CORE_SRC);
-}
-
-function cliRule(specifier: string, file: string): string | null {
-  for (const name of [
-    "@morse/core",
-    "@morse/connect",
-    "@morse/adapters-codex",
-    "@morse/adapters-local",
-  ]) {
-    if (specifier.startsWith(`${name}/`)) {
-      return `packages/cli may not deep import "${specifier}", use the package entry`;
+    for (const name of rule.allow.deepImportDenied) {
+      if (specifier.startsWith(`${name}/`)) {
+        return `${rule.name} may not deep import "${specifier}", use the package entry`;
+      }
     }
-  }
-  return leaves(specifier, file, CLI_SRC);
+    if (rule.allow.builtins && /^(node|bun):/.test(specifier)) return null;
+    if (
+      rule.allow.self &&
+      (specifier === rule.name || specifier.startsWith(`${rule.name}/`))
+    ) {
+      return null;
+    }
+    if (rule.allow.external === "all") return null;
+    for (const name of rule.allow.packages) {
+      if (isPackage(specifier, name)) return null;
+    }
+    return `${rule.name} may not import "${specifier}"`;
+  };
 }
 
-function adapterRule(
-  name: string,
-  src: string,
-  specifier: string,
-  file: string,
-): string | null {
-  if (
-    !specifier.startsWith(".") &&
-    !specifier.startsWith("node:") &&
-    !isPackage(specifier, name) &&
-    !isPackage(specifier, "@morse/core")
-  ) {
-    return `${name} may only import @morse/core and node builtins, not "${specifier}"`;
+function directoriesIn(directory: string): string[] {
+  let entries;
+  try {
+    entries = readdirSync(directory, { withFileTypes: true });
+  } catch {
+    return [];
   }
-  return leaves(specifier, file, src);
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => resolve(directory, entry.name));
 }
 
-const ADAPTER_NAMES = new Set([
-  "@morse/adapters-codex",
-  "@morse/adapters-local",
-]);
+function packageDirectories(root: string): string[] {
+  const packages = resolve(root, "packages");
+  return [
+    ...directoriesIn(resolve(root, "apps")),
+    ...directoriesIn(packages).filter(
+      (directory) => directory !== resolve(packages, "adapters"),
+    ),
+    ...directoriesIn(resolve(packages, "adapters")),
+  ];
+}
 
-const violations: string[] = [];
-for (const dir of packageDirectories()) {
-  let name: string;
-  try {
-    const manifest = JSON.parse(
-      readFileSync(resolve(dir, "package.json"), "utf8"),
-    ) as { name?: string };
-    if (!manifest.name) continue;
-    name = manifest.name;
-  } catch {
-    continue;
-  }
+export function checkBoundaries(root = ROOT): string[] {
+  const violations: string[] = [];
+  const rules = new Map(BOUNDARY_RULES.map((rule) => [rule.name, rule]));
 
-  let rule: Rule;
-  if (name === "@morse/ui") {
-    rule = uiRule;
-  } else if (name === "@morse/connect") {
-    rule = connectRule;
-  } else if (name === "@morse/core") {
-    rule = coreRule;
-  } else if (name === "@morse/cli") {
-    rule = cliRule;
-  } else if (ADAPTER_NAMES.has(name)) {
-    const src = resolve(dir, "src");
-    rule = (specifier, file) => adapterRule(name, src, specifier, file);
-  } else {
-    continue;
-  }
+  for (const dir of packageDirectories(root)) {
+    const manifestPath = resolve(dir, "package.json");
+    if (!existsSync(manifestPath)) continue;
+    let manifest: { name?: string };
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+        name?: string;
+      };
+    } catch {
+      violations.push(
+        `${relative(root, dir).replace(/\\/g, "/")}: unreadable package.json`,
+      );
+      continue;
+    }
+    if (typeof manifest.name !== "string" || manifest.name === "") {
+      violations.push(
+        `${relative(root, dir).replace(/\\/g, "/")}: missing package name`,
+      );
+      continue;
+    }
+    const config = rules.get(manifest.name);
+    if (config === undefined) {
+      violations.push(
+        `${relative(root, dir).replace(/\\/g, "/")}: no boundary rule for "${manifest.name}"`,
+      );
+      continue;
+    }
 
-  const src = resolve(dir, "src");
-  let files: string[];
-  try {
-    files = sourceFiles(src);
-  } catch {
-    continue;
-  }
+    const rule = ruleFor(config, root);
+    const src = resolve(root, config.src);
+    let files: string[];
+    try {
+      files = sourceFiles(src);
+    } catch {
+      violations.push(
+        `${relative(root, src).replace(/\\/g, "/")}: missing src`,
+      );
+      continue;
+    }
 
-  for (const file of files) {
-    const source = readFileSync(file, "utf8");
-    for (const { specifier, line } of importsOf(source)) {
-      const problem = rule(specifier, file);
-      if (problem) {
-        const path = relative(ROOT, file).replace(/\\/g, "/");
-        violations.push(`${path}:${line}: ${problem}`);
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      for (const { specifier, line } of importsOf(source)) {
+        const problem = rule(specifier, file);
+        if (problem) {
+          const path = relative(root, file).replace(/\\/g, "/");
+          violations.push(`${path}:${line}: ${problem}`);
+        }
       }
     }
   }
+  return violations;
 }
 
-if (violations.length > 0) {
-  for (const violation of violations) console.error(violation);
-  console.error(`\n${violations.length} boundary violation(s).`);
-  process.exit(1);
+if (import.meta.main) {
+  const violations = checkBoundaries();
+  if (violations.length > 0) {
+    for (const violation of violations) console.error(violation);
+    console.error(`\n${violations.length} boundary violation(s).`);
+    process.exit(1);
+  }
+  console.log("boundaries ok");
 }
-console.log("boundaries ok");

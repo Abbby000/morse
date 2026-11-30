@@ -6,7 +6,7 @@
  *   bun scripts/verify-interface.ts
  */
 import type { AgentEvent } from "@morse/core";
-import { driveTui } from "../packages/cli/src/tui/verify-tui";
+import { driveTui } from "../apps/cli/src/tui/verify-tui";
 
 const CWD = process.cwd();
 
@@ -37,11 +37,11 @@ function runEvents(): AgentEvent[] {
     },
     {
       type: "tool_call",
-      call: { name: "read", args: { path: "packages/cli/src/args.ts" } },
+      call: { name: "read", args: { path: "apps/cli/src/args.ts" } },
     },
     {
       type: "tool_result",
-      call: { name: "read", args: { path: "packages/cli/src/args.ts" } },
+      call: { name: "read", args: { path: "apps/cli/src/args.ts" } },
       result: { ok: true, output: "line 1\nline 2" },
     },
   ];
@@ -142,7 +142,13 @@ function indexOf(screen: string, needle: string): number {
 }
 
 function hasBlankRun(screen: string): boolean {
-  return screen.includes("\n\n\n");
+  const rows = screen.split("\n");
+  const composerAt = rows.findIndex((row) => row.includes("❯"));
+  const transcript = (
+    composerAt >= 0 ? rows.slice(0, composerAt) : rows
+  ).filter((row) => !row.includes("────"));
+  while (transcript.at(-1)?.trim() === "") transcript.pop();
+  return transcript.join("\n").includes("\n\n\n");
 }
 
 function checks(screens: Screens): Check[] {

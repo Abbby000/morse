@@ -53,6 +53,36 @@ export function chatUrl(
   return `${provider.baseUrl.replace(/\/$/, "")}${path}`;
 }
 
+function messageOf(body: string): string {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (!isRecord(parsed)) return "";
+    const error = parsed["error"];
+    const message = isRecord(error)
+      ? (stringOf(error, "message") ?? stringOf(parsed, "message"))
+      : (stringOf(parsed, "message") ??
+        (typeof error === "string" ? error : undefined));
+    return message ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export async function failure(
+  provider: ProviderDefinition,
+  response: Response,
+): Promise<MorseError> {
+  const body = await response.text().catch(() => "");
+  if (response.status === 401 || body.includes("API_KEY_INVALID")) {
+    return new MorseError("auth", `${provider.label} rejected the API key`);
+  }
+  const detail = messageOf(body) || body.trim();
+  return new MorseError(
+    "provider",
+    `${provider.label} request failed (${response.status})${detail ? `: ${detail.slice(0, 300)}` : ""}`,
+  );
+}
+
 export async function fetchJson(
   provider: ProviderDefinition,
   url: string,
@@ -78,18 +108,8 @@ export async function fetchJson(
       `could not reach ${provider.label}: ${String(cause)}`,
     );
   }
-  if (response.status === 401) {
-    throw new MorseError("auth", `${provider.label} rejected the API key`);
-  }
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    if (detail.includes("API_KEY_INVALID")) {
-      throw new MorseError("auth", `${provider.label} rejected the API key`);
-    }
-    throw new MorseError(
-      "provider",
-      `${provider.label} request failed (${response.status})${detail ? `: ${detail.slice(0, 300)}` : ""}`,
-    );
+    throw await failure(provider, response);
   }
   try {
     return (await response.json()) as unknown;
@@ -131,18 +151,8 @@ export async function fetchStream(
   } catch (cause) {
     throw cause;
   }
-  if (response.status === 401) {
-    throw new MorseError("auth", `${provider.label} rejected the API key`);
-  }
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    if (detail.includes("API_KEY_INVALID")) {
-      throw new MorseError("auth", `${provider.label} rejected the API key`);
-    }
-    throw new MorseError(
-      "provider",
-      `${provider.label} request failed (${response.status})${detail ? `: ${detail.slice(0, 300)}` : ""}`,
-    );
+    throw await failure(provider, response);
   }
   if (!response.body) {
     throw new MorseError("provider", `${provider.label} returned no stream`);

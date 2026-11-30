@@ -55,9 +55,10 @@ async function atomicWrite(path: string, contents: string): Promise<void> {
   await rename(temp, path);
 }
 
-export function createFileSessionStore(path: string): SessionStore {
-  const checkpointsDir = join(dirname(path), "checkpoints");
-
+export function createFileSessionStore(
+  path: string,
+  checkpointsDir = join(dirname(path), "checkpoints"),
+): SessionStore {
   async function readAt(file: string): Promise<SessionCheckpoint | null> {
     try {
       return parseCheckpoint(await readFile(file, "utf8"));

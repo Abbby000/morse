@@ -17,3 +17,5 @@ pre-commit:
       run: bun run boundaries
     dup:
       run: bun run dup
+    docs:
+      run: bun run docs:check

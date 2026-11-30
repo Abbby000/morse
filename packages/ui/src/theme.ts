@@ -64,7 +64,7 @@ const darkColors: Record<ThemeRole, ThemeColor> = {
 };
 
 const lightColors: Record<ThemeRole, ThemeColor> = {
-  background: { hex: "#ffffff", ansi256: 231 },
+  background: { hex: "#f4f3ef", ansi256: 255 },
   surface: { hex: "#f7f7f7", ansi256: 255 },
   surfaceRaised: { hex: "#e9e9e9", ansi256: 254 },
   border: { hex: "#d6d6d6", ansi256: 252 },
@@ -101,6 +101,44 @@ export const THEMES: Readonly<Record<ThemeMode, Theme>> = Object.freeze({
 
 export const THEME_MODES: readonly ThemeMode[] = ["dark", "light"];
 
+const SYSTEM_HEX = [
+  "#000000",
+  "#800000",
+  "#008000",
+  "#808000",
+  "#000080",
+  "#800080",
+  "#008080",
+  "#c0c0c0",
+  "#808080",
+  "#ff0000",
+  "#00ff00",
+  "#ffff00",
+  "#0000ff",
+  "#ff00ff",
+  "#00ffff",
+  "#ffffff",
+] as const;
+
+const CUBE_HEX = ["00", "5f", "87", "af", "d7", "ff"] as const;
+
+const LIGHT_BACKGROUND_LUMINANCE = 0.5;
+
+function ansi256Hex(index: number): string | undefined {
+  if (!Number.isInteger(index) || index < 0 || index > 255) return undefined;
+  if (index < 16) return SYSTEM_HEX[index];
+  if (index < 232) {
+    const cube = index - 16;
+    const r = CUBE_HEX[Math.floor(cube / 36)];
+    const g = CUBE_HEX[Math.floor((cube % 36) / 6)];
+    const b = CUBE_HEX[cube % 6];
+    if (r === undefined || g === undefined || b === undefined) return undefined;
+    return `#${r}${g}${b}`;
+  }
+  const level = (8 + (index - 232) * 10).toString(16).padStart(2, "0");
+  return `#${level}${level}${level}`;
+}
+
 /**
  * Picks a theme. `auto` reads the terminal's `COLORFGBG` hint, which is the
  * only portable signal a terminal offers about its own background. Everything
@@ -113,7 +151,9 @@ export function resolveTheme(
   if (mode === "dark" || mode === "light") return THEMES[mode];
   const background = signals.colorFgBg?.split(";").at(-1)?.trim();
   const index = background === undefined ? NaN : Number(background);
-  if (Number.isInteger(index) && index >= 7) return LIGHT;
+  const hex = ansi256Hex(index);
+  if (hex !== undefined && relativeLuminance(hex) >= LIGHT_BACKGROUND_LUMINANCE)
+    return LIGHT;
   return DARK;
 }
 
