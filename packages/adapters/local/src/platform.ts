@@ -12,10 +12,14 @@ function gitBashPath(): string | undefined {
   return GIT_BASH_CANDIDATES.find((candidate) => existsSync(candidate));
 }
 
-function defaultPosixShell(): string {
-  const shell = process.env["SHELL"];
-  if (shell !== undefined && shell.trim() !== "") return shell;
+export function posixShellPath(): string {
+  const shell = process.env["SHELL"]?.trim();
+  if (shell !== undefined && shell !== "" && !/\s/.test(shell)) return shell;
   return existsSync("/bin/bash") ? "/bin/bash" : "/bin/sh";
+}
+
+function defaultPosixShell(): string {
+  return posixShellPath();
 }
 
 export function resolveShell(): ShellKind {

@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@morse/core";
+import type { AgentEvent, ToolResult } from "@morse/core";
 import { formatTokens, summarizeToolArgs } from "@morse/ui";
 import type { ThemeMode } from "@morse/ui";
 import { APPROVAL_HINT } from "./approval-labels";
@@ -11,6 +11,7 @@ import type {
 import type {
   AppState,
   ConnectStep,
+  Effect,
   HistoryState,
   ToolCallState,
   TranscriptItem,
@@ -175,6 +176,7 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
     case "run_start":
       return {
         ...state,
+        viewport: { offset: 0 },
         run: {
           ...state.run,
           phase: "thinking",
@@ -193,10 +195,25 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
       const next = appendStream(state, "reasoning", event.text);
       return { ...next, run: { ...next.run, phase: "thinking" } };
     }
+    case "assistant_reset":
+      return {
+        ...state,
+        live: state.live.filter(
+          (item) => item.kind !== "assistant" && item.kind !== "reasoning",
+        ),
+      };
     case "assistant_text_delta": {
       const next = appendStream(state, "assistant", event.text);
       return { ...next, run: { ...next.run, phase: "streaming" } };
     }
+    case "assistant_reset":
+      return {
+        ...state,
+        live: state.live.filter(
+          (item) => item.kind !== "assistant" && item.kind !== "reasoning",
+        ),
+        run: { ...state.run, phase: "thinking", activeToolId: undefined },
+      };
     case "tool_call": {
       const next = archiveLiveText(finalizeStreaming(state));
       const call: ToolCallState = {
@@ -208,6 +225,7 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
       };
       return {
         ...next,
+        approval: null,
         live: appendLiveCall(next.live, call),
         run: { ...next.run, phase: "tool_running", activeToolId: call.id },
       };
@@ -219,11 +237,21 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
         ...state,
         run: {
           ...state.run,
-          turns: state.run.turns + 1,
+          turns:
+            state.run.phase === "completed" ||
+            state.run.phase === "cancelled" ||
+            state.run.phase === "error"
+              ? state.run.turns
+              : state.run.turns + 1,
           usage: {
-            inputTokens: state.run.usage.inputTokens + event.usage.inputTokens,
-            outputTokens:
+            inputTokens: Math.max(
+              0,
+              state.run.usage.inputTokens + event.usage.inputTokens,
+            ),
+            outputTokens: Math.max(
+              0,
               state.run.usage.outputTokens + event.usage.outputTokens,
+            ),
           },
         },
       };
@@ -242,23 +270,32 @@ export function reduce(state: AppState, event: AgentEvent): AppState {
       };
     case "run_complete": {
       const finalized = finalizeStreaming(state);
+      const summaryUsage =
+        event.usage.inputTokens === 0 && event.usage.outputTokens === 0
+          ? finalized.run.usage
+          : event.usage;
       return {
         ...finalized,
-        settled: [
-          ...groupSettledToolCalls(finalized.settled, finalized.live),
+        settled: appendSettled(
+          {
+            ...finalized,
+            settled: groupSettledToolCalls(finalized.settled, finalized.live),
+          },
           {
             id: id(),
             kind: "run_summary",
             stopReason: event.stopReason,
-            usage: event.usage,
+            usage: summaryUsage,
             durationMs: event.durationMs,
             model: event.model,
             contextPercent: event.contextPercent,
             turns: finalized.run.turns,
             ts: Date.now(),
           },
-        ],
+        ).settled,
         live: [],
+        slash: null,
+        approval: null,
         run: {
           ...finalized.run,
           phase: "completed",
@@ -285,6 +322,7 @@ export function settleRun(state: AppState): AppState {
     ...finalized,
     settled: groupSettledToolCalls(finalized.settled, finalized.live),
     live: [],
+    run: { ...finalized.run, activeToolId: undefined },
   };
 }
 
@@ -323,7 +361,14 @@ export function setConnectStep(state: AppState, step: ConnectStep): AppState {
 
 export function setConnectBusy(state: AppState, busy: boolean): AppState {
   if (state.connect === null) return state;
-  return { ...state, connect: { ...state.connect, busy } };
+  return {
+    ...state,
+    connect: {
+      ...state.connect,
+      busy,
+      message: busy ? null : state.connect.message,
+    },
+  };
 }
 
 export function setConnectMessage(
@@ -334,8 +379,21 @@ export function setConnectMessage(
   return { ...state, connect: { ...state.connect, message, busy: false } };
 }
 
+const CONNECT_EFFECT_KINDS: ReadonlySet<Effect["kind"]> = new Set([
+  "connectCommand",
+  "connectAddKey",
+  "connectUseModel",
+  "useModel",
+]);
+
 export function closeConnect(state: AppState): AppState {
-  return { ...state, connect: null };
+  return {
+    ...state,
+    connect: null,
+    effects: state.effects.filter(
+      (effect) => !CONNECT_EFFECT_KINDS.has(effect.kind),
+    ),
+  };
 }
 
 export function setSessionSelection(
@@ -360,13 +418,13 @@ export function setComposer(
 
 export function statusLine(state: AppState, text: string): AppState {
   const next = settleRun(state);
-  return {
-    ...next,
-    settled: [
-      ...next.settled,
-      { id: id(), kind: "system", variant: "info", text, ts: Date.now() },
-    ],
-  };
+  return appendSettled(next, {
+    id: id(),
+    kind: "system",
+    variant: "info",
+    text,
+    ts: Date.now(),
+  });
 }
 
 export function groupSettledToolCalls(
@@ -382,7 +440,19 @@ export function groupSettledToolCalls(
   };
   for (const item of live) {
     if (item.kind === "tool_group") {
-      bucket.push(...item.calls);
+      for (const call of item.calls) {
+        if (call.phase === "failed" || call.phase === "denied") {
+          flush();
+          out.push({
+            id: id(),
+            kind: "tool_group",
+            calls: [call],
+            ts: Date.now(),
+          });
+        } else {
+          bucket.push(call);
+        }
+      }
       continue;
     }
     flush();
@@ -390,6 +460,11 @@ export function groupSettledToolCalls(
   }
   flush();
   return out;
+}
+
+function resultPhase(result: ToolResult): ToolCallState["phase"] {
+  if (result.ok) return "done";
+  return /the user denied permission/i.test(result.error) ? "denied" : "failed";
 }
 
 function applyToolResult(
@@ -420,7 +495,7 @@ function applyToolResult(
       matchedHere = true;
       return {
         ...call,
-        phase: event.result.ok ? ("done" as const) : ("failed" as const),
+        phase: resultPhase(event.result),
         finishedAt: Date.now(),
         result: event.result,
       };
@@ -435,7 +510,7 @@ function applyToolResult(
       id: id(),
       info: event.call,
       summary: summarizeToolArgs(event.call.name, event.call.args),
-      phase: event.result.ok ? "done" : "failed",
+      phase: resultPhase(event.result),
       startedAt: Date.now(),
       finishedAt: Date.now(),
       result: event.result,
@@ -450,8 +525,13 @@ function applyToolResult(
   };
 }
 
+export const MAX_SETTLED_ITEMS = 1000;
+
 function appendSettled(state: AppState, item: TranscriptItem): AppState {
-  return { ...state, settled: [...state.settled, item] };
+  return {
+    ...state,
+    settled: [...state.settled, item].slice(-MAX_SETTLED_ITEMS),
+  };
 }
 
 function appendStream(

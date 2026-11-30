@@ -22,6 +22,11 @@ test("transcript capacity leaves room for the chrome", () => {
   expect(transcriptCapacity(4)).toBe(1);
 });
 
+test("transcript capacity reserves the active phase row", () => {
+  expect(transcriptCapacity(24, 1)).toBe(15);
+  expect(transcriptCapacity(9, 1)).toBe(1);
+});
+
 test("the window keeps the newest items that fit the viewport", () => {
   const window = windowTranscript(items, transcriptLines, 6, 0);
   expect(window.items.map((item) => item.id)).toEqual(["5", "6", "7"]);

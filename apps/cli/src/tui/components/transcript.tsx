@@ -52,6 +52,8 @@ export function RunSummaryLine({
       : "0.0 tok/s";
   return (
     <Text color={theme.color.textMuted.hex}>
+      {formatTokens(item.usage.outputTokens)}
+      <Text color={theme.color.textFaint.hex}>{` ${GLYPH.separator} `}</Text>
       {tokensPerSec}
       <Text color={theme.color.textFaint.hex}>{` ${GLYPH.separator} `}</Text>
       {formatDuration(item.durationMs)}

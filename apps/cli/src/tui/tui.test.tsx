@@ -50,7 +50,7 @@ describe("driven TUI", () => {
       const screen = driver.screen();
       expect(screen.split("C:/demo").length - 1).toBe(1);
       expect(screen.split("/help").length - 1).toBe(1);
-      expect(screen).toContain("0 (0%)");
+      expect(screen).toContain("- (0%)");
     } finally {
       await driver.stop();
     }
@@ -129,6 +129,65 @@ describe("driven TUI", () => {
       expect(phaseRow).toBeGreaterThan(-1);
       expect(composerRow).toBeGreaterThan(phaseRow);
       expect(screen).toMatch(/\d+\.\d+s/);
+    } finally {
+      await driver.stop();
+    }
+  });
+
+  test("quiet tool groups show counted list and search headlines", async () => {
+    const driver = await driveTui(
+      {},
+      {
+        onRun: () => [
+          { type: "run_start" },
+          {
+            type: "tool_call",
+            call: { name: "list", args: { path: "src" } },
+          },
+          {
+            type: "tool_result",
+            call: { name: "list", args: { path: "src" } },
+            result: { ok: true, output: "src\n" },
+          },
+          {
+            type: "tool_call",
+            call: { name: "list", args: { path: "docs" } },
+          },
+          {
+            type: "tool_result",
+            call: { name: "list", args: { path: "docs" } },
+            result: { ok: true, output: "docs\n" },
+          },
+          {
+            type: "tool_call",
+            call: { name: "search", args: { pattern: "TODO" } },
+          },
+          {
+            type: "tool_result",
+            call: { name: "search", args: { pattern: "TODO" } },
+            result: { ok: true, output: "src/a.ts:1: TODO\n" },
+          },
+          {
+            type: "tool_call",
+            call: { name: "grep", args: { pattern: "FIXME" } },
+          },
+          {
+            type: "tool_result",
+            call: { name: "grep", args: { pattern: "FIXME" } },
+            result: { ok: true, output: "src/b.ts:2: FIXME\n" },
+          },
+        ],
+      },
+    );
+    try {
+      await driver.send("go");
+      await driver.send("\r");
+      await driver.waitForFrame("Searched 2 patterns");
+      const screen = driver.screen();
+      expect(screen).toContain("Listed 2 folders");
+      expect(screen).toContain("Searched 2 patterns");
+      expect(screen).not.toContain("TODO");
+      expect(screen).not.toContain("FIXME");
     } finally {
       await driver.stop();
     }
@@ -522,7 +581,7 @@ describe("driven TUI", () => {
       ).toBe(false);
       expect(driver.connectSelection().modelRef).toBe("openai/gpt-5");
       expect(driver.connectSelection().effort).toBeNull();
-      expect(driver.frame()).toMatch(/·\s+GPT-5\s+0 \(0%\)/);
+      expect(driver.frame()).toMatch(/·\s+GPT-5\s+- \(0%\)/);
       expect(reloads).toBe(1);
       expect(driver.output()).not.toContain("using openai/gpt-5");
 

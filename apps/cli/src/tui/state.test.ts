@@ -34,6 +34,21 @@ describe("tui reducer", () => {
     ]);
   });
 
+  test("an assistant reset discards a failed stream before the retry", () => {
+    const state = apply([
+      { type: "reasoning_delta", text: "old thought" },
+      { type: "assistant_text_delta", text: "partial " },
+      { type: "assistant_reset" },
+      { type: "assistant_text_delta", text: "done" },
+    ]);
+    expect(state.live).toHaveLength(1);
+    expect(state.live[0]).toMatchObject({
+      kind: "assistant",
+      text: "done",
+      streaming: true,
+    });
+  });
+
   test("a tool call settles the text that led to it", () => {
     const state = apply([
       { type: "assistant_text_delta", text: "looking" },

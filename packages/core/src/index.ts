@@ -1,4 +1,49 @@
 export { createAgent, type Agent } from "./internal/agent";
+export {
+  capabilityId,
+  createCapabilityRegistry,
+  toolCapabilityId,
+  type Capability,
+  type CapabilityGrant,
+  type CapabilityId,
+  type CapabilityRegistry,
+  type CapabilityScope,
+} from "./capabilities";
+export {
+  checkLimits,
+  checkNetwork,
+  checkPath,
+  OPEN_POLICY,
+  type PathCheck,
+  type SandboxPolicy,
+} from "./sandbox";
+export {
+  createSkillRegistry,
+  parseSkill,
+  skillId,
+  type Skill,
+  type SkillId,
+  type SkillRegistry,
+} from "./skills";
+export {
+  buildSystemPrompt,
+  orderedSections,
+  type PromptSection,
+  type SystemPromptInput,
+} from "./prompt";
+export {
+  assembleContext,
+  estimateTokens,
+  type AssembledContext,
+  type ContextFragment,
+} from "./context";
+export {
+  createKernel,
+  type Kernel,
+  type KernelEvent,
+  type KernelPhase,
+  type KernelState,
+} from "./kernel";
 export { splitSegments } from "./internal/approval";
 export { resolveInside, type PathResolution } from "./internal/tools/paths";
 export { MorseError, type ErrorKind } from "./internal/errors";

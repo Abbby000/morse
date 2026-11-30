@@ -2,12 +2,13 @@ import type { ThemeMode } from "@morse/ui";
 import { useCallback, useEffect } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ApprovalCoordinator } from "../approval";
+import { takeEffects } from "../effects";
+import { selectComposerModel } from "../../model-selection";
 import { statusLine } from "../state";
 import type { AppState, Effect } from "../types";
 import type { InkTuiOptions } from "./bootstrap";
 import {
   applyConnectSelection,
-  mergeConnectViews,
   type useConnectCommands,
 } from "./use-connect-commands";
 
@@ -40,6 +41,7 @@ export function useEffects(input: Input): void {
   const {
     addKeyAndPickModel,
     mutateConnect,
+    reloadAgent,
     reportConnectError,
     runConnectCommand,
   } = connect;
@@ -104,20 +106,12 @@ export function useEffects(input: Input): void {
               );
               break;
             }
-            void bridge
-              .use(effect.ref)
+            void selectComposerModel(bridge, effect.ref, effect.effort)
               .then(async (view) => {
-                const selected =
-                  effect.effort === undefined
-                    ? view
-                    : mergeConnectViews(
-                        view,
-                        await bridge.setEffort(effect.effort),
-                      );
-                await options.onConnectChange?.();
                 setState((current) =>
-                  applyConnectSelection(current, selected, options),
+                  applyConnectSelection(current, view, options),
                 );
+                await reloadAgent();
               })
               .catch(reportConnectError);
             break;
@@ -128,15 +122,23 @@ export function useEffects(input: Input): void {
         }
       }
     },
-    [addKeyAndPickModel, exit, mutateConnect, options, run, runConnectCommand],
+    [
+      addKeyAndPickModel,
+      exit,
+      mutateConnect,
+      options,
+      reloadAgent,
+      run,
+      runConnectCommand,
+    ],
   );
 
   useEffect(() => {
     if (effects.length === 0) return;
-    const pending = effects;
+    const { pending } = takeEffects(effects, effects.length);
     setState((current) => ({
       ...current,
-      effects: current.effects.slice(pending.length),
+      effects: takeEffects(current.effects, pending.length).remaining,
     }));
     drainEffects(pending);
   }, [effects, drainEffects]);

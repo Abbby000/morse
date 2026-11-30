@@ -115,6 +115,7 @@ export interface ConnectManager {
   readonly refresh: (provider?: string) => Promise<ConnectView>;
   readonly use: (ref: string) => Promise<ConnectView>;
   readonly useCodex: () => Promise<ConnectView>;
+  readonly useCodexModel: (ref: string) => Promise<ConnectView>;
   readonly setEffort: (effort: string | undefined) => Promise<ConnectView>;
   readonly loginChatGpt: (
     secret: string,

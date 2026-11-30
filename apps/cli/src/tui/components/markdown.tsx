@@ -11,13 +11,13 @@ import {
   type TableAlign,
 } from "@morse/ui";
 import { useTheme } from "../theme";
+import { clipCell, fitColumnWidths } from "./table-width";
 
 /**
  * Renders the shared markdown blocks with terminal styles.
  *
- * `streaming` keeps one stable text node per line so appended tokens cannot
- * remount earlier blocks. Block markers get their final presentation early;
- * the final frame uses the strict parse.
+ * Streaming frames use the same parser with open constructs closed at EOF, so
+ * a completed frame converges on the strict render without leaking markers.
  */
 export function Markdown({
   text,
@@ -26,35 +26,13 @@ export function Markdown({
   text: string;
   streaming?: boolean;
 }): ReactNode {
-  if (streaming) {
-    const lines = text.replace(/\r\n/g, "\n").split("\n");
-    return (
-      <Box flexDirection="column">
-        {lines.map((line, index) => (
-          <Text key={index}>{line === "" ? " " : streamLine(line)}</Text>
-        ))}
-      </Box>
-    );
-  }
   return (
     <Box flexDirection="column">
-      {parseMarkdown(text).map((block, index) => (
+      {parseMarkdown(text, { streaming }).map((block, index) => (
         <BlockView key={blockKey(block, index)} block={block} />
       ))}
     </Box>
   );
-}
-
-function streamLine(line: string): string {
-  const heading = /^ {0,3}#{1,6}[ \t]+(.*)$/.exec(line);
-  if (heading !== null) return heading[1] ?? "";
-  const unordered = /^ {0,3}[-*+][ \t]+(.*)$/.exec(line);
-  if (unordered !== null) return `${GLYPH.separator} ${unordered[1] ?? ""}`;
-  const ordered = /^ {0,3}(\d{1,9})[.)][ \t]+(.*)$/.exec(line);
-  if (ordered !== null) return `${ordered[1]}. ${ordered[2] ?? ""}`;
-  const quote = /^ {0,3}>[ \t]?(.*)$/.exec(line);
-  if (quote !== null) return quote[1] ?? "";
-  return line;
 }
 
 function blockKey(block: MarkdownBlock, index: number): string {
@@ -138,7 +116,8 @@ function TableView({
   block: Extract<MarkdownBlock, { kind: "table" }>;
 }): ReactNode {
   const theme = useTheme();
-  const widths = columnWidths(block);
+  const { columns } = useWindowSize();
+  const widths = fitColumnWidths(columnWidths(block), Math.max(8, columns - 2));
   const renderRow = (cells: readonly Line[], key: number, header: boolean) => (
     <Text
       key={key}
@@ -148,7 +127,10 @@ function TableView({
         <Text key={col} bold={header}>
           {col === 0 ? "" : ` ${GLYPH.separator} `}
           <SpanText
-            spans={padCell(cell, widths[col] ?? 0, block.align[col] ?? null)}
+            spans={clipCell(
+              padCell(cell, widths[col] ?? 0, block.align[col] ?? null),
+              widths[col] ?? 0,
+            )}
           />
         </Text>
       ))}
@@ -212,11 +194,12 @@ function spanParts(
       ) {
         end += 1;
       }
-      const suffix = span.text === span.href ? "" : ` (${span.href})`;
+      const last = spans[end - 1] ?? span;
+      const suffix = last.text === last.href ? "" : ` (${span.href})`;
       for (let cursor = index; cursor < end; cursor += 1) {
         parts.push({
           span: spans[cursor] ?? { text: "" },
-          suffix: cursor === index ? suffix : "",
+          suffix: cursor === end - 1 ? suffix : "",
         });
       }
       index = end;

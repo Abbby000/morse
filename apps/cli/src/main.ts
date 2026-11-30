@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { createInterface } from "node:readline/promises";
 import type { Interface } from "node:readline/promises";
+import { readFile } from "node:fs/promises";
 import { stdin, stdout } from "node:process";
 import {
   createAgent,
@@ -19,6 +20,7 @@ import {
 } from "@morse/connect";
 import { parseArgs } from "./args";
 import { usageText } from "./usage";
+import { versionText } from "./version";
 import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
 import { setTheme } from "./format";
@@ -30,6 +32,8 @@ import {
   createReloadableAgent,
   type ReloadableAgent,
 } from "./agents";
+import { loadComposerModels } from "./model-catalog";
+import { composerModelSlug } from "./model-selection";
 import { createFileSessionStore } from "@morse/adapters-local";
 import { session } from "./session";
 import { startTui, type StartTuiOptions } from "./tui/app";
@@ -41,11 +45,17 @@ import {
 } from "./doctor";
 
 const options = parseArgs(process.argv.slice(2));
+const cwd = options.cwd ?? process.cwd();
 setReasoningVisible(options.reasoning);
 if (options.theme) setTheme(options.theme);
 // Keep the stable session hook pointed at the current renderer (also used by
 // hot reload and the interactive REPL).
 session.render = render;
+
+if (options.showVersion) {
+  process.stdout.write(`${versionText()}\n`);
+  process.exit(0);
+}
 
 if (options.help) {
   process.stdout.write(`${usageText()}\n`);
@@ -61,7 +71,9 @@ if (options.unknownFlags.length > 0) {
 
 if (options.replay) {
   const count = await replayFile(options.replay);
-  process.stdout.write(`\nreplayed ${count} events from ${options.replay}\n`);
+  if (!options.quiet) {
+    process.stdout.write(`\nreplayed ${count} events from ${options.replay}\n`);
+  }
   process.exit(0);
 }
 
@@ -83,12 +95,56 @@ if (options.doctor) {
   process.exit(reportExitCode(report));
 }
 
+if (options.promptFile && !options.task) {
+  options.task = (await readFile(options.promptFile, "utf8")).trim();
+}
+
 const emit = (event: AgentEvent): void => session.render(event);
 
 const coreRuntime = createCoreRuntime();
+
+if (options.listTools) {
+  for (const tool of coreRuntime.tools) {
+    process.stdout.write(`${tool.name}\n`);
+  }
+  process.exit(0);
+}
+
 const connect = createConnectManager();
 const connectView = await connect.view();
 process.on("exit", () => connect.close());
+
+if (options.printModel) {
+  process.stdout.write(`${selectedModel() ?? "default"}\n`);
+  process.exit(0);
+}
+
+if (options.dryRun) {
+  process.stdout.write(
+    `${JSON.stringify(
+      {
+        model: selectedModel() ?? "default",
+        effort: selectedEffort() ?? null,
+        cwd,
+        task: options.task,
+        reasoning: options.reasoning,
+        watch: options.watch,
+        classic: options.classic,
+        yes: options.yes,
+        quiet: options.quiet,
+        noAltScreen: options.noAltScreen,
+        record: options.record ?? null,
+        replay: options.replay ?? null,
+        session: options.session ?? null,
+        maxTurns: options.maxTurns ?? null,
+        promptFile: options.promptFile ?? null,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  process.exit(0);
+}
 
 const stops: Array<() => void> = [];
 if (options.watch) {
@@ -101,10 +157,12 @@ if (options.watch) {
 
 function selectedModel(): string | undefined {
   const selection = connect.agentSelection();
-  if (selection.backend === "connect") {
-    return selection.modelRef ?? connectView.activeModelRef ?? options.model;
-  }
-  return options.model;
+  return composerModelSlug(
+    selection,
+    selection.backend === "connect"
+      ? (connectView.activeModelRef ?? options.model)
+      : options.model,
+  );
 }
 
 function selectedEffort(): string | undefined {
@@ -127,17 +185,18 @@ function buildAgent(
     createAgent({
       model: selectedModel(),
       reasoning: selectedEffort() ? { effort: selectedEffort() } : undefined,
+      maxTurns: options.maxTurns,
       extraInstructions:
         decisionStore.context({
           scope: {
             kind: "repo",
-            value: process.cwd(),
+            value: cwd,
           },
         }) || undefined,
       deps: createAgentDeps(
         {
           approve,
-          cwd: process.cwd(),
+          cwd,
           remote: connect.remoteDeps() ?? undefined,
           sessionStore: decisionSession.sessionStore,
           tools: tools(),
@@ -183,6 +242,7 @@ const allowedPatterns = new Set<string>();
 
 if (canUseTui) {
   try {
+    const composerModels = await loadComposerModels(connect);
     const approvalBridge: {
       request?: (request: { command: string; cwd: string }) => Promise<boolean>;
     } = {};
@@ -202,7 +262,7 @@ if (canUseTui) {
       agent: reloadable.agent,
       model: selectedModel() ?? "default",
       effort: selectedEffort(),
-      cwd: process.cwd(),
+      cwd,
       watch: options.watch,
       recordPath: options.record,
       recorder,
@@ -210,7 +270,7 @@ if (canUseTui) {
       approvalBridge,
       approvalPatterns: allowedPatterns,
       connect,
-      models: connectView.models,
+      models: composerModels,
       theme: options.theme,
       alternateScreen: !options.noAltScreen,
       onConnectChange: () => reloadable.reload(),

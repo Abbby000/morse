@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseSse, type SseFrame } from "./sse";
+import { normalizeSseText, parseSse, type SseFrame } from "./sse";
 
 function streamOf(chunks: readonly string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -20,6 +20,17 @@ async function framesOf(chunks: readonly string[]): Promise<SseFrame[]> {
 function parsed(frame: SseFrame): unknown {
   return JSON.parse(frame.data) as unknown;
 }
+
+test("normalizes lone carriage returns as frame separators", async () => {
+  expect(normalizeSseText("a\rb\r\nc")).toBe("a\nb\nc");
+  const frames = await framesOf([
+    'data: {"type":"token"}\r\rdata: {"type":"done"}\r\r',
+  ]);
+  expect(frames.map((frame) => parsed(frame))).toEqual([
+    { type: "token" },
+    { type: "done" },
+  ]);
+});
 
 test("yields text and reasoning deltas as typed frames", async () => {
   const frames = await framesOf([

@@ -174,6 +174,10 @@ export function parseRecording(text: string, source = "recording"): Recording {
         // Reasoning is not part of the answer and never reaches the history.
         break;
       }
+      case "assistant_reset": {
+        textBuffer = "";
+        break;
+      }
       case "tool_call": {
         const call = readCall(event["call"], source, line);
         flushText();

@@ -46,15 +46,16 @@ describe("live tool grouping", () => {
   test("live calls of one intent share a header", () => {
     const state = events.reduce(reduce, initialState({ model: "luna" }));
     const out = render(state.live);
-    expect(out).toContain("Reading 3 files");
-    expect(out).not.toContain("Read 1 file");
+    expect(out).toContain("Read 2 files");
+    expect(out).toContain("Listing 1 folder");
+    expect(out).not.toContain("Reading 3 files");
   });
 
   test("the header hides its calls until they are toggled open", () => {
     const state = events.reduce(reduce, initialState({ model: "luna" }));
     const closed = render(state.live);
     const open = render(state.live, true);
-    expect(closed).toContain("Reading 3 files  ctrl+t show ⏵");
+    expect(closed).toContain("Read 2 files  ctrl+t show");
     expect(closed).toContain("ctrl+t show");
     expect(closed).not.toContain("a.ts");
     expect(closed).not.toContain("src");
@@ -87,7 +88,8 @@ describe("live tool grouping", () => {
     ];
     const state = mixed.reduce(reduce, initialState({ model: "luna" }));
     const out = render(state.live);
-    expect(out).toContain("Reading 1 file, Running a command");
+    expect(out).toContain("Reading 1 file");
+    expect(out).toContain("Running a command");
   });
 
   test("settling keeps the same headers", () => {

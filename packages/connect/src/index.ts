@@ -1,4 +1,10 @@
 export { createConnectManager } from "./manager";
+export { createStableProvider } from "./model-adapter";
+export type {
+  StableProvider,
+  StableProviderOptions,
+  StableRoute,
+} from "./model-adapter";
 export { connectDeps } from "./host-deps";
 export {
   createDecisionTools,

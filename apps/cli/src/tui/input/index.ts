@@ -18,7 +18,7 @@ import { applyCommand, completeCommand } from "./commands";
 import { applyEdit } from "./edits";
 import { applyHistory, draftHistory, historyText } from "./history";
 import { intentForEvent } from "./keys";
-import { slashMenu, syncSlash } from "./slash";
+import { isSlashParent, slashMatches, slashMenu, syncSlash } from "./slash";
 
 export function handleInput(state: AppState, event: InputEvent): AppState {
   if (event.kind === "key") {
@@ -59,6 +59,7 @@ export function finishRun(state: AppState, cancelled = false): AppState {
   return {
     ...state,
     composer: { ...state.composer, locked: false },
+    slash: null,
     run: {
       ...state.run,
       phase: cancelled ? "cancelled" : state.run.phase,
@@ -78,6 +79,20 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
         { text: state.composer.text, cursor: state.composer.cursor },
         intent.op,
       );
+      if (
+        intent.op.kind === "backspace" &&
+        isSlashParent(view.text) &&
+        slashMenu(state) !== null
+      ) {
+        return setComposer(
+          {
+            ...state,
+            history: draftHistory(state.history, view.text),
+            slash: null,
+          },
+          view,
+        );
+      }
       return syncSlash(
         setComposer(
           { ...state, history: draftHistory(state.history, view.text) },
@@ -88,7 +103,11 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
     case "history": {
       if (state.composer.locked) return state;
       const menu = slashMenu(state);
-      if (menu !== null && state.slash !== null) {
+      const emptyQuery =
+        state.slash?.kind === "commands" &&
+        state.composer.text === "/" &&
+        state.history.entries.some((entry) => entry.trim() !== "");
+      if (menu !== null && state.slash !== null && !emptyQuery) {
         const step = intent.direction === -1 ? -1 : 1;
         const selected =
           (menu.selected + step + menu.items.length) % menu.items.length;
@@ -122,12 +141,14 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
         { text: "", cursor: 0 },
       );
     }
+    case "dismissSlash":
+      return state.slash === null ? state : { ...state, slash: null };
     case "toggleReasoning":
       return toggleUi(state, { showReasoning: !state.ui.showReasoning });
     case "toggleToolCalls":
       return toggleUi(state, { showToolCalls: !state.ui.showToolCalls });
     case "scroll": {
-      const max = selectTranscript(state).length + state.live.length;
+      const max = renderedCount(state);
       const offset = Math.max(
         0,
         Math.min(max, state.viewport.offset - intent.direction),
@@ -139,6 +160,10 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
       return interrupt(state, Date.now());
     case "complete": {
       if (state.composer.locked) return state;
+      const typed = state.composer.text;
+      if (slashMatches(typed).some((command) => command.name === typed)) {
+        return insertSlash(state, `${typed} `);
+      }
       const menu = slashMenu(state);
       const item = menu?.items[menu.selected];
       if (item !== undefined) {
@@ -147,11 +172,20 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
           item.open ? `${item.command} ` : item.command,
         );
       }
-      const completed = completeCommand(state.composer.text);
+      const completed = completeCommand(typed);
       if (completed === null) return state;
       return insertSlash(state, completed);
     }
   }
+}
+
+function renderedCount(state: AppState): number {
+  const visible = (item: { kind: string }): boolean =>
+    item.kind !== "reasoning" || state.ui.showReasoning;
+  return (
+    selectTranscript(state).filter(visible).length +
+    state.live.filter(visible).length
+  );
 }
 
 function insertSlash(state: AppState, text: string): AppState {

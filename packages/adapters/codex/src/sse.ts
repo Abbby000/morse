@@ -1,14 +1,17 @@
 export type SseFrame = { event: string; data: string };
 
+export function normalizeSseText(text: string): string {
+  return text.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+}
+
 export async function* parseSse(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<SseFrame> {
   const decoder = new TextDecoder();
   let buffer = "";
   for await (const chunk of body) {
-    buffer = `${buffer}${decoder.decode(chunk, { stream: true })}`.replaceAll(
-      "\r\n",
-      "\n",
+    buffer = normalizeSseText(
+      `${buffer}${decoder.decode(chunk, { stream: true })}`,
     );
     let boundary = buffer.indexOf("\n\n");
     while (boundary !== -1) {

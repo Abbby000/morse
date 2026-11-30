@@ -3,6 +3,7 @@ import type {
   ConnectProviderView,
   ConnectView,
 } from "../../connect";
+import { codexSlugOf, loadComposerModels } from "../../model-catalog";
 import {
   CONNECT_HELP,
   formatConnectKeys,
@@ -31,13 +32,26 @@ export function applyConnectSelection(
   view: ConnectView,
   config: TuiConfig,
 ): AppState {
-  return setSessionSelection(state, {
-    model:
-      view.backend === "connect"
-        ? (view.activeModelLabel ?? view.activeModelRef ?? "connect")
-        : config.model,
+  const activeRef = view.activeModelRef;
+  const activeLabel =
+    view.activeModelLabel ??
+    state.catalog.models.find((model) => model.ref === activeRef)
+      ?.displayName ??
+    activeRef ??
+    (view.backend === "connect" ? "connect" : config.model);
+  const next = setSessionSelection(state, {
+    model: activeLabel,
     effort: view.effort ?? config.effort ?? null,
   });
+  return {
+    ...next,
+    catalog: {
+      models: next.catalog.models.map((model) => ({
+        ...model,
+        active: model.ref === activeRef,
+      })),
+    },
+  };
 }
 
 function connectErrorText(cause: unknown): string {
@@ -64,6 +78,29 @@ export function useConnectCommands(
     );
   }, []);
 
+  const refreshCatalog = useCallback(async () => {
+    const bridge = options.connect;
+    if (bridge === undefined) return;
+    try {
+      const models = await loadComposerModels(bridge);
+      setState((current) => ({
+        ...current,
+        catalog: { models },
+      }));
+    } catch (cause) {
+      reportConnectError(cause);
+    }
+  }, [options.connect, reportConnectError]);
+
+  const reloadAgent = useCallback(async () => {
+    try {
+      await options.onConnectChange?.();
+    } catch (cause) {
+      reportConnectError(cause);
+    }
+    await refreshCatalog();
+  }, [options.onConnectChange, refreshCatalog, reportConnectError]);
+
   const addKeyAndPickModel = useCallback(
     async (
       bridge: ConnectBridge,
@@ -79,7 +116,6 @@ export function useConnectCommands(
           secret,
           label,
         });
-        await options.onConnectChange?.();
         const models = modelListForProvider(view, providerId);
         setState((current) => {
           const next = applyConnectSelection(
@@ -100,11 +136,12 @@ export function useConnectCommands(
             view,
           );
         });
+        await reloadAgent();
       } catch (cause) {
         reportConnectError(cause);
       }
     },
-    [options, reportConnectError],
+    [options, reloadAgent, reportConnectError],
   );
 
   const mutateConnect = useCallback(
@@ -119,15 +156,15 @@ export function useConnectCommands(
       setState((current) => setConnectBusy(current, true));
       try {
         const view = await work(bridge);
-        await options.onConnectChange?.();
         setState((current) =>
           applyConnectSelection(closeConnect(current), view, options),
         );
+        await reloadAgent();
       } catch (cause) {
         reportConnectError(cause);
       }
     },
-    [options, reportConnectError],
+    [options, reloadAgent, reportConnectError],
   );
 
   const runConnectCommand = useCallback(
@@ -161,15 +198,15 @@ export function useConnectCommands(
             );
             return;
           }
-          await bridge.loginChatGpt(command.secret).then(
-            (view) => {
-              void options.onConnectChange?.();
-              setState((current) =>
-                applyConnectSelection(current, view, options),
-              );
-            },
-            (cause: unknown) => reportConnectError(cause),
-          );
+          try {
+            const view = await bridge.loginChatGpt(command.secret);
+            setState((current) =>
+              applyConnectSelection(current, view, options),
+            );
+            await reloadAgent();
+          } catch (cause) {
+            reportConnectError(cause);
+          }
           return;
         }
         case "help":
@@ -278,6 +315,14 @@ export function useConnectCommands(
         case "use": {
           if (command.ref === "codex") {
             await mutateConnect((active) => active.useCodex());
+          } else if (
+            codexSlugOf(command.ref) !== null &&
+            options.connect?.useCodexModel !== undefined
+          ) {
+            await mutateConnect(
+              (active) =>
+                active.useCodexModel?.(command.ref) ?? active.useCodex(),
+            );
           } else {
             await mutateConnect((active) => active.use(command.ref));
           }
@@ -329,24 +374,31 @@ export function useConnectCommands(
             );
             return;
           }
-          await bridge.importCredentialRef(parsed as never).then(
-            (view) => {
-              void options.onConnectChange?.();
-              setState((current) =>
-                applyConnectSelection(current, view, options),
-              );
-            },
-            (cause: unknown) => reportConnectError(cause),
-          );
+          try {
+            const view = await bridge.importCredentialRef(parsed as never);
+            setState((current) =>
+              applyConnectSelection(current, view, options),
+            );
+            await reloadAgent();
+          } catch (cause) {
+            reportConnectError(cause);
+          }
           return;
         }
       }
     },
-    [options, addKeyAndPickModel, mutateConnect, reportConnectError],
+    [
+      options,
+      addKeyAndPickModel,
+      mutateConnect,
+      reloadAgent,
+      reportConnectError,
+    ],
   );
 
   return {
     reportConnectError,
+    reloadAgent,
     addKeyAndPickModel,
     mutateConnect,
     runConnectCommand,

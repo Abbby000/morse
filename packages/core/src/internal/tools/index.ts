@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { toolCapabilityId } from "../../capabilities";
 import { MorseError } from "../errors";
 import { bashTool } from "./bash";
 import { editTool } from "./edit";
 import { listTool } from "./list";
 import { readTool } from "./read";
+import { searchTool } from "./search";
 import { writeTool } from "./write";
 import type { Tool, ToolContext, ToolResult } from "../types";
 
@@ -48,13 +50,25 @@ export const TOOLS: readonly ToolEntry[] = [
   defineTool(readTool),
   defineTool(editTool),
   defineTool(writeTool),
-  defineTool(bashTool),
+  defineTool(searchTool),
   defineTool(listTool),
+  defineTool(bashTool),
 ];
 
-const REGISTRY = new Map<string, ToolEntry>(
-  TOOLS.map((tool) => [tool.name, tool]),
-);
+export function createToolRegistry(
+  tools: readonly ToolEntry[],
+): Map<string, ToolEntry> {
+  const registry = new Map<string, ToolEntry>();
+  for (const tool of tools) {
+    if (registry.has(tool.name)) {
+      throw new MorseError("provider", `duplicate tool name "${tool.name}"`);
+    }
+    registry.set(tool.name, tool);
+  }
+  return registry;
+}
+
+const REGISTRY = createToolRegistry(TOOLS);
 
 export function toolNames(): string[] {
   return TOOLS.map((tool) => tool.name);
@@ -94,6 +108,19 @@ export async function runToolIn(
     return {
       ok: false,
       error: `unknown tool "${name}". Available tools: ${tools.map((entry) => entry.name).join(", ")}`,
+    };
+  }
+  const capability = toolCapabilityId(tool.name);
+  if (
+    capability !== null &&
+    ctx.capabilities !== undefined &&
+    ctx.capabilities.ids().includes(capability) &&
+    !ctx.capabilities.allows(capability)
+  ) {
+    return {
+      ok: false,
+      unavailable: "unavailable",
+      error: `tool "${tool.name}" needs capability ${capability}`,
     };
   }
 

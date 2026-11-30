@@ -167,6 +167,7 @@ export type UiIntent =
   | { readonly kind: "history"; readonly direction: -1 | 1 }
   | { readonly kind: "submit" }
   | { readonly kind: "clear" }
+  | { readonly kind: "dismissSlash" }
   | { readonly kind: "toggleReasoning" }
   | { readonly kind: "toggleToolCalls" }
   | { readonly kind: "scroll"; readonly direction: -1 | 1 }

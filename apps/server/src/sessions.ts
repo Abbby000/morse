@@ -13,6 +13,7 @@ import {
   resolveShell,
   spawnCommandRunner,
 } from "@morse/adapters-local";
+import { composeServer, serverToolGrants } from "./compose";
 import type {
   DirectoryResult,
   NewSession,
@@ -147,6 +148,9 @@ export function createServerSessions(
             }),
         },
         tools: runtime.tools,
+        capabilities: composeServer(
+          serverToolGrants(runtime.tools.map((tool) => tool.name)),
+        ).capabilities,
         instructions: runtime.instructions,
         sessionStore,
       },

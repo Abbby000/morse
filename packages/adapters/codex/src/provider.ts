@@ -94,6 +94,7 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
     throw new MorseError(
       "provider",
       `Codex request failed (${response.status})${detail ? `: ${detail.slice(0, 300)}` : ""}`,
+      response.status,
     );
   }
   if (!response.body) {

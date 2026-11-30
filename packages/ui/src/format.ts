@@ -1,14 +1,21 @@
 /** Small, renderer-neutral formatters. No DOM, no terminal, no React. */
 
+import { glyphWidth } from "./glyphs";
+
 /** A duration a person reads at a glance. */
 export function formatDuration(ms: number): string {
-  const safe = Math.max(0, ms);
+  const safe = Number.isFinite(ms) ? Math.max(0, ms) : 0;
   if (safe < 60_000) {
     const seconds = safe / 1000;
     return seconds < 10 ? `${seconds.toFixed(1)}s` : `${Math.round(seconds)}s`;
   }
-  const minutes = Math.floor(safe / 60_000);
   const seconds = Math.floor((safe % 60_000) / 1000);
+  if (safe >= 3_600_000) {
+    const hours = Math.floor(safe / 3_600_000);
+    const minutes = Math.floor((safe % 3_600_000) / 60_000);
+    return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
+  }
+  const minutes = Math.floor(safe / 60_000);
   return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
 }
 
@@ -19,6 +26,16 @@ export function formatTokens(count: number): string {
   return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
+/**
+ * A token count right-aligned in a status column. A label wider than the
+ * column keeps its full text instead of asking for a negative pad.
+ */
+export function formatTokenColumn(count: number, width: number): string {
+  const label = formatTokens(count);
+  const pad = Math.max(0, Math.floor(width) - label.length);
+  return `${" ".repeat(pad)}${label}`;
+}
+
 export function formatCount(
   count: number,
   singular: string,
@@ -27,13 +44,34 @@ export function formatCount(
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-/** Collapses whitespace and cuts at the width, marking the cut. */
+/** Collapses whitespace and cuts at the cell width, marking the cut. */
 export function truncate(text: string, width: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  return truncateToWidth(text.replace(/\s+/g, " ").trim(), width);
+}
+
+const GRAPHEME = /\p{M}+|\P{M}\p{M}*/gu;
+
+/**
+ * Cuts text to a cell width. Wide glyphs cost two cells and combining marks
+ * stay with their base, so a status label cannot overflow its column.
+ */
+export function truncateToWidth(text: string, width: number): string {
   if (width <= 0) return "";
-  if (flat.length <= width) return flat;
+  const clusters = text.match(GRAPHEME) ?? [];
+  const within = (limit: number): string => {
+    let out = "";
+    let used = 0;
+    for (const cluster of clusters) {
+      const cells = glyphWidth(cluster);
+      if (used + cells > limit) break;
+      out += cluster;
+      used += cells;
+    }
+    return out;
+  };
+  if (within(width) === text) return text;
   if (width === 1) return "…";
-  return `${flat.slice(0, width - 1)}…`;
+  return `${within(width - 1)}…`;
 }
 
 /**

@@ -27,7 +27,8 @@ export function restoreText(
   eol: "\r\n" | "\n",
   hadBom: boolean,
 ): string {
-  const restored = eol === "\r\n" ? body.replace(/\n/g, "\r\n") : body;
+  const clean = stripBom(body).text;
+  const restored = eol === "\r\n" ? clean.replace(/\n/g, "\r\n") : clean;
   return (hadBom ? UTF8_BOM : "") + restored;
 }
 
@@ -37,6 +38,9 @@ export function describeFsError(cause: unknown, target: string): string {
   if (code === "EACCES" || code === "EPERM")
     return `permission denied: ${target}`;
   if (code === "EISDIR") return `path is a directory, not a file: ${target}`;
+  if (code === "ENOTDIR")
+    return `a path component is not a directory: ${target}`;
+  if (code === "ELOOP") return `too many links in the path: ${target}`;
   if (cause instanceof Error) return `${target}: ${cause.message}`;
   return `${target}: ${String(cause)}`;
 }

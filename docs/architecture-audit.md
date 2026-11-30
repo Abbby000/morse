@@ -7,6 +7,8 @@ Scope: the on-disk working tree at `C:\Users\martian_\Documents\morse_code`, inc
 
 The full status matrix is in [implementation-status.md](implementation-status.md). Detailed component evidence, test coverage, and the script inventory are in [implementation-evidence.md](implementation-evidence.md).
 
+Current state. At HEAD `6a732c2`, the CLI and server live under `apps/`, the headless server is committed, and the generated boundary and status gates are active. The tables below are the original audit snapshots. Use [implementation-status.md](implementation-status.md) for current status.
+
 ## Post-audit changes, 2026-11-22
 
 This section records committed work that landed after the audit. Sections 1 through 12 below are the 2026-11-18 snapshot. Where they disagree with this section, this section and [implementation-status.md](implementation-status.md) describe HEAD. HEAD at this update is `2e726ee`, one commit after the TUI fix `a617ef4`.

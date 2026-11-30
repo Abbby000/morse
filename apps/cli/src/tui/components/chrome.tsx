@@ -7,6 +7,24 @@ import { useTheme } from "../theme";
 
 const ALT_ENTER = "alt+enter newline";
 
+/** Keeps the file end of a path when the status bar has no room for its head. */
+function truncateLeft(text: string, width: number): string {
+  if (width <= 0) return "";
+  if (stringWidth(text) <= width) return text;
+  if (width === 1) return GLYPH.ellipsis;
+  const clusters = text.match(/\P{M}\p{M}*/gu) ?? [...text];
+  let kept = "";
+  let used = 0;
+  for (let i = clusters.length - 1; i >= 0; i -= 1) {
+    const cluster = clusters[i] ?? "";
+    const cells = stringWidth(cluster);
+    if (used + cells > width - 1) break;
+    kept = cluster + kept;
+    used += cells;
+  }
+  return `${GLYPH.ellipsis}${kept}`;
+}
+
 function fitHint(hint: string, width: number): string {
   if (hint.length <= width) return hint;
   const compact = hint.replaceAll(" · ", "·");
@@ -42,13 +60,14 @@ export function StatusBar({
   const theme = useTheme();
   const { columns } = useWindowSize();
   const clamped = Math.min(100, Math.max(0, contextPercent));
-  const tokenLabel = `${formatTokens(contextTokens)} (${clamped}%)`;
+  const tokenCount = contextTokens > 0 ? formatTokens(contextTokens) : "-";
+  const tokenLabel = `${tokenCount} (${clamped}%)`;
   const suffix = ` · ${model}${effort ? ` "${effort}"` : ""}  ${tokenLabel}`;
   const pathWidth = Math.max(
     12,
     Math.min(columns - 3 - stringWidth(suffix), 30),
   );
-  const path = displayPath(cwd, homeDirectory(), pathWidth);
+  const path = truncateLeft(displayPath(cwd, homeDirectory()), pathWidth);
   return (
     <Box>
       <Text>

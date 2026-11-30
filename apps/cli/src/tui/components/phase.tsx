@@ -1,6 +1,6 @@
 import { Box, Text, useAnimation } from "ink";
 import type { ReactNode } from "react";
-import { formatDuration } from "@morse/ui";
+import { formatDuration, GLYPH } from "@morse/ui";
 import { ACTIVE_PHASES } from "../state";
 import { useTheme } from "../theme";
 import type { RunPhase } from "../types";
@@ -47,15 +47,20 @@ export function PhaseIndicator({
   const theme = useTheme();
   const label = phaseLabel(phase);
   const active = ACTIVE_PHASES.has(phase);
+  const terminalFailure = phase === "error" || phase === "cancelled";
   const { time } = useAnimation({ interval: 1000, isActive: active });
   if (label === "") return null;
   const elapsed = formatDuration(Math.max(time, Date.now() - startedAt));
   return (
     <Text>
-      <Spinner active={active} tone={phase === "error" ? "danger" : "accent"} />
+      {terminalFailure ? (
+        <Text color={theme.color.danger.hex}>{GLYPH.failed}</Text>
+      ) : (
+        <Spinner active={active} tone="accent" />
+      )}
       <Text
         color={
-          phase === "error" ? theme.color.danger.hex : theme.color.textMuted.hex
+          terminalFailure ? theme.color.danger.hex : theme.color.textMuted.hex
         }
       >
         {" "}

@@ -8,6 +8,10 @@ function render(text: string): string {
   return renderToString(<Markdown text={text} />, { columns: 100 });
 }
 
+function plain(text: string): string {
+  return text.replace(/\u001b\[[0-9;]*m/g, "");
+}
+
 function widths(text: string): number[] {
   return text
     .split("\n")
@@ -41,6 +45,31 @@ describe("markdown rendering", () => {
   test("a styled link label prints its target once", () => {
     const out = render("a [x **y**](https://e.com) z");
     expect(out.split("https://e.com").length - 1).toBe(1);
+  });
+
+  test("streaming frames still close unclosed emphasis", () => {
+    const out = renderToString(<Markdown text="*text" streaming />, {
+      columns: 100,
+    });
+    expect(plain(out)).toBe("text");
+  });
+
+  test("a styled link prints its target after the whole label", () => {
+    const out = plain(render("a [x **y**](https://e.com) z"));
+    expect(out).toBe("a x y (https://e.com) z");
+  });
+
+  test("a horizontal rule fits a narrow terminal", () => {
+    const out = renderToString(<Markdown text="---" />, { columns: 3 });
+    const rows = out
+      .replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "")
+      .split("\n")
+      .filter((line) => line.trim() !== "");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect([...row].every((ch) => ch === GLYPH.rule)).toBe(true);
+      expect(stringWidth(row)).toBeLessThanOrEqual(3);
+    }
   });
 
   test("streaming lines do not print raw block markers", () => {

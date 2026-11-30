@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   GLYPH,
   GLYPHS,
+  glyphWidth,
   isSingleCellGlyph,
   SPINNER_FRAMES,
   type SpinnerFrame,
@@ -47,6 +48,15 @@ describe("glyphs", () => {
     expect(isSingleCellGlyph("✅")).toBe(false);
     expect(isSingleCellGlyph("✔️")).toBe(false);
     expect(isSingleCellGlyph("ab")).toBe(false);
+  });
+
+  test("combining marks draw on the base and add no cell", () => {
+    expect(glyphWidth("e\u0301")).toBe(1);
+    expect(glyphWidth("e\u0301\u0300")).toBe(1);
+    expect(glyphWidth("界\u0301")).toBe(2);
+    expect(glyphWidth("\u0301")).toBe(0);
+    expect(isSingleCellGlyph("e\u0301")).toBe(true);
+    expect(isSingleCellGlyph("\u0301")).toBe(false);
   });
 
   test("the spinner frame type is the registry's own", () => {

@@ -210,6 +210,7 @@ function fakeConnect(
         })),
       }),
     useCodex: async () => record("use:codex", emptyView()),
+    useCodexModel: async (ref) => record(`useCodexModel:${ref}`, current),
     setEffort: async (effort) =>
       record(`effort:${effort ?? "none"}`, {
         ...current,
@@ -302,7 +303,7 @@ describe("connect TUI", () => {
 
       await driver.send("\r");
       expect(fake.calls).toContain("use:openrouter/gpt-test");
-      expect(driver.frame()).toContain("C:/demo · GPT Test");
+      expect(driver.frame()).toContain("C:/demo · openrouter/gpt-test");
       expect(reloads).toBe(2);
       expect(driver.runs()).toEqual([]);
     } finally {
@@ -332,7 +333,7 @@ describe("connect TUI", () => {
 
       await submit(driver, "/connect use openrouter/gpt-test");
       expect(fake.calls).toContain("use:openrouter/gpt-test");
-      expect(driver.frame()).toContain("C:/demo · GPT Test");
+      expect(driver.frame()).toContain("C:/demo · openrouter/gpt-test");
       expect(reloads).toBe(2);
     } finally {
       await driver.stop();

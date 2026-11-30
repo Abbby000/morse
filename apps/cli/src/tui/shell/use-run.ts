@@ -10,6 +10,17 @@ import type { InkTuiOptions } from "./bootstrap";
 
 type SetState = Dispatch<SetStateAction<AppState>>;
 
+export function startRunState(state: AppState, prompt: string): AppState {
+  const begun = beginRun(state, prompt);
+  if (begun === state) return state;
+  return { ...begun, approval: null, connect: null };
+}
+
+export function endRunState(state: AppState, cancelled: boolean): AppState {
+  const finished = finishRun(state, cancelled);
+  return { ...finished, ui: { ...finished.ui, lastInterruptAt: null } };
+}
+
 export function useRun(
   options: InkTuiOptions,
   setState: SetState,
@@ -22,8 +33,8 @@ export function useRun(
       if (submitted === "" || abort.current !== null) return;
       const controller = new AbortController();
       abort.current = controller;
-      let cancelled = false;
-      setState((current) => beginRun(current, submitted));
+      let interrupted = false;
+      setState((current) => startRunState(current, submitted));
       try {
         await options.agent.run(submitted, {
           signal: controller.signal,
@@ -33,21 +44,23 @@ export function useRun(
           },
         });
       } catch (error) {
-        cancelled = error instanceof MorseError && error.kind === "cancelled";
-        const text = cancelled
-          ? "Interrupted"
-          : error instanceof Error
-            ? error.message
-            : String(error);
-        setState((current) => {
-          const next = notice(current, text, cancelled ? "warn" : "error");
-          return cancelled
-            ? { ...next, run: { ...next.run, phase: "cancelled" } }
-            : next;
-        });
+        interrupted =
+          controller.signal.aborted ||
+          (error instanceof MorseError && error.kind === "cancelled");
+        if (!interrupted) {
+          const text = error instanceof Error ? error.message : String(error);
+          setState((current) => notice(current, text, "error"));
+        }
       } finally {
-        abort.current = null;
-        setState((current) => finishRun(current, cancelled));
+        if (abort.current === controller) abort.current = null;
+        interrupted = interrupted || controller.signal.aborted;
+        if (interrupted) {
+          setState((current) => {
+            const next = notice(current, "Interrupted", "warn");
+            return { ...next, run: { ...next.run, phase: "cancelled" } };
+          });
+        }
+        setState((current) => endRunState(current, interrupted));
       }
     },
     [options],

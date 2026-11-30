@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MorseError, absolutePath } from "@morse/core";
-import { createTokenSource } from "./auth";
+import { createTokenSource, jwtExpiry } from "./auth";
 
 /**
  * SAFETY: every test in this file works inside its own temp directory under
@@ -18,6 +18,19 @@ import { createTokenSource } from "./auth";
  */
 
 const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
+
+function tokenWith(payload: string): string {
+  const encode = (text: string): string =>
+    Buffer.from(text).toString("base64url");
+  return `${encode("{}")}.${encode(payload)}.signature`;
+}
+
+test("jwtExpiry rejects malformed and non-finite claims", () => {
+  expect(jwtExpiry(tokenWith('{"exp":1700000000}'))).toBe(1700000000000);
+  expect(jwtExpiry(tokenWith('{"exp":"later"}'))).toBeNull();
+  expect(jwtExpiry(tokenWith('{"exp":1e999}'))).toBeNull();
+  expect(jwtExpiry("not-a-jwt")).toBeNull();
+});
 const TEMP_SUFFIX = ".morse.tmp";
 
 function jwt(payload: Record<string, unknown>): string {

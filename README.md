@@ -33,23 +33,31 @@ Without a task, `morse` opens an interactive session in a TTY with the Ink-based
 
 Flags:
 
-| Flag                  | Meaning                                                 |
-| --------------------- | ------------------------------------------------------- |
-| `--model <substring>` | Pick a model from the live catalog.                     |
-| `--think <level>`     | Set reasoning effort. Valid levels come from the model. |
-| `--models`            | Print the catalog for your account and exit.            |
-| `--reasoning`         | Show the model's reasoning.                             |
-| `--record <file>`     | Write each event to a JSONL file.                       |
-| `--replay <file>`     | Re-render a recording without calling the model.        |
-| `--yes`               | Allow commands without asking.                          |
-| `--watch`             | Swap changed code into the running session.             |
-| `--classic`           | Use the append-only renderer.                           |
-| `--theme <mode>`      | Start with a theme: `dark`, `light`, or `auto`.         |
-| `--session <file>`    | Persist session checkpoints to a file.                  |
-| `--doctor`            | Check auth and setup, then exit.                        |
-| `--help`, `-h`        | Print usage and exit. Unknown long flags are rejected.  |
+| Flag                        | Meaning                                                      |
+| --------------------------- | ------------------------------------------------------------ |
+| `--model <substring>`, `-m` | Pick a model from the live catalog.                          |
+| `--think <level>`, `-t`     | Set reasoning effort. Valid levels come from the model.      |
+| `--models`                  | Print the catalog for your account and exit.                 |
+| `--print-model`             | Print the selected model and exit.                           |
+| `--list-tools`              | Print the tool names and exit.                               |
+| `--reasoning`, `-r`         | Show the model's reasoning.                                  |
+| `--record <file>`, `-o`     | Write each event to a JSONL file.                            |
+| `--replay <file>`, `-p`     | Re-render a recording without calling the model.             |
+| `--prompt-file <file>`      | Read the task from a file.                                   |
+| `--dry-run`                 | Print the resolved options and exit.                         |
+| `--quiet`                   | Suppress nonessential status lines.                          |
+| `--cwd <dir>`               | Run tools in this directory instead of the launch directory. |
+| `--max-turns <n>`           | Stop after n agent turns. Must be a positive integer.        |
+| `--yes`, `-y`, `-a`         | Allow commands without asking.                               |
+| `--watch`, `-w`             | Swap changed code into the running session.                  |
+| `--no-watch`                | Turn off a watch set earlier on the command line.            |
+| `--classic`, `-c`           | Use the append-only renderer.                                |
+| `--theme <mode>`            | Start with a theme: `dark`, `light`, or `auto`.              |
+| `--session <file>`, `-s`    | Persist session checkpoints to a file.                       |
+| `--doctor`, `-d`            | Check auth and setup, then exit.                             |
+| `--help`, `-h`              | Print usage and exit. Unknown long flags are rejected.       |
 
-In the classic session, `/reset` clears the conversation, `/resume <file>` continues a recording, `/help` lists commands, and `/exit` quits. The interactive TUI supports `/reset`, `/help`, `/status [subcommand]`, `/theme [subcommand]`, `/models [model]`, `/variants [model] [variant]`, `/connect [subcommand]`, and `/exit`. Typing `/` opens a command dropdown above the status bar and hides the repeated slash draft row. Arrow keys move the selection. Tab inserts the highlighted command. Enter runs a leaf command or opens a submenu. Escape closes the list. `/theme` lists dark, light, and auto. Auto reads the terminal background color. The light palette uses a white-ash background. `/status` lists all, session, usage, and context. `/models` selects a model from the host catalog. `/variants` picks a model, then picks one of that model's thinking levels. Successful selections update the status bar and reload the agent without adding a chat line. A line that starts with `/` and matches no command is reported as unknown in both renderers, so a typo never reaches the model. The first Ctrl+C aborts the active task.
+In the classic session, `/reset` clears the conversation, `/resume <file>` continues a recording, `/help` lists commands, and `/exit` quits. The interactive TUI supports `/reset`, `/help`, `/status [subcommand]`, `/theme [subcommand]`, `/models [model]`, `/variants [model] [variant]`, `/connect [subcommand]`, and `/exit`. Use `/usage` for input and output token totals, `/context` for the context window percentage, and `/keys` for the shortcut legend. The aliases `/model`, `/thinking`, and `/provider` run `/models`, `/variants`, and `/connect`. `/quit` and `/clear` remain aliases for `/exit` and `/reset`. Typing `/` opens a command dropdown above the status bar and hides the repeated slash draft row. Arrow keys move the selection. Tab inserts the highlighted command. Enter runs a leaf command or opens a submenu. Escape closes the list. `/theme` lists dark, light, and auto. Auto reads the terminal background color. The light palette uses a white-ash background. `/status` lists all, session, usage, and context. `/models` selects a model from the host catalog. `/variants` picks a model, then picks one of that model's thinking levels. Successful selections update the status bar and reload the agent without adding a chat line. A line that starts with `/` and matches no command is reported as unknown in both renderers, so a typo never reaches the model. The unknown-command message lists every command and alias. The first Ctrl+C aborts the active task.
 
 Commands on a long session are summarized when the context fills, so the agent keeps facts from earlier turns.
 
@@ -63,18 +71,21 @@ Nothing is sandboxed. Tools run with your own permissions.
 
 ## Development
 
-| Command                  | Does                                                     |
-| ------------------------ | -------------------------------------------------------- |
-| `bun run check`          | Type-check all packages and scripts.                     |
-| `bun run test`           | Run the tests.                                           |
-| `bun run fmt`            | Format all files.                                        |
-| `bun run dev`            | Run the CLI in watch mode.                               |
-| `bun run build`          | Compile to `dist/morse.exe`.                             |
-| `bun run boundaries`     | Check package import rules.                              |
-| `bun run docs:check`     | Check generated files and documented script paths.       |
-| `bun run dup`            | Report duplicated code.                                  |
-| `bun run verify-connect` | Check connect providers, storage, models, and streaming. |
-| `bun run server`         | Start the headless server.                               |
+| Command                        | Does                                                     |
+| ------------------------------ | -------------------------------------------------------- |
+| `bun run check`                | Type-check all packages and scripts.                     |
+| `bun run test`                 | Run the tests.                                           |
+| `bun run fmt`                  | Format all files.                                        |
+| `bun run dev`                  | Run the CLI in watch mode.                               |
+| `bun run build`                | Compile to `dist/morse.exe`.                             |
+| `bun run boundaries`           | Check package import rules.                              |
+| `bun run docs:check`           | Check generated files and documented script paths.       |
+| `bun run dup`                  | Report duplicated code.                                  |
+| `bun run verify-connect`       | Check connect providers, storage, models, and streaming. |
+| `bun run server`               | Start the headless server.                               |
+| `bun scripts/upgrade-score.ts` | Check the patch scorecard and regenerate its report.     |
+
+`docs/upgrade-scorecard.tsv` records the interface, architecture, interaction, flow, and rendering patches. `bun scripts/upgrade-score.ts --write` verifies each claimed patch against a real file and regenerates `docs/upgrade-scorecard.md`.
 
 `lefthook.yml` runs the type check, tests, formatter, file-size, boundary, duplication, and generated-doc gates on every commit.
 
@@ -91,4 +102,4 @@ Nothing is sandboxed. Tools run with your own permissions.
 
 Core's `exports` map exposes only the public API, so the CLI cannot import internals.
 
-`docs/design.md` records the design decisions and the measurements behind them. The audit, implementation status, implementation evidence, and remediation plan are in `docs/architecture-audit.md`, `docs/implementation-status.md`, `docs/implementation-evidence.md`, and `docs/remediation-plan.md`. The headless server runs from `apps/server` and starts with `bun run server`. At HEAD `ef823b7`, the server and the `apps` layout are still uncommitted. Its design is in `docs/server.md`.
+`docs/design.md` records the design decisions and the measurements behind them. The audit, implementation status, implementation evidence, and remediation plan are in `docs/architecture-audit.md`, `docs/implementation-status.md`, `docs/implementation-evidence.md`, and `docs/remediation-plan.md`. The headless server runs from `apps/server` and starts with `bun run server`. At HEAD `6a732c2`, the server and the `apps` layout are committed. Its design is in `docs/server.md`.

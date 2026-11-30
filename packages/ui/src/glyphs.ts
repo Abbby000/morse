@@ -21,8 +21,6 @@ export type SpinnerFrame = (typeof SPINNER_FRAMES)[number];
 export const GLYPH = Object.freeze({
   /** Composer prompt arrow. */
   prompt: "❯",
-  /** Tool group marker. */
-  tool: "⏵",
   /** A call that finished well. */
   done: "✔",
   /** A call that failed or was denied. */
@@ -48,7 +46,6 @@ export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
     usage: "spinner",
   })),
   { glyph: GLYPH.prompt, code: 0x276f, usage: "composer prompt" },
-  { glyph: GLYPH.tool, code: 0x23f5, usage: "tool group marker" },
   { glyph: GLYPH.done, code: 0x2714, usage: "call succeeded" },
   { glyph: GLYPH.failed, code: 0x2718, usage: "call failed" },
   { glyph: GLYPH.active, code: 0x25c9, usage: "call running, choice selected" },
@@ -97,15 +94,39 @@ const DEFAULT_EMOJI = new Set([
   0x27b0, 0x27bf, 0x2b1b, 0x2b1c, 0x2b50, 0x2b55,
 ]);
 
+const COMBINING_MARKS: readonly (readonly [number, number])[] = [
+  [0x0300, 0x036f],
+  [0x1ab0, 0x1aff],
+  [0x1dc0, 0x1dff],
+  [0x20d0, 0x20ff],
+  [0xfe20, 0xfe2f],
+];
+
+function isCombiningMark(code: number): boolean {
+  return COMBINING_MARKS.some(([start, end]) => code >= start && code <= end);
+}
+
+/** Cells a glyph occupies. Combining marks draw on the base and cost none. */
+export function glyphWidth(glyph: string): number {
+  let width = 0;
+  for (const char of glyph) {
+    const code = char.codePointAt(0) ?? 0;
+    if (isCombiningMark(code)) continue;
+    width += isWideCodePoint(code) || DEFAULT_EMOJI.has(code) ? 2 : 1;
+  }
+  return width;
+}
+
 /**
  * Whether a glyph is safe to draw as one cell. Exported so the gate and the
  * tests share one rule instead of repeating it.
  */
 export function isSingleCellGlyph(glyph: string): boolean {
   const points = [...glyph];
-  if (points.length !== 1) return false;
-  const code = points[0]?.codePointAt(0);
-  if (code === undefined) return false;
-  if (code === 0xfe0e || code === 0xfe0f) return false;
-  return !isWideCodePoint(code) && !DEFAULT_EMOJI.has(code);
+  if (points.length === 0) return false;
+  for (const point of points) {
+    const code = point.codePointAt(0);
+    if (code === 0xfe0e || code === 0xfe0f) return false;
+  }
+  return glyphWidth(glyph) === 1;
 }

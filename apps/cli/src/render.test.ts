@@ -76,6 +76,25 @@ test("the run summary lands on its own line", () => {
   );
 });
 
+test("an assistant reset discards a partial answer before the retry", () => {
+  const output = capture([
+    { type: "run_start" },
+    { type: "assistant_text_delta", text: "partial " },
+    { type: "assistant_reset" },
+    { type: "assistant_text_delta", text: "done" },
+    {
+      type: "run_complete",
+      stopReason: "end_turn",
+      usage: { inputTokens: 1, outputTokens: 1 },
+      durationMs: 100,
+      model: "test-model",
+      contextPercent: 1,
+    },
+  ]);
+  expect(output).toContain("done\n  test-model");
+  expect(output).not.toContain("partial");
+});
+
 test("reasoning is hidden unless it is asked for", () => {
   setReasoningVisible(false);
   const hidden = capture([

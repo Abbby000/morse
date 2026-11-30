@@ -14,6 +14,22 @@ type CatalogModel = {
   supported_in_api?: boolean;
 };
 
+export function toModelInfo(model: CatalogModel): ModelInfo | null {
+  if (typeof model.slug !== "string" || model.slug.length === 0) return null;
+  return {
+    slug: model.slug,
+    displayName: model.display_name ?? model.slug,
+    contextWindow: Math.max(0, model.context_window ?? 0),
+    autoCompactTokenLimit: model.auto_compact_token_limit ?? null,
+    baseInstructions: model.base_instructions ?? "",
+    reasoningLevels: (model.supported_reasoning_levels ?? [])
+      .map((level) => level.effort ?? "")
+      .filter((effort) => effort.length > 0),
+    priority: model.priority ?? 0,
+    supportedInApi: model.supported_in_api ?? true,
+  };
+}
+
 export async function fetchModels(
   credentials: CredentialSource,
   baseUrl: string = CODEX_BASE_URL,
@@ -44,23 +60,13 @@ export async function fetchModels(
     throw new MorseError(
       "provider",
       `model catalog request failed (${response.status})`,
+      response.status,
     );
   }
   const body = (await response.json()) as { models?: CatalogModel[] };
   return (body.models ?? [])
-    .filter((model) => typeof model.slug === "string" && model.slug.length > 0)
-    .map((model) => ({
-      slug: model.slug as string,
-      displayName: model.display_name ?? (model.slug as string),
-      contextWindow: model.context_window ?? 0,
-      autoCompactTokenLimit: model.auto_compact_token_limit ?? null,
-      baseInstructions: model.base_instructions ?? "",
-      reasoningLevels: (model.supported_reasoning_levels ?? [])
-        .map((level) => level.effort ?? "")
-        .filter((effort) => effort.length > 0),
-      priority: model.priority ?? 0,
-      supportedInApi: model.supported_in_api ?? true,
-    }));
+    .map(toModelInfo)
+    .filter((model): model is ModelInfo => model !== null);
 }
 
 export async function listModels(

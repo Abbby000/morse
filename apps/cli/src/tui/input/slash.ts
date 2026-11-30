@@ -45,12 +45,26 @@ export function isSlashParent(name: string): name is SlashParent {
   return PARENTS.some((parent) => parent === name);
 }
 
-/** Commands that match the draft while it is still a bare name. */
+/** Commands and aliases that match the draft while it is a bare name. */
 export function slashMatches(text: string): readonly CommandInfo[] {
   if (!text.startsWith("/")) return [];
-  const prefix = text.slice(1);
+  const prefix = text.slice(1).toLowerCase();
   if (/\s/.test(prefix)) return [];
-  return COMMANDS.filter((command) => command.name.slice(1).startsWith(prefix));
+  const canonical = COMMANDS.filter((command) =>
+    command.name.slice(1).startsWith(prefix),
+  );
+  const aliases = COMMANDS.flatMap((command) =>
+    (command.aliases ?? [])
+      .filter(
+        (alias) =>
+          alias.slice(1).startsWith(prefix) &&
+          !(command.subcommands ?? []).some(
+            (option) => option.value === alias.slice(1),
+          ),
+      )
+      .map((alias) => ({ ...command, name: alias, usage: alias })),
+  );
+  return [...canonical, ...aliases];
 }
 
 function clamp(selected: number, length: number): number {

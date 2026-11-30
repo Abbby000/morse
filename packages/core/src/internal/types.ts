@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { CapabilityRegistry } from "../capabilities";
 import type { ApprovalGate } from "../ports/approval";
 import type { CredentialSource } from "../ports/credentials";
 import type { FileSystem } from "../ports/fs";
@@ -57,6 +58,8 @@ export type ToolContext = {
   fs: FileSystem;
   /** Runs the shell command of the `bash` tool. */
   runner: CommandRunner;
+  /** Per-agent capability grants. Absent means no capability gate. */
+  capabilities?: CapabilityRegistry;
 };
 
 /** The capabilities `createAgent` requires. The host supplies all of them. */
@@ -77,6 +80,8 @@ export type Deps = {
   shellKind: ShellKind;
   /** Tools advertised to the model and dispatched on each turn. */
   tools: readonly ToolEntry[];
+  /** Per-agent capability grants. Absent means no capability gate. */
+  capabilities?: CapabilityRegistry;
   /** Builds the system instructions for a shell. */
   instructions: (shell: ShellKind) => string;
   /** Optional durable checkpoint store. */
@@ -94,6 +99,8 @@ export type AgentEvent =
   | { type: "run_start" }
   | { type: "reasoning_delta"; text: string }
   | { type: "assistant_text_delta"; text: string }
+  /** Drop the current stream before a retry replays it. */
+  | { type: "assistant_reset" }
   | { type: "tool_call"; call: ToolCallInfo }
   | { type: "tool_result"; call: ToolCallInfo; result: ToolResult }
   | { type: "usage"; usage: Usage }

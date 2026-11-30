@@ -13,7 +13,16 @@ export type CommandInfo = {
   readonly usage: string;
   readonly summary: string;
   readonly subcommands: readonly SlashOption[] | null;
+  readonly aliases?: readonly string[];
 };
+
+export function canonicalCommand(name: string): string {
+  const match = COMMANDS.find(
+    (command) =>
+      command.name === name || (command.aliases ?? []).includes(name),
+  );
+  return match?.name ?? name;
+}
 
 const THEME_OPTIONS: readonly SlashOption[] = [
   ...Object.keys(THEMES).map((mode) => ({
@@ -45,6 +54,7 @@ export const COMMANDS: readonly CommandInfo[] = [
     usage: "/reset",
     summary: "clear the conversation",
     subcommands: null,
+    aliases: ["/clear"],
   },
   {
     name: "/help",
@@ -57,6 +67,7 @@ export const COMMANDS: readonly CommandInfo[] = [
     usage: "/status [subcommand]",
     summary: "show session details",
     subcommands: STATUS_OPTIONS,
+    aliases: ["/usage", "/context"],
   },
   {
     name: "/theme",
@@ -69,23 +80,33 @@ export const COMMANDS: readonly CommandInfo[] = [
     usage: "/models [model]",
     summary: "select a model",
     subcommands: null,
+    aliases: ["/model"],
   },
   {
     name: "/variants",
     usage: "/variants [model] [variant]",
     summary: "select model thinking",
     subcommands: null,
+    aliases: ["/thinking"],
   },
   {
     name: "/connect",
     usage: "/connect [subcommand]",
     summary: "open provider setup when the host supports it",
     subcommands: null,
+    aliases: ["/provider"],
   },
   {
     name: "/exit",
     usage: "/exit",
     summary: "quit morse",
+    subcommands: null,
+    aliases: ["/quit"],
+  },
+  {
+    name: "/keys",
+    usage: "/keys",
+    summary: "show keyboard shortcuts",
     subcommands: null,
   },
 ];
@@ -98,9 +119,34 @@ export function subcommandValues(parent: SlashParent): readonly string[] {
   return subcommands(parent).map((option) => option.value);
 }
 
-export const COMMAND_HINT = COMMANDS.map((command) => command.name).join(" · ");
+export const COMMAND_HINT = COMMANDS.flatMap((command) => [
+  command.name,
+  ...(command.aliases ?? []),
+]).join(" · ");
 
-export function helpText(): string {
+export function helpFor(topic: string): string | null {
+  const normalized = topic.trim().toLowerCase();
+  if (normalized === "") return null;
+  const name = normalized.startsWith("/") ? normalized : `/${normalized}`;
+  const command = COMMANDS.find(
+    (entry) => entry.name === canonicalCommand(name),
+  );
+  if (command === undefined) return null;
+  const details = [
+    `${command.usage} - ${command.summary}`,
+    ...(command.subcommands ?? []).map(
+      (option) => `  ${option.value.padEnd(10)}${option.summary}`,
+    ),
+  ];
+  return details.join("\n");
+}
+
+export function helpText(topic?: string): string {
+  if (topic !== undefined && topic.trim() !== "") {
+    const targeted = helpFor(topic);
+    if (targeted !== null) return targeted;
+    return `no help for ${topic.trim()}\n${helpText()}`;
+  }
   return COMMANDS.map(
     (command) => `${command.usage.padEnd(28)}${command.summary}`,
   ).join("\n");

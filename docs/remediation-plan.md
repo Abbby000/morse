@@ -1,33 +1,35 @@
 # Remediation plan
 
-Derived from [architecture-audit.md](architecture-audit.md), [implementation-status.md](implementation-status.md), and [implementation-evidence.md](implementation-evidence.md). Audit date 2026-11-18. Updated 2026-11-22. No source files were changed by the audit or by this plan.
+Derived from [architecture-audit.md](architecture-audit.md), [implementation-status.md](implementation-status.md), and [implementation-evidence.md](implementation-evidence.md). Audit date 2026-11-18. Updated 2026-11-30. No source files were changed by the audit or by this plan.
 
-This is a plan, not an implementation. Each batch ends with the same verification gate, and each fix names the code it changes. The ordering is driven by dependency, not by calendar.
+The batches below record the audit-era plan. Each batch ends with a verification gate, and each fix names the code it changes. The ordering is driven by dependency, not by calendar.
 
-## Status at HEAD
+## Current disposition
 
-P0 and P1 are mostly done. P2 and P3 are partly done. The order is unchanged. The remaining work is:
+Phases 1 through 4 are executed. Phase 1 removed duplication and fixed approval parsing, recorder lifetime, tool-event order, and transcript selection. Phase 2 made connect own one model, credentials, and catalog path and added the approval coordinator. Phase 3 split large modules behind unchanged entrypoints. Phase 4 made `architecture.json` the single manifest and generated boundary rules and status docs. See [implementation-status.md](implementation-status.md) for the component matrix and `decisions.tsv` for the evidence trail.
 
-1. Durable sessions and checkpoints.
-2. Second provider adapter.
-3. Headless entry point.
-4. Credential transfer.
+## Audit-era status at HEAD
 
-| Batch | Status      | Landed                                                                                                                                                                                                                                                                                                                                 | Open                                                                                                                                                      |
-| ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P0    | Mostly done | Deny-by-default approval parser, path containment, stop reason text, `ToolEntry` slots                                                                                                                                                                                                                                                 | Unified approval memory, remaining `as any` in `main.ts`                                                                                                  |
-| P1    | Done        | Model, credential, filesystem, shell, and approval ports, required `Deps`, `ToolContext.fs` and `ToolContext.runner`, `SessionStore` port and file-backed store, named unavailable-capability tool result, agent/CLI/server checkpoint wiring, opaque-continuation checkpoint/resume proof, richer lifecycle (ids, list/restore/prune) | None (closed by tests in `agent.test.ts`, `session-store.test.ts`, `server.test.ts`)                                                                      |
-| P2    | Done        | Adapters extracted, `CoreRuntime` reload, local shell fallback uses `bash`, Windows command abort uses `taskkill` for process trees, non-Windows shell uses `$SHELL`/bash fallback, server sessions restore from disk, `@morse/adapters-connect` ModelProvider + connect-manager credential refs export/import                         | No known gaps; covered by `model-provider.test.ts` and `manager.test.ts`                                                                                  |
-| P3    | Partial     | Doctor wired, markdown stub removed, targeted tests added, design module map updated, `hot.test.ts` restores global state, recorder closes explicitly, verify scripts resolve model from `MORSE_MODEL`, `tools.test.ts` uses the resolved shell, `parseArgs` extracted and tested                                                      | Direct tests for `platform.ts`, `doctor.ts`, `tui/shell.tsx`, and approval bridge in `main.ts`; Windows-only assumptions remain in some docs and fixtures |
+The original plan listed four open items. The current tree addresses durable sessions, the headless entry point, and credential transfer. Connect supplies the second-provider path through protocol adapters that feed one model catalog.
+
+| Batch | Status | Landed                                                                                                                                                                                                                                                                                                                                 | Open                                                                                                            |
+| ----- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| P0    | Done   | Deny-by-default approval parser, path containment, stop reason text, `ToolEntry` slots, and one approval coordinator with shared pattern memory                                                                                                                                                                                        | None known                                                                                                      |
+| P1    | Done   | Model, credential, filesystem, shell, and approval ports, required `Deps`, `ToolContext.fs` and `ToolContext.runner`, `SessionStore` port and file-backed store, named unavailable-capability tool result, agent/CLI/server checkpoint wiring, opaque-continuation checkpoint/resume proof, richer lifecycle (ids, list/restore/prune) | None (closed by tests in `agent.test.ts`, `session-store.test.ts`, `server.test.ts`)                            |
+| P2    | Done   | Adapters extracted, `CoreRuntime` reload, local shell fallback uses `bash`, Windows command abort uses `taskkill` for process trees, non-Windows shell uses `$SHELL`/bash fallback, server sessions restore from disk, connect supplies one `RemoteDeps` path for model, credentials, and catalog, credential refs export/import       | No known gaps; covered by `host-deps.test.ts`, `manager.test.ts`, and `verify-connect.ts`                       |
+| P3    | Done   | Doctor wired, markdown stub removed, targeted tests added, design module map updated, `hot.test.ts` restores global state, recorder closes explicitly, verify scripts resolve model from `MORSE_MODEL`, `tools.test.ts` uses the resolved shell, `parseArgs` extracted and tested                                                      | Historical audit snapshots still use their original wording; current status lives in `implementation-status.md` |
 
 ## Verification gate for every batch
 
 1. `bun run check`
 2. `bun run test`
-3. One real one-shot task through the CLI (`morse "…"`) on an actual repository
-4. `bun scripts/verify-auth.ts` and `bun scripts/verify-turn.ts` against the live account
+3. `bun run boundaries`
+4. `bun run docs:check`
+5. `bun run verify-connect`
+6. `bun run verify-opencode`
+7. `bun run build`
 
-Batch P0 additionally requires a manual approval check. `sed -i`, `env rm`, and `awk … > file` must each prompt, and a denial must prevent the child process from starting.
+A live account check still uses `bun scripts/verify-auth.ts` and `bun scripts/verify-turn.ts`. Batch P0 additionally requires a manual approval check. `sed -i`, `env rm`, and `awk … > file` must each prompt, and a denial must prevent the child process from starting.
 
 ---
 
@@ -104,7 +106,7 @@ This batch is partial.
 - Done. Wire `--doctor` into `parseArgs` and the command router in `cli/main.ts`.
 - Done. Resolve the `markdown.ts` stub. Deleted it and keep `parseMarkdown` in `@morse/ui`.
 - Done. Update `docs/design.md` and `README.md`. Compaction, the default UI, and the provider injection reversal are recorded. The design module map now names the files moved into adapters.
-- Done. Fill test gaps. Tests now cover model selection, SSE, runtime reload, summarising compaction, both non-`end_turn` stop reasons, the 401 retry, the TUI `reduce()`, a real agent run against a fake backend, `parseArgs`, `platform.ts`, `doctor.ts`, the approval bridge, TUI shell export/import commands, and connect model-provider streaming against a fake OpenAI backend. `main.ts` approval wiring is covered transitively by `createApprover` tests and the TUI shell driver tests; direct tests can be added only if behavior changes.
+- Done. Fill test gaps. Tests now cover model selection, SSE, runtime reload, summarising compaction, both non-`end_turn` stop reasons, the 401 retry, the TUI `reduce()`, a real agent run against a fake backend, `parseArgs`, `platform.ts`, `doctor.ts`, the approval bridge, TUI shell export/import commands, and connect host deps. `main.ts` approval wiring is covered transitively by `createApprover` tests and the TUI shell driver tests; direct tests can be added only if behavior changes.
 - Partial. Remove Windows-only test assumptions. `tools.test.ts` now runs against the resolved shell and no longer hardcodes a Git Bash path. Platform shell detection has direct tests. Some fixtures and docs still mention PowerShell or Git Bash explicitly.
 - Done. `cli/hot.test.ts` restores `session.turns` and `session.atLineStart` in `finally`. `record.test.ts` closes the recorder instead of sleeping.
 

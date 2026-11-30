@@ -1,6 +1,6 @@
 # Headless server runtime contract
 
-This describes the server implemented in `apps/server` (`@morse/server`). The code is uncommitted in this worktree, so [server.md](server.md) still describes the plan at HEAD. Merge this file into `server.md` when the server lands.
+This describes the server implemented in `apps/server` (`@morse/server`). The code is committed at HEAD `6a732c2`. See [server.md](server.md) for the routes and host setup.
 
 Start it with `bun run server`. It binds to `127.0.0.1` by default. `MORSE_HOST` and `MORSE_PORT` override the bind, and the default port is 4123.
 
@@ -9,7 +9,7 @@ Start it with `bun run server`. It binds to `127.0.0.1` by default. `MORSE_HOST`
 | Route                  | Method | Behaviour                                                                                                                                  |
 | ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/health`              | GET    | `{ ok: true }`. Public, no token needed.                                                                                                   |
-| `/models`              | GET    | Live catalog through the Codex adapter. 502 on provider failure.                                                                           |
+| `/models`              | GET    | Live catalog from the active remote deps, Codex or connect. 502 on provider failure.                                                       |
 | `/sessions`            | GET    | List session metadata.                                                                                                                     |
 | `/sessions`            | POST   | Create `{ cwd?, model?, effort? }`. 201 with `{ id, cwd, model, effort }`. 400 for a bad cwd.                                              |
 | `/sessions/:id`        | GET    | Session metadata. 404 when unknown.                                                                                                        |

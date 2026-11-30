@@ -5,6 +5,7 @@ export type Options = {
   effort?: string;
   theme?: ThemeMode | "auto";
   showModels: boolean;
+  showVersion: boolean;
   help: boolean;
   doctor: boolean;
   yes: boolean;
@@ -12,16 +13,24 @@ export type Options = {
   watch: boolean;
   classic: boolean;
   noAltScreen: boolean;
+  cwd?: string;
+  maxTurns?: number;
   unknownFlags: string[];
   record?: string;
   replay?: string;
   session?: string;
+  promptFile?: string;
+  dryRun: boolean;
+  listTools: boolean;
+  printModel: boolean;
+  quiet: boolean;
   task: string;
 };
 
 export function parseArgs(argv: readonly string[]): Options {
   const options: Options = {
     showModels: false,
+    showVersion: false,
     help: false,
     doctor: false,
     yes: false,
@@ -29,43 +38,73 @@ export function parseArgs(argv: readonly string[]): Options {
     watch: false,
     classic: false,
     noAltScreen: false,
+    cwd: undefined,
+    maxTurns: undefined,
     unknownFlags: [],
     record: undefined,
     replay: undefined,
     session: undefined,
+    promptFile: undefined,
+    dryRun: false,
+    listTools: false,
+    printModel: false,
+    quiet: false,
     task: "",
   };
   const words: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === undefined) continue;
-    if (arg === "--model") {
+    if (arg === "--model" || arg === "-m") {
       const value = argv[index + 1];
       if (value !== undefined) options.model = value;
       index += 1;
       continue;
     }
-    if (arg === "--think") {
+    if (arg === "--think" || arg === "-t") {
       const value = argv[index + 1];
       if (value !== undefined) options.effort = value;
       index += 1;
       continue;
     }
-    if (arg === "--record") {
+    if (arg === "--record" || arg === "-o") {
       const value = argv[index + 1];
       if (value !== undefined) options.record = value;
       index += 1;
       continue;
     }
-    if (arg === "--replay") {
+    if (arg === "--replay" || arg === "-p") {
       const value = argv[index + 1];
       if (value !== undefined) options.replay = value;
       index += 1;
       continue;
     }
-    if (arg === "--session") {
+    if (arg === "--session" || arg === "-s") {
       const value = argv[index + 1];
       if (value !== undefined) options.session = value;
+      index += 1;
+      continue;
+    }
+    if (arg === "--prompt-file") {
+      const value = argv[index + 1];
+      if (value !== undefined) options.promptFile = value;
+      index += 1;
+      continue;
+    }
+    if (arg === "--cwd") {
+      const value = argv[index + 1];
+      if (value !== undefined) options.cwd = value;
+      index += 1;
+      continue;
+    }
+    if (arg === "--max-turns") {
+      const value = argv[index + 1];
+      const turns = value === undefined ? Number.NaN : Number(value);
+      if (!Number.isSafeInteger(turns) || turns < 1) {
+        process.stderr.write("--max-turns expects a positive integer\n");
+        process.exit(2);
+      }
+      options.maxTurns = turns;
       index += 1;
       continue;
     }
@@ -73,11 +112,15 @@ export function parseArgs(argv: readonly string[]): Options {
       options.showModels = true;
       continue;
     }
+    if (arg === "--version" || arg === "-v") {
+      options.showVersion = true;
+      continue;
+    }
     if (arg === "--help" || arg === "-h") {
       options.help = true;
       continue;
     }
-    if (arg === "--doctor") {
+    if (arg === "--doctor" || arg === "-d") {
       options.doctor = true;
       continue;
     }
@@ -92,11 +135,11 @@ export function parseArgs(argv: readonly string[]): Options {
       index += 1;
       continue;
     }
-    if (arg === "--yes" || arg === "-y") {
+    if (arg === "--yes" || arg === "-y" || arg === "-a") {
       options.yes = true;
       continue;
     }
-    if (arg === "--reasoning") {
+    if (arg === "--reasoning" || arg === "-r") {
       options.reasoning = true;
       continue;
     }
@@ -104,12 +147,32 @@ export function parseArgs(argv: readonly string[]): Options {
       options.watch = true;
       continue;
     }
-    if (arg === "--classic") {
+    if (arg === "--no-watch") {
+      options.watch = false;
+      continue;
+    }
+    if (arg === "--classic" || arg === "-c") {
       options.classic = true;
       continue;
     }
     if (arg === "--no-alt-screen") {
       options.noAltScreen = true;
+      continue;
+    }
+    if (arg === "--dry-run") {
+      options.dryRun = true;
+      continue;
+    }
+    if (arg === "--list-tools") {
+      options.listTools = true;
+      continue;
+    }
+    if (arg === "--print-model") {
+      options.printModel = true;
+      continue;
+    }
+    if (arg === "--quiet") {
+      options.quiet = true;
       continue;
     }
     if (arg === "--") {

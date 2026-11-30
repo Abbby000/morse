@@ -86,16 +86,16 @@ CLI:
 
 Shared UI:
 
-| File                        | Responsibility                                                   |
-| --------------------------- | ---------------------------------------------------------------- |
-| `packages/ui/src/index.ts`  | Public barrel for `@morse/ui`                                    |
-| `packages/ui/src/css.ts`    | CSS helpers                                                      |
-| `packages/ui/src/format.ts` | Shared formatting helpers                                        |
-| `packages/ui/src/glyphs.ts` | `GLYPHS` and the glyph spec used by TUI tests and the font check |
-| `packages/ui/src/text.ts`   | `parseMarkdown` and text layout helpers                          |
-| `packages/ui/src/theme.ts`  | `THEMES`, theme resolution, and terminal color tokens            |
-| `packages/ui/src/tones.ts`  | Tone colors                                                      |
-| `packages/ui/src/tools.ts`  | Tool argument summaries used by the renderer and the TUI         |
+| File                        | Responsibility                                                       |
+| --------------------------- | -------------------------------------------------------------------- |
+| `packages/ui/src/index.ts`  | Public barrel for `@morse/ui`                                        |
+| `packages/ui/src/css.ts`    | CSS helpers                                                          |
+| `packages/ui/src/format.ts` | Shared formatting helpers                                            |
+| `packages/ui/src/glyphs.ts` | `GLYPHS` and the glyph spec used by TUI tests and the font check     |
+| `packages/ui/src/text.ts`   | `parseMarkdown` and text layout helpers                              |
+| `packages/ui/src/theme.ts`  | `THEMES`, theme resolution, and terminal color tokens                |
+| `packages/ui/src/tones.ts`  | Tone colors                                                          |
+| `packages/ui/src/tools/`    | Tool intents, truncation, and summaries used by the renderer and TUI |
 
 ## Test coverage
 
@@ -171,11 +171,11 @@ The earlier misleading `approval.test.ts` title is fixed. The test now asserts t
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Compaction         | `docs/design.md` describes summarising compaction with a fallback to truncation                                          | `packages/core/src/internal/agent.ts` (`summarize`) matches the description. This audit finding is now closed                                                                        |
 | Interactive UI     | README describes the Ink TUI as the default interactive path                                                             | `apps/cli/src/main.ts` selects the TUI for interactive TTYs. `--classic` keeps the append-only renderer                                                                              |
-| Provider injection | `docs/design.md` records the reversal of the original rejection                                                          | `Deps.model` carries a `ModelProvider`. Only the Codex adapter ships. The design decision now matches the code                                                                       |
+| Provider injection | `docs/design.md` records the reversal of the original rejection                                                          | `Deps.model` carries a `ModelProvider`. Codex is the fallback adapter, and connect can supply one `model`, `credentials`, and `models` set through `RemoteDeps`                      |
 | `morse --doctor`   | `docs/architecture-audit.md` said `doctor.ts` had no `--doctor` flag in `main.ts`                                        | `apps/cli/src/main.ts` parses and runs `--doctor`. This audit finding is now closed                                                                                                  |
 | Module map         | `docs/design.md` once placed `provider.ts`, `sse.ts`, `auth.ts`, `models.ts`, and `platform.ts` under `core/internal/`   | Those files now live under `packages/adapters/codex/` and `packages/adapters/local/`; `core/internal/hot.ts` is deleted. This audit finding is now closed                            |
 | Tool count         | `docs/design.md` used to say "four Windows-correct tools" in the rationale and "four different tools" in the probe notes | Five tools are registered. `write` landed at `cd0b8d0`. This audit finding is now closed                                                                                             |
-| Headless server    | `docs/server.md` at HEAD describes a planned server                                                                      | No server is committed. `apps/server/` is untracked. The plan and the committed code agree that this work remains                                                                    |
+| Headless server    | Older `docs/server.md` called the server a plan                                                                          | `apps/server/` is committed at HEAD `6a732c2`. `createMorseServer` serves the routes in `docs/server.md`, and `index.test.ts` covers restore and delete                              |
 | Open questions     | `docs/design.md` still lists default model, refresh rotation, and reasoning replay as open                               | Default model selection uses catalog priority with review models filtered. `auth.test.ts` covers rotation. Reasoning replay is carried in history but not reconstructed by `/resume` |
 
 ## Security evidence (no values exposed)

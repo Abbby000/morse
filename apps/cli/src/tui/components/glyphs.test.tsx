@@ -95,7 +95,7 @@ describe("tui glyphs", () => {
     expect(out).not.toContain(GLYPH.block);
   });
 
-  test("the tool group header carries the tool marker", () => {
+  test("the tool group header shows the headline without a success marker", () => {
     const calls: ToolCallState[] = [
       {
         id: "c1",
@@ -107,7 +107,7 @@ describe("tui glyphs", () => {
       },
     ];
     const out = render(<ToolGroupView calls={calls} />);
-    expect(out).toContain(GLYPH.tool);
+    expect(out).not.toContain(GLYPH.done);
     expect(out).toContain("Read 1 file");
   });
 
@@ -157,7 +157,7 @@ describe("tui glyphs", () => {
     expect(out).not.toContain("enter send");
   });
 
-  test("the status bar shows zero context as numbers", () => {
+  test("the status bar shows a dash when no tokens are counted", () => {
     const out = render(
       <StatusBar
         cwd="C:/demo/project"
@@ -166,7 +166,7 @@ describe("tui glyphs", () => {
         contextTokens={0}
       />,
     );
-    expect(out).toContain("0 (0%)");
+    expect(out).toContain("- (0%)");
     expect(out).not.toContain(GLYPH.block);
   });
 

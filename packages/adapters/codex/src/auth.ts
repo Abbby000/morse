@@ -222,9 +222,9 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
   }
 }
 
-function jwtExpiry(token: string): number | null {
+export function jwtExpiry(token: string): number | null {
   const exp = decodeJwtPayload(token)?.exp;
-  return typeof exp === "number" ? exp * 1000 : null;
+  return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
 function jwtClaim(token: string, name: string): unknown {

@@ -5,6 +5,10 @@ const RAW_EDITS: readonly (readonly [RegExp, EditOp])[] = [
   [/\u001b\[(?:H|1~|7~)|\u001bOH/, { kind: "moveHome" }],
   [/\u001b\[(?:F|4~|8~)|\u001bOF/, { kind: "moveEnd" }],
   [/\u001b\[3~/, { kind: "deleteForward" }],
+  [/\u001b\[3;5~/, { kind: "deleteWordForward" }],
+  [/\u001b\[3;3~/, { kind: "deleteWordForward" }],
+  [/\u001b\[1;5H/, { kind: "moveBufferStart" }],
+  [/\u001b\[1;5F/, { kind: "moveBufferEnd" }],
   [/\u001b\[1;5D|\u001b\[1;3D/, { kind: "moveWordLeft" }],
   [/\u001b\[1;5C|\u001b\[1;3C/, { kind: "moveWordRight" }],
 ];
@@ -52,6 +56,18 @@ export function decodeKey(input: string, key: KeyLike): UiIntent {
   if (key.ctrl && lower === "u") return edit({ kind: "killToStart" });
   if (key.ctrl && lower === "k") return edit({ kind: "killToEnd" });
   if (key.ctrl && lower === "w") return edit({ kind: "deleteWordBackward" });
+  if (key.ctrl && lower === "d") return edit({ kind: "deleteForward" });
+  if (key.ctrl && lower === "f") return edit({ kind: "moveRight" });
+  if (key.ctrl && lower === "b") return edit({ kind: "moveLeft" });
+  if (key.ctrl && lower === "p") return { kind: "history", direction: -1 };
+  if (key.ctrl && lower === "n") return { kind: "history", direction: 1 };
+  if (key.ctrl && lower === "g") return { kind: "dismissSlash" };
+  if (key.ctrl && raw === "\\") return edit({ kind: "killToStart" });
+  if (key.ctrl && raw === '"') return edit({ kind: "insert", text: '"' });
+  if (key.ctrl && raw === "'") return edit({ kind: "insert", text: "'" });
+  if (key.meta && lower === "g") return { kind: "dismissSlash" };
+  if (key.meta && lower === "t") return { kind: "toggleToolCalls" };
+  if (key.meta && lower === "r") return { kind: "toggleReasoning" };
 
   // Alt+Enter arrives as `ESC CR` in most terminals, as `ESC LF` in a few,
   // and as a kitty CSI-u sequence in others. Ctrl+Enter is a common fallback.
@@ -62,10 +78,11 @@ export function decodeKey(input: string, key: KeyLike): UiIntent {
   if (key.meta && raw === "\n") {
     return edit({ kind: "insert", text: "\n" });
   }
-  if (key.meta && key.ctrl && lower === "j") {
+  if (key.ctrl && (lower === "j" || raw === "\n")) {
     return edit({ kind: "insert", text: "\n" });
   }
   if (key.return) return { kind: "submit" };
+  if (key.ctrl && raw === "\u001b") return { kind: "clear" };
   if (key.escape) return { kind: "clear" };
 
   if (key.ctrl && key.leftArrow) return edit({ kind: "moveWordLeft" });
@@ -90,7 +107,11 @@ export function decodeKey(input: string, key: KeyLike): UiIntent {
   if (key.upArrow) return { kind: "history", direction: -1 };
   if (key.downArrow) return { kind: "history", direction: 1 };
 
+  if (key.tab && key.shift) return { kind: "history", direction: -1 };
   if (key.tab) return { kind: "complete" };
+  if (key.ctrl && raw === " ") {
+    return { kind: "complete" };
+  }
   if (raw === "") return { kind: "ignore" };
   if (key.ctrl || key.meta) return { kind: "ignore" };
   return edit({ kind: "insert", text: raw });

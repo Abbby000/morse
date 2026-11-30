@@ -5,8 +5,8 @@ Companion to [design.md](design.md), [implementation-status.md](implementation-s
 
 ## Status
 
-This is a plan. No server is committed at HEAD (`2e726ee`). `apps/server/` and
-`scripts/smoke-server.ts` are untracked. The one-shot CLI is the committed entry point.
+The server is implemented at HEAD (`6a732c2`). `apps/server/` is committed and starts with
+`bun run server`. The one-shot CLI remains the default entry point for terminal use.
 
 ## Why a server exists
 
@@ -40,6 +40,6 @@ The server reuses `AgentEvent` unchanged. That union carries `user_message`, `ru
 
 ## Not yet
 
-- Durable sessions. The session map is in memory.
-- `GET /sessions/:id/events` as a separate subscription.
-- Webhook mapping, cloud isolation, and a second provider.
+- Webhook mapping.
+- Cloud isolation.
+- A host lifecycle wrapper outside `createMorseServer`.

@@ -39,6 +39,16 @@ test("pickDefault throws when no model is available", () => {
   }
 });
 
+test("resolveModel trims whitespace around the requested slug", () => {
+  const catalog = [model("luna"), model("solar")];
+  expect(resolveModel(catalog, "  luna  ").slug).toBe("luna");
+});
+
+test("contextBudget never exceeds the window for a negative headroom", () => {
+  const catalog = [model("luna", { contextWindow: 1000 })];
+  expect(contextBudget(catalog[0]!, -500)).toBe(1000);
+});
+
 test("resolveModel prefers the exact slug over higher-priority substrings", () => {
   const catalog = [
     model("gpt-5", { priority: 1 }),

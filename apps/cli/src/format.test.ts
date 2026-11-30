@@ -21,7 +21,7 @@ test("toolSummary shows the argument a person cares about", () => {
 });
 
 test("toolSummary falls back to the raw arguments for an unknown tool", () => {
-  expect(toolSummary("grep", { pattern: "x" })).toBe('{"pattern":"x"}');
+  expect(toolSummary("grep", { pattern: "x" })).toBe("x");
   expect(toolSummary("grep", {})).toBe("");
 });
 

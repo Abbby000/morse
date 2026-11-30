@@ -266,7 +266,7 @@ class ConnectManagerImpl implements ConnectManager {
       if (row === undefined) fail(`unknown key "${id}"`);
       if (!this.isHealthy(row)) fail(`key "${id}" is cooling down`);
       const state = this.store.getState();
-      if (state.modelRef !== null) {
+      if (state.backend === "connect" && state.modelRef !== null) {
         const provider = String(parseModelRef(state.modelRef).providerId);
         if (provider !== row.providerId) {
           fail(`key "${id}" belongs to ${row.providerId}, not ${provider}`);
@@ -331,6 +331,22 @@ class ConnectManagerImpl implements ConnectManager {
     return this.serialize(() => {
       this.store.setState(
         { backend: "codex", modelRef: null, keyId: null },
+        this.now(),
+      );
+      this.refreshSelection();
+      return this.buildView();
+    });
+  }
+
+  async useCodexModel(ref: string): Promise<ConnectView> {
+    return this.serialize(() => {
+      const trimmed = ref.trim();
+      const slug = trimmed.startsWith("codex/")
+        ? trimmed.slice("codex/".length)
+        : "";
+      if (slug === "") fail(`invalid Codex model "${ref}"`);
+      this.store.setState(
+        { backend: "codex", modelRef: trimmed, keyId: null },
         this.now(),
       );
       this.refreshSelection();

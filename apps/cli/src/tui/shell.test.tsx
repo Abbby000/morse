@@ -29,7 +29,7 @@ describe("TUI shell", () => {
       await driver.send("/connect login sk-chatgpt-test");
       await driver.send("\r");
       await driver.waitForConnectCall("loginChatGpt");
-      await driver.waitForFrame("connect  0 (0%)");
+      await driver.waitForFrame("connect  - (0%)");
       await driver.waitForSession((session) => session.model === "connect");
       expect(driver.connectCalls()).toContain("loginChatGpt");
       expect(driver.session().model).toBe("connect");
@@ -48,7 +48,7 @@ describe("TUI shell", () => {
       );
       await driver.send("\r");
       await driver.waitForConnectCall("importCredentialRef");
-      await driver.waitForFrame("connect  0 (0%)");
+      await driver.waitForFrame("connect  - (0%)");
       await driver.waitForSession((session) => session.model === "connect");
       expect(driver.connectCalls()).toContain("importCredentialRef");
       expect(driver.session().model).toBe("connect");

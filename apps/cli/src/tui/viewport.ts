@@ -2,8 +2,8 @@ import type { TranscriptItem } from "./types";
 
 export const TRANSCRIPT_CHROME_ROWS = 8;
 
-export function transcriptCapacity(rows: number): number {
-  return Math.max(1, rows - TRANSCRIPT_CHROME_ROWS);
+export function transcriptCapacity(rows: number, phaseRows = 0): number {
+  return Math.max(1, rows - TRANSCRIPT_CHROME_ROWS - phaseRows);
 }
 
 function countLines(text: string): number {

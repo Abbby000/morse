@@ -23,6 +23,25 @@ type ParsedRefDef = {
 type RefDestination = { href: string; rest: string; title?: string };
 type RefTitle = { title: string; rest: string };
 
+function refKey(label: string): string {
+  return label.trim().toLowerCase();
+}
+
+/** Whether a line uses a label as a reference link target. */
+function lineUsesRef(line: string, label: string): boolean {
+  const key = refKey(label);
+  for (const match of line.matchAll(/!?\[([^\]]*)\](?:\[([^\]]*)\])?/g)) {
+    const text = match[1] ?? "";
+    const id = match[2];
+    if (id === undefined) {
+      if (refKey(text) === key) return true;
+    } else if (refKey(id === "" ? text : id) === key) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function stripContainers(line: string): { text: string; prefixLen: number } {
   let text = line;
   let prefixLen = 0;
@@ -92,11 +111,17 @@ export function extractRefDefs(lines: string[]): RefDefResult {
     const ref = parseRefDefAt(lines, i);
     if (ref !== null) {
       if (paragraphOpen) {
+        const previous = lines[i - 1] ?? "";
+        if (previous.trim() !== "" && lineUsesRef(previous, ref.label)) {
+          const id = refKey(ref.label);
+          if (!refs.has(id)) refs.set(id, ref.ref);
+          for (let j = i; j < ref.next; j += 1) removed.add(j);
+        }
         paragraphOpen = true;
         i = ref.next - 1;
         continue;
       }
-      const id = ref.label.trim().toLowerCase();
+      const id = refKey(ref.label);
       if (!refs.has(id)) refs.set(id, ref.ref);
       for (let j = i; j < ref.next; j += 1) removed.add(j);
       i = ref.next - 1;
@@ -126,7 +151,7 @@ export function extractRefDefs(lines: string[]): RefDefResult {
         if (ok) {
           const ref3 = parseRefDefAt(innerLines, i);
           if (ref3 !== null) {
-            const id = ref3.label.trim().toLowerCase();
+            const id = refKey(ref3.label);
             if (!refs.has(id)) refs.set(id, ref3.ref);
             for (let j = i; j < ref3.next; j += 1) removed.add(j);
             i = ref3.next - 1;

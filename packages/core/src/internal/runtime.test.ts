@@ -124,7 +124,10 @@ test("an injected watcher drives reload and reports an unavailable watch", async
   expect(watched).toContain("core");
   await Bun.sleep(DEBOUNCE_WAIT_MS);
   fire?.("tools\\list.ts");
-  await Bun.sleep(20);
+  const deadline = Date.now() + 1000;
+  while (reports.length === 0 && Date.now() < deadline) {
+    await Bun.sleep(10);
+  }
   expect(reports).toEqual(["tools/list.ts"]);
   stop();
   expect(closed).toBe(true);

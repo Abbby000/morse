@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import {
   _resetShellCacheForTests,
+  posixShellPath,
   resolveShell,
   shellInvocation,
 } from "./platform";
@@ -17,21 +18,29 @@ afterEach(() => {
 
 test("resolveShell uses git-bash on non-windows", () => {
   Object.defineProperty(process, "platform", { value: "linux" });
-  process.env["SHELL"] = "/bin/bash";
+  process.env["SHELL"] = process.execPath;
   _resetShellCacheForTests();
   expect(resolveShell()).toBe("git-bash");
-  expect(shellInvocation("git-bash", "echo hi").file).toBe("/bin/bash");
+  expect(shellInvocation("git-bash", "echo hi").file).toBe(process.execPath);
 });
 
 test("resolveShell honors SHELL on non-windows", () => {
   Object.defineProperty(process, "platform", { value: "darwin" });
-  process.env["SHELL"] = "/bin/zsh";
+  process.env["SHELL"] = process.execPath;
   _resetShellCacheForTests();
   expect(resolveShell()).toBe("git-bash");
   expect(shellInvocation("git-bash", "echo hi")).toEqual({
-    file: "/bin/zsh",
+    file: process.execPath,
     args: ["-c", "echo hi"],
   });
+});
+
+test("posixShellPath ignores a SHELL with embedded arguments", () => {
+  Object.defineProperty(process, "platform", { value: "linux" });
+  process.env["SHELL"] = "  /bin/bash -l  ";
+  const path = posixShellPath();
+  expect(path === "/bin/bash" || path === "/bin/sh").toBe(true);
+  expect(shellInvocation("git-bash", "echo hi").file).toBe(path);
 });
 
 test("powershell invocation is explicit", () => {

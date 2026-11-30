@@ -6,9 +6,23 @@ const MARKER = "●";
 const BRANCH = "└─";
 const FRAME = "│";
 const MAX_RESULT_LINES = 8;
+let pendingText = "";
 
 export function setReasoningVisible(value: boolean): void {
   session.reasoning = value;
+}
+
+function flushPending(force = false): void {
+  if (pendingText.length === 0) return;
+  if (force) {
+    write(pendingText);
+    pendingText = "";
+    return;
+  }
+  const cut = pendingText.lastIndexOf("\n");
+  if (cut < 0) return;
+  write(pendingText.slice(0, cut + 1));
+  pendingText = pendingText.slice(cut + 1);
 }
 
 export function render(event: AgentEvent): void {
@@ -17,6 +31,7 @@ export function render(event: AgentEvent): void {
       session.turns = 0;
       session.startedAt = Date.now();
       session.atLineStart = true;
+      pendingText = "";
       write(
         `${style.accent("╭─")} ${style.bold("MORSE")} ${style.dim("· working")}\n`,
       );
@@ -27,23 +42,33 @@ export function render(event: AgentEvent): void {
       if (session.reasoning) write(style.dim(event.text));
       break;
     case "assistant_text_delta":
-      write(event.text);
+      pendingText += event.text;
+      flushPending();
+      break;
+    case "assistant_reset":
+      pendingText = "";
       break;
     case "tool_call":
+      flushPending(true);
       write(toolLine(event.call.name, event.call.args));
       break;
     case "tool_result":
+      flushPending(true);
       write(resultBlock(event.call.name, event.result));
       break;
     case "usage":
       session.turns += 1;
       break;
+    case "assistant_reset":
+      break;
     case "compaction":
+      flushPending(true);
       write(
         `${style.dim(`  ${FRAME} ${BRANCH}  compacted ${event.removed} older items`)}\n`,
       );
       break;
     case "run_complete":
+      flushPending(true);
       write(runSummary(event));
       break;
     default: {

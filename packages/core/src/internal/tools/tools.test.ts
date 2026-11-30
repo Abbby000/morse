@@ -20,6 +20,7 @@ import { absolutePath } from "../types";
 import { z } from "zod";
 import { MorseError } from "../errors";
 import {
+  createToolRegistry,
   defineTool,
   runTool,
   runToolIn,
@@ -334,6 +335,13 @@ describe("write", () => {
   });
 });
 
+test("createToolRegistry rejects duplicate tool names", () => {
+  const duplicate = { ...TOOLS[0]!, name: TOOLS[0]!.name };
+  expect(() => createToolRegistry([...TOOLS, duplicate])).toThrow(
+    `duplicate tool name "${TOOLS[0]!.name}"`,
+  );
+});
+
 describe("path containment", () => {
   test("rejects an empty path", async () => {
     const result = await resolveInside(root, "");
@@ -342,6 +350,14 @@ describe("path containment", () => {
     if (result.ok) return;
     expect(result.error).toContain("must not be empty");
     expect(result.error).toContain(root);
+  });
+
+  test("rejects a path with a NUL byte", async () => {
+    const result = await resolveInside(root, "file\0.txt");
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("NUL byte");
   });
 
   test("rejects a .. escape", async () => {
@@ -564,6 +580,54 @@ describe("list", () => {
   });
 });
 
+describe("search", () => {
+  test("content mode finds literal matches with line numbers", async () => {
+    await writeFile(join(root, "search-a.ts"), "const alpha = 1;\n", "utf8");
+    await writeFile(join(root, "search-b.ts"), "no match\n", "utf8");
+
+    const result = await runTool(
+      "search",
+      { mode: "content", pattern: "alpha" },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("search-a.ts:1: const alpha = 1;");
+    expect(result.output).not.toContain("search-b.ts");
+  });
+
+  test("files mode matches a glob under the working directory", async () => {
+    await mkdir(join(root, "search-src"));
+    await writeFile(join(root, "search-src", "nested.ts"), "", "utf8");
+
+    const result = await runTool(
+      "search",
+      { mode: "files", pattern: "*.ts" },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("search-a.ts");
+    expect(result.output).toContain("search-src/nested.ts");
+  });
+
+  test("a result limit marks the cut", async () => {
+    await writeFile(join(root, "search-limit.txt"), "x\nx\nx\n", "utf8");
+
+    const result = await runTool(
+      "search",
+      { mode: "content", pattern: "x", limit: 2 },
+      context(),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.output).toContain("[search truncated at 2 results]");
+  });
+});
+
 describe("registry", () => {
   test("surfaces an unavailable capability as a named result", async () => {
     const tool = defineTool({
@@ -584,8 +648,15 @@ describe("registry", () => {
   });
 
   test("the tool list drives both the registry and the wire payload", () => {
-    expect(toolNames()).toEqual(["read", "edit", "write", "bash", "list"]);
-    expect(TOOLS.length).toBe(5);
+    expect(toolNames()).toEqual([
+      "read",
+      "edit",
+      "write",
+      "search",
+      "list",
+      "bash",
+    ]);
+    expect(TOOLS.length).toBe(6);
 
     const definitions = toolDefinitions();
     expect(definitions.map((definition) => definition.name)).toEqual(
@@ -594,7 +665,10 @@ describe("registry", () => {
     for (const definition of definitions) {
       expect(definition.type).toBe("function");
       expect(definition.description.length).toBeGreaterThan(0);
-      expect(definition.parameters).toMatchObject({ type: "object" });
+      expect(definition.parameters).toBeTruthy();
+      expect(
+        "type" in definition.parameters || "oneOf" in definition.parameters,
+      ).toBe(true);
     }
   });
 

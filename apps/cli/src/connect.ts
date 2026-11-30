@@ -1,4 +1,4 @@
-import type { ConnectManager } from "@morse/connect";
+import type { ConnectManager, ConnectView } from "@morse/connect";
 
 export type {
   AgentSelection,
@@ -28,4 +28,8 @@ export type ConnectBridge = Pick<
   | "exportCredentialRef"
   | "importCredentialRef"
   | "remoteDeps"
->;
+> & {
+  readonly useCodexModel?: (
+    ref: string,
+  ) => Promise<import("@morse/connect").ConnectView>;
+};

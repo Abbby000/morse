@@ -5,7 +5,14 @@ import {
   planCompaction,
 } from "./context";
 import { MorseError } from "./errors";
+import {
+  createRunJournal,
+  type ProviderDelta,
+  type RunJournal,
+} from "./events";
 import { contextBudget, resolveModel } from "./model-selection";
+import { assertNotAborted, requestWithRetry } from "./request";
+import { stableStringify } from "./stable-json";
 import { runToolIn, toolDefinitions, type ToolEntry } from "./tools/index";
 import type {
   Credential,
@@ -19,7 +26,6 @@ import {
   absolutePath,
   type AbsolutePath,
   type AgentConfig,
-  type AgentEvent,
   type Deps,
   type HistoryItem,
   type RunOptions,
@@ -48,11 +54,9 @@ export type Agent = {
 
 const DEFAULT_MAX_TURNS = 200;
 
-/** Identical tool calls this many times in a row are tolerated; the next is refused. */
+/** A signature seen this many times in the recent window is refused. */
 const MAX_REPEATED_CALLS = 3;
-
-const TRANSIENT_RETRIES = 3;
-const TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [500, 1_000, 2_000];
+const REPEAT_WINDOW = MAX_REPEATED_CALLS * 2 + 1;
 
 export function createAgent(config: AgentConfig): Agent {
   const deps: Deps = config.deps;
@@ -103,7 +107,7 @@ export function createAgent(config: AgentConfig): Agent {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       history: structuredClone(history),
-      cwd: config.cwd,
+      cwd,
       model: config.model,
       effort: config.reasoning?.effort,
     };
@@ -131,7 +135,7 @@ export function createAgent(config: AgentConfig): Agent {
   async function requestOnce(
     credential: Credential,
     signal: AbortSignal,
-    onEvent: ((event: AgentEvent) => void) | undefined,
+    onDelta: (delta: ProviderDelta) => void,
   ): Promise<TurnOutput> {
     const current = model as ModelInfo;
     return deps.model.streamTurn({
@@ -146,42 +150,18 @@ export function createAgent(config: AgentConfig): Agent {
       account: credential.account,
       ...routingOf(credential),
       signal,
-      onDelta: (delta) => {
-        if (delta.kind === "text")
-          onEvent?.({ type: "assistant_text_delta", text: delta.text });
-        else onEvent?.({ type: "reasoning_delta", text: delta.text });
-      },
+      onDelta,
     });
   }
 
-  async function turn(
-    signal: AbortSignal,
-    onEvent: ((event: AgentEvent) => void) | undefined,
-  ): Promise<TurnOutput> {
-    const source = tokens as CredentialSource;
-    let attempt = 0;
-    for (;;) {
-      try {
-        const credential = await source.access();
-        return await requestOnce(credential, signal, onEvent);
-      } catch (error) {
-        if (error instanceof MorseError && error.kind === "auth") {
-          await source.invalidate();
-          const retry = await source.access();
-          return await requestOnce(retry, signal, onEvent);
-        }
-        if (
-          error instanceof MorseError &&
-          isTransient(error) &&
-          attempt < TRANSIENT_RETRIES
-        ) {
-          attempt += 1;
-          await sleep(TRANSIENT_RETRY_DELAYS_MS[attempt - 1] ?? 0, signal);
-          continue;
-        }
-        throw error;
-      }
-    }
+  function turn(signal: AbortSignal, journal: RunJournal): Promise<TurnOutput> {
+    return requestWithRetry({
+      source: tokens as CredentialSource,
+      signal,
+      attempt: journal.attempt,
+      request: (credential, onDelta) =>
+        requestOnce(credential, signal, onDelta),
+    });
   }
 
   function contextPercent(): number {
@@ -220,6 +200,7 @@ export function createAgent(config: AgentConfig): Agent {
       approve: (request) => deps.approval.approve(request),
       fs: deps.fs,
       runner: deps.shell,
+      capabilities: deps.capabilities,
     };
     return runToolIn(deps.tools, call.name, call.args, context);
   }
@@ -231,31 +212,38 @@ export function createAgent(config: AgentConfig): Agent {
   async function summarize(
     items: readonly HistoryItem[],
     signal: AbortSignal,
+    onUsage: (usage: Usage) => void,
   ): Promise<string | null> {
     if (items.length === 0) return null;
-    const source = tokens as CredentialSource;
     const current = model as ModelInfo;
+    const silentJournal = createRunJournal(undefined);
     try {
-      const credential = await source.access();
-      const output = await deps.model.streamTurn({
-        history: [
-          {
-            role: "user",
-            text: `Compress this session transcript into a handover note.\n\n${digest(items)}`,
-          },
-        ],
-        model: { slug: current.slug },
-        effort: "low",
-        summaries: false,
-        tools: [],
-        instructions:
-          "You write handover notes for a coding agent that will continue this work. Keep file paths, commands, decisions, and results exact. Drop everything else.",
-        cacheKey,
-        bearer: credential.bearer,
-        account: credential.account,
-        ...routingOf(credential),
+      const output = await requestWithRetry({
+        source: tokens as CredentialSource,
         signal,
-        onDelta: () => {},
+        attempt: silentJournal.attempt,
+        onUsage,
+        request: (credential, onDelta) =>
+          deps.model.streamTurn({
+            history: [
+              {
+                role: "user",
+                text: `Compress this session transcript into a handover note.\n\n${digest(items)}`,
+              },
+            ],
+            model: { slug: current.slug },
+            effort: "low",
+            summaries: false,
+            tools: [],
+            instructions:
+              "You write handover notes for a coding agent that will continue this work. Keep file paths, commands, decisions, and results exact. Drop everything else.",
+            cacheKey,
+            bearer: credential.bearer,
+            account: credential.account,
+            ...routingOf(credential),
+            signal,
+            onDelta,
+          }),
       });
       const text = output.text.trim();
       return text.length > 0 ? text : null;
@@ -268,24 +256,41 @@ export function createAgent(config: AgentConfig): Agent {
 
   return {
     async run(prompt: string, options: RunOptions = {}): Promise<RunResult> {
+      if (prompt.trim() === "") {
+        throw new MorseError("provider", "prompt must not be empty");
+      }
       if (running) throw new Error("agent is already running");
       running = true;
       const signal = options.signal ?? new AbortController().signal;
-      const onEvent = options.onEvent;
+      const journal = createRunJournal(options.onEvent);
       const usage: Usage = { inputTokens: 0, outputTokens: 0 };
       try {
-        if (signal.aborted) {
-          throw new MorseError("cancelled", "run aborted");
-        }
+        assertNotAborted(signal);
         if (!tokens || !model) await ensureReady();
+        assertNotAborted(signal);
         await pendingSave;
+        assertNotAborted(signal);
         if (history.length === 0) await restoreCheckpoint();
+        assertNotAborted(signal);
         history.push({ role: "user", text: prompt });
-        onEvent?.({ type: "user_message", text: prompt });
-        onEvent?.({ type: "run_start" });
+        journal.userMessage(prompt);
+        journal.runStart();
         const startedAt = Date.now();
-        let lastSignature: string | null = null;
-        let repeated = 0;
+        const recentCalls: string[] = [];
+        const finishContextLimit = async (): Promise<RunResult> => {
+          journal.runComplete({
+            stopReason: "context_limit",
+            usage,
+            durationMs: Date.now() - startedAt,
+            model: (model as ModelInfo).slug,
+            contextPercent: contextPercent(),
+          });
+          return {
+            text: lastAssistantText(),
+            stopReason: "context_limit",
+            usage,
+          };
+        };
 
         for (let turnIndex = 0; turnIndex < maxTurns; turnIndex += 1) {
           const budget = contextBudget(model as ModelInfo);
@@ -295,37 +300,26 @@ export function createAgent(config: AgentConfig): Agent {
           );
           if (size > budget) {
             const plan = planCompaction(history, budget);
-            if (!plan) {
-              onEvent?.({
-                type: "run_complete",
-                stopReason: "context_limit",
-                usage,
-                durationMs: Date.now() - startedAt,
-                model: (model as ModelInfo).slug,
-                contextPercent: contextPercent(),
-              });
-              await saveCheckpoint();
-              return {
-                text: lastAssistantText(),
-                stopReason: "context_limit",
-                usage,
-              };
+            if (!plan || estimateTokens(plan.keep) > budget) {
+              return await finishContextLimit();
             }
-            const summary = await summarize(plan.drop, signal);
+            const summary = await summarize(plan.drop, signal, (part) => {
+              usage.inputTokens += part.inputTokens;
+              usage.outputTokens += part.outputTokens;
+            });
+            assertNotAborted(signal);
             history = summary
               ? [{ role: "summary", text: summary }, ...plan.keep]
               : plan.keep;
-            onEvent?.({ type: "compaction", removed: plan.drop.length });
+            journal.compaction(plan.drop.length);
           }
 
-          const output = await turn(signal, onEvent);
-          if (signal.aborted) {
-            throw new MorseError("cancelled", "run aborted");
-          }
+          const output = await turn(signal, journal);
+          assertNotAborted(signal);
           usage.inputTokens += output.usage.inputTokens;
           usage.outputTokens += output.usage.outputTokens;
           tracker.record(output.usage);
-          onEvent?.({ type: "usage", usage: output.usage });
+          journal.usage(output.usage);
 
           if (output.text.length > 0 || output.continuation.length > 0) {
             history.push({
@@ -339,57 +333,52 @@ export function createAgent(config: AgentConfig): Agent {
           }
 
           if (output.calls.length === 0) {
-            onEvent?.({
-              type: "run_complete",
+            journal.runComplete({
               stopReason: "end_turn",
               usage,
               durationMs: Date.now() - startedAt,
               model: (model as ModelInfo).slug,
               contextPercent: contextPercent(),
             });
-            await saveCheckpoint();
             return { text: output.text, stopReason: "end_turn", usage };
           }
 
           for (const call of output.calls) {
-            if (signal.aborted) {
-              throw new MorseError("cancelled", "run aborted");
-            }
+            assertNotAborted(signal);
             const signature = callSignature(call);
-            if (signature === lastSignature) repeated += 1;
-            else {
-              lastSignature = signature;
-              repeated = 1;
-            }
+            recentCalls.push(signature);
+            if (recentCalls.length > REPEAT_WINDOW) recentCalls.shift();
+            const repeated = recentCalls.filter(
+              (item) => item === signature,
+            ).length;
             const info = preview(call);
-            onEvent?.({ type: "tool_call", call: info });
+            journal.toolCall(info);
             const result: ToolResult =
               repeated > MAX_REPEATED_CALLS
                 ? {
                     ok: false,
-                    error: `the same tool call was requested ${repeated} times in a row; you are likely stuck in a loop. Change approach or ask the user what to do next.`,
+                    error: `the same tool call was requested ${repeated} times in the last ${REPEAT_WINDOW} calls; you are likely stuck in a loop. Change approach or ask the user what to do next.`,
                   }
                 : await dispatch(call, signal);
-            onEvent?.({ type: "tool_result", call: info, result });
+            journal.toolResult(info, result);
             history.push({ kind: "tool_round", call, result });
-            if (signal.aborted) {
-              throw new MorseError("cancelled", "run aborted");
-            }
+            assertNotAborted(signal);
           }
         }
 
-        onEvent?.({
-          type: "run_complete",
+        journal.runComplete({
           stopReason: "turn_limit",
           usage,
           durationMs: Date.now() - startedAt,
           model: (model as ModelInfo).slug,
           contextPercent: contextPercent(),
         });
-        await saveCheckpoint();
         return { text: lastAssistantText(), stopReason: "turn_limit", usage };
       } finally {
         running = false;
+        if (signal.aborted || history.length > 0) {
+          await saveCheckpoint().catch(() => null);
+        }
       }
     },
     reset() {
@@ -437,53 +426,10 @@ function preview(call: ToolCall): ToolCallInfo {
   };
 }
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    function onAbort() {
-      clearTimeout(timer);
-      resolve();
-    }
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-/** Transient failures worth one retry: drops, 5xx, and 429s. */
-function isTransient(error: MorseError): boolean {
-  if (error.kind === "network") return true;
-  if (error.kind === "provider") {
-    const match = /\((\d{3})\)/.exec(error.message);
-    const status = match === null ? 0 : Number(match[1]);
-    return status === 429 || status >= 500;
-  }
-  return false;
-}
-
 /** A stable identity for a call, so repeated requests compare equal. */
 function callSignature(call: ToolCall): string {
   if (!("args" in call)) return `${call.name}\u0000${call.argsError}`;
   return `${call.name}\u0000${stableStringify(call.args)}`;
 }
 
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => stableStringify(item)).join(",")}]`;
-  }
-  if (value !== null && typeof value === "object") {
-    const entries = Object.keys(value as Record<string, unknown>)
-      .sort()
-      .map(
-        (key) =>
-          `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`,
-      );
-    return `{${entries.join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
-}
+export { stableStringify };

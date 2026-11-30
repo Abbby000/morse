@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { digest, groupHistory, planCompaction } from "./context";
+import {
+  createContextTracker,
+  digest,
+  estimateTokens,
+  groupHistory,
+  planCompaction,
+} from "./context";
 import type { HistoryItem } from "./types";
 
 function exchange(label: string): HistoryItem[] {
@@ -12,6 +18,28 @@ function exchange(label: string): HistoryItem[] {
     },
   ];
 }
+
+test("context tracking never reports negative token counts", () => {
+  const tracker = createContextTracker();
+  tracker.record({ inputTokens: -5, outputTokens: -2 });
+  expect(tracker.lastInputTokens()).toBe(0);
+});
+
+test("estimateTokens counts tool arguments and opaque continuation", () => {
+  const history: HistoryItem[] = [
+    {
+      kind: "tool_round",
+      call: { id: "c", name: "read", args: { path: "x".repeat(400) } },
+      result: { ok: true, output: "" },
+    },
+    {
+      role: "assistant",
+      text: "",
+      continuation: [{ id: "y".repeat(400) }],
+    },
+  ];
+  expect(estimateTokens(history)).toBeGreaterThan(100);
+});
 
 test("planCompaction keeps the newest group and drops the older ones whole", () => {
   const history = [...exchange("first"), ...exchange("second")];

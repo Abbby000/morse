@@ -42,7 +42,7 @@ Useful glyph groups.
 | Purpose      | Glyphs                  |
 | ------------ | ----------------------- |
 | Spinner      | `✻ ✽ ✢ ✶ ✳`             |
-| Tool marker  | `⏺ ⎿ ❯ ⏵`               |
+| Tool marker  | `⏺ ⎿ ❯`                 |
 | Status       | `✔ ✘ ✓ ✗ ● ○ ◉ ◯ ⚠`     |
 | Braille dots | `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏`   |
 | Box borders  | `╭ ╮ ╰ ╯ ─ │ ├ ┤ ┬ ┴ ┼` |

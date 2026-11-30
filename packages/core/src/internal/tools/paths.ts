@@ -21,6 +21,9 @@ export async function resolveInside(
       error: `path must not be empty. Pass a path inside the working directory ${cwd}.`,
     };
   }
+  if (requested.includes("\0")) {
+    return { ok: false, error: "path must not contain a NUL byte." };
+  }
 
   const target = isAbsolute(requested) ? requested : resolve(cwd, requested);
   if (!isInside(cwd, target)) return outside(requested, cwd);

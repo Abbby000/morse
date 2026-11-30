@@ -158,6 +158,14 @@ describe("block fixes", () => {
     if (code?.kind === "code") expect(code.lines).toEqual(["code", "~~~"]);
   });
 
+  test("a fenced code block drops trailing blank lines", () => {
+    const source = "```ts\ncode\n  \n\n```";
+    const code = parseMarkdown(source).at(0);
+    expect(code?.kind).toBe("code");
+    if (code?.kind === "code") expect(code.lines).toEqual(["code"]);
+    expect(parseMarkdownStreaming(source)).toEqual(parseMarkdown(source));
+  });
+
   test("info string first word is the language", () => {
     const code = parseMarkdown("```ts title=x\na\n```").at(0);
     if (code?.kind === "code") expect(code.language).toBe("ts");

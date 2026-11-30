@@ -29,14 +29,15 @@ export function resolveModel(
   models: readonly ModelInfo[],
   slug?: string,
 ): ModelInfo {
-  if (!slug) return pickDefault(models);
-  const exact = models.find((model) => model.slug === slug);
+  const requested = slug?.trim();
+  if (!requested) return pickDefault(models);
+  const exact = models.find((model) => model.slug === requested);
   if (exact) return exact;
-  const matches = models.filter((model) => model.slug.includes(slug));
+  const matches = models.filter((model) => model.slug.includes(requested));
   if (matches.length === 0) {
     throw new MorseError(
       "provider",
-      `unknown model "${slug}". Available: ${models.map((model) => model.slug).join(", ")}`,
+      `unknown model "${requested}". Available: ${models.map((model) => model.slug).join(", ")}`,
     );
   }
   const general = generalModels(matches);
@@ -48,7 +49,8 @@ export function resolveModel(
 
 export function contextBudget(model: ModelInfo, headroom = 8000): number {
   if (model.autoCompactTokenLimit !== null) return model.autoCompactTokenLimit;
-  const margin = Math.min(headroom, Math.floor(model.contextWindow * 0.1));
+  const safeHeadroom = Math.max(0, headroom);
+  const margin = Math.min(safeHeadroom, Math.floor(model.contextWindow * 0.1));
   return Math.max(0, model.contextWindow - margin);
 }
 

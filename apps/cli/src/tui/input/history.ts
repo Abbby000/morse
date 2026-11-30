@@ -1,27 +1,40 @@
 import type { HistoryState } from "../types";
 
+function promptIndexes(entries: readonly string[]): readonly number[] {
+  return entries.flatMap((entry, index) =>
+    entry.trim() === "" ? [] : [index],
+  );
+}
+
 export function applyHistory(
   history: HistoryState,
   direction: -1 | 1,
   draft: string,
 ): HistoryState {
-  if (history.entries.length === 0) return history;
+  const indexes = promptIndexes(history.entries);
+  if (indexes.length === 0) return history;
   if (direction === -1) {
     if (history.mode === "draft") {
       return {
         entries: history.entries,
         draft,
         mode: "recalled",
-        index: history.entries.length - 1,
+        index: indexes[indexes.length - 1]!,
       };
     }
-    if (history.index === 0) return history;
-    return { ...history, index: history.index - 1 };
+    const previous = indexes.filter((index) => index < history.index).at(-1);
+    if (previous === undefined) return history;
+    return { ...history, index: previous };
   }
   if (history.mode === "draft") return history;
-  const next = history.index + 1;
-  if (next >= history.entries.length) {
-    return { entries: history.entries, draft: history.draft, mode: "draft" };
+  const next = indexes.find((index) => index > history.index);
+  if (next === undefined) {
+    const edited = draft !== historyText(history);
+    return {
+      entries: history.entries,
+      draft: edited ? draft : history.draft,
+      mode: "draft",
+    };
   }
   return { ...history, index: next };
 }

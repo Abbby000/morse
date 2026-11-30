@@ -25,6 +25,7 @@ test("parseArgs reads flags, values, and the task", () => {
     effort: "high",
     theme: "dark",
     showModels: false,
+    showVersion: false,
     help: false,
     doctor: false,
     yes: true,
@@ -32,10 +33,17 @@ test("parseArgs reads flags, values, and the task", () => {
     watch: true,
     classic: true,
     noAltScreen: false,
+    cwd: undefined,
+    maxTurns: undefined,
     unknownFlags: [],
     record: "session.jsonl",
     replay: undefined,
     session: undefined,
+    promptFile: undefined,
+    dryRun: false,
+    listTools: false,
+    printModel: false,
+    quiet: false,
     task: "fix the bug",
   });
 });
@@ -55,4 +63,88 @@ test("parseArgs accepts a session checkpoint path", () => {
 test("parseArgs accepts --no-alt-screen", () => {
   expect(parseArgs([]).noAltScreen).toBe(false);
   expect(parseArgs(["--no-alt-screen"]).noAltScreen).toBe(true);
+});
+
+test("-m selects the same model as --model", () => {
+  expect(parseArgs(["-m", "luna", "fix", "it"]).model).toBe("luna");
+  expect(parseArgs(["-m", "luna", "fix", "it"]).task).toBe("fix it");
+});
+
+test("-t sets the same effort as --think", () => {
+  expect(parseArgs(["-t", "high", "fix", "it"]).effort).toBe("high");
+  expect(parseArgs(["-t", "high", "fix", "it"]).task).toBe("fix it");
+});
+
+test("-s sets the same checkpoint path as --session", () => {
+  expect(parseArgs(["-s", "state.json"]).session).toBe("state.json");
+});
+
+test("-c selects the same append-only renderer as --classic", () => {
+  expect(parseArgs(["-c"]).classic).toBe(true);
+});
+
+test("--cwd keeps the directory out of the task words", () => {
+  const options = parseArgs(["--cwd", "/tmp/work", "fix", "it"]);
+  expect(options.cwd).toBe("/tmp/work");
+  expect(options.task).toBe("fix it");
+});
+
+test("--max-turns reads a positive integer", () => {
+  expect(parseArgs(["--max-turns", "7", "fix"]).maxTurns).toBe(7);
+  expect(parseArgs(["--max-turns", "7", "fix"]).task).toBe("fix");
+  expect(parseArgs([]).maxTurns).toBeUndefined();
+});
+
+test("-o sets the same recording path as --record", () => {
+  expect(parseArgs(["-o", "run.jsonl"]).record).toBe("run.jsonl");
+  expect(parseArgs(["-o", "run.jsonl", "fix"]).task).toBe("fix");
+});
+
+test("-p sets the same recording path as --replay", () => {
+  expect(parseArgs(["-p", "run.jsonl"]).replay).toBe("run.jsonl");
+  expect(parseArgs(["-p", "run.jsonl", "fix"]).task).toBe("fix");
+});
+
+test("-d runs the same setup check as --doctor", () => {
+  expect(parseArgs(["-d"]).doctor).toBe(true);
+});
+
+test("-r shows reasoning like --reasoning", () => {
+  expect(parseArgs(["-r"]).reasoning).toBe(true);
+});
+
+test("-a approves like --yes", () => {
+  expect(parseArgs(["-a"]).yes).toBe(true);
+});
+
+test("--no-watch turns off a watch set earlier on the command line", () => {
+  expect(parseArgs(["--watch", "--no-watch"]).watch).toBe(false);
+  expect(parseArgs(["-w", "--no-watch"]).watch).toBe(false);
+  expect(parseArgs(["--no-watch", "--watch"]).watch).toBe(true);
+});
+
+test("--prompt-file keeps the path out of the task words", () => {
+  const options = parseArgs(["--prompt-file", "task.md", "fix", "it"]);
+  expect(options.promptFile).toBe("task.md");
+  expect(options.task).toBe("fix it");
+});
+
+test("--dry-run is parsed before task words", () => {
+  expect(parseArgs(["--dry-run"]).dryRun).toBe(true);
+  expect(parseArgs(["fix", "it"]).dryRun).toBe(false);
+});
+
+test("--list-tools is parsed before task words", () => {
+  expect(parseArgs(["--list-tools"]).listTools).toBe(true);
+  expect(parseArgs(["fix", "it"]).listTools).toBe(false);
+});
+
+test("--print-model is parsed before task words", () => {
+  expect(parseArgs(["--print-model"]).printModel).toBe(true);
+  expect(parseArgs(["fix", "it"]).printModel).toBe(false);
+});
+
+test("--quiet is parsed before task words", () => {
+  expect(parseArgs(["--quiet"]).quiet).toBe(true);
+  expect(parseArgs(["fix", "it"]).quiet).toBe(false);
 });

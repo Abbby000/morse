@@ -1,18 +1,15 @@
 import { Box, Text, useWindowSize } from "ink";
 import type { ReactNode } from "react";
 import {
-  callStatusGlyph,
   callStatusTone,
-  callsTone,
-  formatDuration,
   GLYPH,
   groupDetails,
-  groupMarker,
+  groupHeadline,
   groupToolCalls,
+  groupTone,
   MAX_GROUP_DETAIL_LINES,
   toneColor,
   toneRole,
-  toolRunHeadlineParts,
   truncate,
   type ToolGroup,
 } from "@morse/ui";
@@ -32,99 +29,134 @@ export function ToolGroupView({
   const groups = groupToolCalls(calls);
   return (
     <Box flexDirection="column" marginTop={1} paddingX={1}>
-      {header ? <RunHeader calls={calls} expanded={expanded} /> : null}
       {groups.map((group, index) => (
-        <CallRows key={index} group={group} expanded={expanded} />
+        <GroupView
+          key={`${group.kind}-${index}`}
+          group={group}
+          expanded={expanded}
+          header={header}
+        />
       ))}
     </Box>
   );
 }
 
-function RunHeader({
-  calls,
+function GroupView<T extends ToolCallState>({
+  group,
+  expanded,
+  header,
+}: {
+  group: ToolGroup<T>;
+  expanded: boolean;
+  header: boolean;
+}): ReactNode {
+  const detailGroup = group.spec.presentation === "detail";
+  return (
+    <Box flexDirection="column">
+      {header ? <GroupHeader group={group} expanded={expanded} /> : null}
+      {detailGroup || expanded ? (
+        <CallRows group={group} expanded={expanded} />
+      ) : null}
+    </Box>
+  );
+}
+
+function GroupHeader<T extends ToolCallState>({
+  group,
   expanded,
 }: {
-  calls: readonly ToolCallState[];
+  group: ToolGroup<T>;
   expanded: boolean;
 }): ReactNode {
   const theme = useTheme();
-  const tone = callsTone(calls);
-  const duration = callDuration(calls);
-  const parts = toolRunHeadlineParts(calls);
+  const { columns } = useWindowSize();
+  const tone = groupTone(group);
+  const failed = group.calls.some(
+    (call) => call.phase === "failed" || call.phase === "denied",
+  );
+  const showHint = columns >= 48;
+  const headlineWidth = Math.max(12, columns - 3 - (showHint ? 14 : 0));
 
   return (
     <Text>
-      {parts.map((part, index) => (
-        <Text key={index} color={theme.color.textFaint.hex}>
-          {index === 0 ? "" : ", "}
-          {part.verb} {part.target}
-        </Text>
-      ))}
-      {duration === undefined ? null : (
-        <Text color={theme.color.textFaint.hex}>
-          {" "}
-          {GLYPH.separator} {duration}
-        </Text>
-      )}
-      <Text color={theme.color.textFaint.hex}>
-        {"  "}
-        {expanded ? "ctrl+t hide" : "ctrl+t show"} {groupMarker()}
+      {group.running ? (
+        <Spinner active tone={tone} />
+      ) : failed ? (
+        <Text color={toneColor("danger", theme).hex}>{GLYPH.failed}</Text>
+      ) : null}
+      <Text color={theme.color.text.hex}>
+        {" " + groupHeadline(group, headlineWidth)}
       </Text>
+      {showHint ? (
+        <Text color={theme.color.textFaint.hex}>
+          {"  "}
+          {expanded ? "ctrl+t hide" : "ctrl+t show"}
+        </Text>
+      ) : null}
     </Text>
   );
 }
 
-function CallRows({
+function CallRows<T extends ToolCallState>({
   group,
   expanded,
 }: {
-  group: ToolGroup<ToolCallState>;
+  group: ToolGroup<T>;
   expanded: boolean;
 }): ReactNode {
   const theme = useTheme();
   const { columns } = useWindowSize();
   const { details, hidden } = groupDetails(group, {
-    perCall: 2,
+    perCall: expanded ? 4 : 1,
     total: MAX_GROUP_DETAIL_LINES,
   });
 
   return (
     <Box flexDirection="column">
-      {expanded
-        ? group.calls.map((call, index) => {
-            const room = Math.max(16, columns - call.info.name.length - 10);
-            return (
-              <Box key={call.id} flexDirection="column">
-                <Text>
-                  {"  "}
-                  {call.phase === "running" ? (
-                    <Spinner active tone={callStatusTone(call)} />
-                  ) : (
-                    <Text color={toneColor(callStatusTone(call), theme).hex}>
-                      {callStatusGlyph(call)}
-                    </Text>
-                  )}
-                  <Text color={theme.color.text.hex}> {call.info.name}</Text>
-                  {call.summary === "" ? null : (
-                    <Text color={theme.color.textFaint.hex}>
-                      {"  "}
-                      {truncate(call.summary, room)}
-                    </Text>
-                  )}
+      {group.calls.map((call, index) => {
+        const room = Math.max(16, columns - call.info.name.length - 10);
+        const summary =
+          call.summary === "" && Object.keys(call.info.args).length === 0
+            ? "{}"
+            : call.summary;
+        return (
+          <Box key={call.id} flexDirection="column">
+            <Text>
+              {"  "}
+              {call.phase === "running" ? (
+                <Spinner active tone={callStatusTone(call)} />
+              ) : call.phase === "failed" || call.phase === "denied" ? (
+                <Text color={toneColor("danger", theme).hex}>
+                  {GLYPH.failed}
                 </Text>
-                {(details[index]?.lines ?? []).map((line, lineIndex) => (
-                  <Text
-                    key={lineIndex}
-                    color={theme.color[toneRole(line.tone)].hex}
-                  >
-                    {"    "}
-                    {truncate(line.text, Math.max(16, columns - 6))}
-                  </Text>
-                ))}
-              </Box>
-            );
-          })
-        : null}
+              ) : null}
+              <Text color={theme.color.text.hex}> {call.info.name}</Text>
+              {summary === "" ? null : (
+                <Text color={theme.color.textMuted.hex}>
+                  {"  "}
+                  {truncate(summary, room)}
+                </Text>
+              )}
+            </Text>
+            {(details[index]?.lines ?? []).map((line, lineIndex) => {
+              const failed = line.tone === "danger";
+              const detailRoom = failed
+                ? Math.max(12, columns - 8)
+                : Math.max(16, columns - 6);
+              return (
+                <Text
+                  key={lineIndex}
+                  color={theme.color[toneRole(line.tone)].hex}
+                >
+                  {"    "}
+                  {failed ? `${GLYPH.failed} ` : ""}
+                  {truncate(line.text, detailRoom)}
+                </Text>
+              );
+            })}
+          </Box>
+        );
+      })}
       {expanded && hidden > 0 ? (
         <Text color={theme.color.textFaint.hex}>
           {"    "}
@@ -133,14 +165,4 @@ function CallRows({
       ) : null}
     </Box>
   );
-}
-
-function callDuration(calls: readonly ToolCallState[]): string | undefined {
-  const finished = calls.map((call) => call.finishedAt);
-  if (finished.some((value) => value === undefined)) return undefined;
-  const start = Math.min(...calls.map((call) => call.startedAt));
-  const end = Math.max(
-    ...finished.filter((value): value is number => value !== undefined),
-  );
-  return formatDuration(end - start);
 }

@@ -134,6 +134,7 @@ export function parseMarkdown(
           body.push(stripFenceIndent(candidate, indent));
           index += 1;
         }
+        while (body.length > 0 && (body.at(-1) ?? "").trim() === "") body.pop();
         const language = decodeFenceInfo(info);
         blocks.push({
           kind: "code",

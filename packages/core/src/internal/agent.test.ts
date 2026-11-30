@@ -11,6 +11,7 @@ import type {
   KeyId,
   ModelProvider,
   ProviderId,
+  SessionStore,
   ToolEntry,
 } from "@morse/core";
 import { createCoreRuntime, type HistoryItem } from "@morse/core";
@@ -271,6 +272,42 @@ test("tool_call is emitted before the tool executes", async () => {
   } finally {
     server.stop(true);
   }
+});
+
+test("an empty prompt is rejected before the model is called", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  let calls = 0;
+  const model: ModelProvider = {
+    async streamTurn() {
+      calls += 1;
+      return {
+        text: "unused",
+        calls: [],
+        continuation: [],
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+  let caught: unknown;
+  try {
+    await agent.run("   ");
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(MorseError);
+  expect((caught as MorseError).kind).toBe("provider");
+  expect(calls).toBe(0);
 });
 
 test("agent persists and restores checkpoints through a session store, including opaque continuation", async () => {
@@ -556,6 +593,112 @@ test("an auth retry keeps the replacement key's routing metadata", async () => {
   expect(seen).toEqual(["openai:key_a", "openai:key_b"]);
 });
 
+test("a cancelled run persists the user prompt and completed tool round", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const authFile = await writeAuthFile(workspace);
+  const controller = new AbortController();
+  const saved: { history: readonly HistoryItem[]; cwd?: string }[] = [];
+  const sessionStore: SessionStore = {
+    save: async (checkpoint) => {
+      saved.push({ history: checkpoint.history, cwd: checkpoint.cwd });
+      return { id: checkpoint.id, createdAt: checkpoint.createdAt };
+    },
+    load: async () => null,
+  };
+  const probe: ToolEntry = {
+    name: "probe",
+    description: "abort after doing work",
+    schema: z.object({}),
+    async execute() {
+      controller.abort();
+      return { ok: true, output: "worked" };
+    },
+  };
+  const { server } = startCodexBackend(async (request) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
+    return sse([
+      {
+        type: "response.output_item.done",
+        item: {
+          type: "function_call",
+          call_id: "call_1",
+          name: "probe",
+          arguments: "{}",
+        },
+      },
+      {
+        type: "response.completed",
+        response: { usage: { input_tokens: 3, output_tokens: 2 } },
+      },
+    ]);
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      reasoning: { effort: "low" },
+      deps: testDeps(authFile, backendUrl(server), {
+        approval: { approve: async () => true },
+        tools: [probe],
+        sessionStore,
+      }),
+    });
+    let caught: unknown;
+    try {
+      await agent.run("hello", { signal: controller.signal });
+    } catch (error) {
+      caught = error;
+    }
+    expect((caught as MorseError).kind).toBe("cancelled");
+    expect(saved).toHaveLength(1);
+    expect(
+      saved[0]?.history.some(
+        (item) =>
+          "role" in item && item.role === "user" && item.text === "hello",
+      ),
+    ).toBe(true);
+    expect(saved[0]?.history.some((item) => "kind" in item)).toBe(true);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("a checkpoint stores the resolved working directory", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const saved: { cwd?: string }[] = [];
+  const sessionStore: SessionStore = {
+    save: async (checkpoint) => {
+      saved.push({ cwd: checkpoint.cwd });
+      return { id: checkpoint.id, createdAt: checkpoint.createdAt };
+    },
+    load: async () => null,
+  };
+  const model: ModelProvider = {
+    async streamTurn() {
+      return {
+        text: "ok",
+        calls: [],
+        continuation: [],
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const agent = createAgent({
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+      sessionStore,
+    }),
+  });
+  await agent.run("hello");
+  expect(saved[0]?.cwd).toBe(process.cwd());
+});
+
 test("a run that hits the turn limit still returns the last answer", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   await writeFile(join(workspace, "note.txt"), "hello\n");
@@ -642,6 +785,123 @@ test("a run that cannot compact still returns the last answer", async () => {
   }
 });
 
+test("an oversized newest group stops before compaction is attempted", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const authFile = await writeAuthFile(workspace);
+  const tinyCatalog = {
+    models: [
+      {
+        ...CATALOG.models[0]!,
+        context_window: 100,
+        auto_compact_token_limit: 1,
+      },
+    ],
+  };
+  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/models")) return Response.json(tinyCatalog);
+    bodies.push(await request.text());
+    return sse([
+      {
+        type: "response.output_text.delta",
+        delta: "should not run",
+      },
+      {
+        type: "response.completed",
+        response: { usage: { input_tokens: 1, output_tokens: 1 } },
+      },
+    ]);
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      reasoning: { effort: "low" },
+      deps: testDeps(authFile, backendUrl(server)),
+    });
+    agent.resume([
+      { role: "user", text: "x".repeat(1000) },
+      { role: "assistant", text: "old answer" },
+    ]);
+
+    const events: AgentEvent[] = [];
+    const result = await agent.run("new task", {
+      onEvent: (event) => events.push(event),
+    });
+
+    expect(result.stopReason).toBe("context_limit");
+    expect(bodies).toHaveLength(0);
+    expect(
+      events.some(
+        (event) =>
+          event.type === "run_complete" && event.stopReason === "context_limit",
+      ),
+    ).toBe(true);
+    expect(events.some((event) => event.type === "compaction")).toBe(false);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("compaction retries a transient summary failure and counts its usage", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const authFile = await writeAuthFile(workspace);
+  const smallCatalog = {
+    models: [
+      {
+        ...CATALOG.models[0]!,
+        context_window: 100,
+        auto_compact_token_limit: 6,
+      },
+    ],
+  };
+  let responses = 0;
+  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/models")) return Response.json(smallCatalog);
+    const body = await request.text();
+    bodies.push(body);
+    responses += 1;
+    if (responses === 1) return new Response("upstream 503", { status: 503 });
+    const isSummary = body.includes("Compress this session transcript");
+    return sse([
+      {
+        type: "response.output_text.delta",
+        delta: isSummary
+          ? "handover note: edited auth flow"
+          : "final answer after compaction",
+      },
+      {
+        type: "response.completed",
+        response: { usage: { input_tokens: 7, output_tokens: 3 } },
+      },
+    ]);
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      reasoning: { effort: "low" },
+      deps: testDeps(authFile, backendUrl(server)),
+    });
+    agent.resume([
+      { role: "user", text: "old task" },
+      { role: "assistant", text: "old answer" },
+      { role: "user", text: "second task" },
+    ]);
+
+    const result = await agent.run("third task");
+
+    expect(result.stopReason).toBe("end_turn");
+    expect(result.text).toBe("final answer after compaction");
+    expect(result.usage).toEqual({ inputTokens: 14, outputTokens: 6 });
+    expect(bodies.length).toBe(3);
+    expect(bodies[2]).toContain("handover note: edited auth flow");
+  } finally {
+    server.stop(true);
+  }
+});
+
 test("compaction summarizes dropped history and injects the handover into the next turn", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   const authFile = await writeAuthFile(workspace);
@@ -651,7 +911,7 @@ test("compaction summarizes dropped history and injects the handover into the ne
       {
         ...CATALOG.models[0]!,
         context_window: 100,
-        auto_compact_token_limit: 1,
+        auto_compact_token_limit: 6,
       },
     ],
   };
@@ -728,6 +988,55 @@ test("an aborted run stops as cancelled, not as a network error", async () => {
   expect((caught as MorseError).kind).toBe("cancelled");
 });
 
+test("an abort during readiness stops before the run starts", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  const controller = new AbortController();
+  let modelCalls = 0;
+  const model: ModelProvider = {
+    async streamTurn() {
+      modelCalls += 1;
+      return {
+        text: "should not run",
+        calls: [],
+        continuation: [],
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  };
+  const credentials: CredentialSource = {
+    access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+    invalidate: async () => {},
+  };
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials,
+      models: {
+        list: async () => {
+          controller.abort();
+          return [MODEL_INFO];
+        },
+      },
+    }),
+  });
+
+  const events: AgentEvent[] = [];
+  let caught: unknown;
+  try {
+    await agent.run("hello", {
+      signal: controller.signal,
+      onEvent: (event) => events.push(event),
+    });
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(MorseError);
+  expect((caught as MorseError).kind).toBe("cancelled");
+  expect(events).toEqual([]);
+  expect(modelCalls).toBe(0);
+});
+
 test("a run stops feeding a tool that keeps repeating the same call", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   await writeFile(join(workspace, "note.txt"), "the file says hello\n");
@@ -776,6 +1085,53 @@ test("a run stops feeding a tool that keeps repeating the same call", async () =
   }
 });
 
+test("a run stops alternating repeated tool calls", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  await writeFile(join(workspace, "a.txt"), "from a\n");
+  await writeFile(join(workspace, "b.txt"), "from b\n");
+  const authFile = await writeAuthFile(workspace);
+
+  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
+    bodies.push(await request.text());
+    const path = bodies.length % 2 === 1 ? "a.txt" : "b.txt";
+    return sse([
+      {
+        type: "response.output_item.done",
+        item: {
+          type: "function_call",
+          call_id: `call_${bodies.length}`,
+          name: "read",
+          arguments: JSON.stringify({ path }),
+        },
+      },
+      {
+        type: "response.completed",
+        response: { usage: { inputTokens: 10, outputTokens: 5 } },
+      },
+    ]);
+  });
+
+  try {
+    const agent = createAgent({
+      cwd: workspace,
+      reasoning: { effort: "low" },
+      deps: testDeps(authFile, backendUrl(server), {
+        approval: { approve: async () => true },
+      }),
+      maxTurns: 8,
+    });
+
+    const result = await agent.run("alternate reads");
+    expect(result.stopReason).toBe("turn_limit");
+    const eighth = bodies[7] ?? "";
+    expect(eighth).toContain("likely stuck in a loop");
+  } finally {
+    server.stop(true);
+  }
+});
+
 test("a transient provider error is retried and the run recovers", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   const authFile = await writeAuthFile(workspace);
@@ -811,6 +1167,53 @@ test("a transient provider error is retried and the run recovers", async () => {
   } finally {
     server.stop(true);
   }
+});
+
+test("a transient retry resets a partial stream before replaying the turn", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
+  let calls = 0;
+  const model: ModelProvider = {
+    async streamTurn(request) {
+      calls += 1;
+      request.onDelta({ kind: "text", text: "partial " });
+      if (calls === 1) throw new MorseError("provider", "upstream 503", 503);
+      request.onDelta({ kind: "text", text: "done" });
+      return {
+        text: "partial done",
+        calls: [],
+        continuation: [],
+        usage: { inputTokens: 3, outputTokens: 2 },
+      };
+    },
+  };
+  const credentials: CredentialSource = {
+    access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+    invalidate: async () => {},
+  };
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials,
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+
+  const events: AgentEvent[] = [];
+  const result = await agent.run("hello", {
+    onEvent: (event) => events.push(event),
+  });
+
+  let streamed = "";
+  for (const event of events) {
+    if (event.type === "assistant_reset") streamed = "";
+    if (event.type === "assistant_text_delta") streamed += event.text;
+  }
+  expect(result.text).toBe("partial done");
+  expect(streamed).toBe("partial done");
+  expect(
+    events.filter((event) => event.type === "assistant_reset"),
+  ).toHaveLength(1);
 });
 
 test("a 401 invalidates the cached token and the run retries once and completes", async () => {

@@ -60,7 +60,7 @@ packages/adapters/local/src/
   platform.ts       the one place that branches on win32
   runner.ts         spawn-based shell runner
 packages/ui/src/
-  css.ts format.ts glyphs.ts text.ts theme.ts tones.ts tools.ts
+  css.ts format.ts glyphs.ts text.ts theme.ts tones.ts tools/
 apps/cli/src/
   main.ts           entry for a one-shot task, a TUI in a TTY, or the REPL
   agents.ts         builds per-agent Deps from the adapters and a CoreRuntime
@@ -268,9 +268,9 @@ Nothing is redrawn and nothing animates, so scrolling back always shows what rea
 
 ## Headless server
 
-A headless server is planned, not implemented. It would expose the `AgentEvent` stream over HTTP
-and SSE and build one agent per session from injected deps. See [server.md](server.md) for the
-proposed routes and the open work.
+The headless server is implemented in `apps/server`. It exposes the `AgentEvent` stream over HTTP
+and SSE and builds one agent per session from injected deps. See [server.md](server.md) for the
+routes and the open work.
 
 ## Hot reload
 

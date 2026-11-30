@@ -36,7 +36,9 @@ export function loadMasterKey(options: {
   const name = options.masterKeyEnv ?? "MORSE_CONNECT_KEY";
   const fromEnv = process.env[name];
   if (fromEnv !== undefined && fromEnv !== "") {
-    const secret = Buffer.from(fromEnv, "base64url");
+    const secret = /^[A-Za-z0-9_-]+$/.test(fromEnv)
+      ? Buffer.from(fromEnv, "base64url")
+      : Buffer.alloc(0);
     if (secret.length !== 32) {
       throw new MorseError(
         "auth",
@@ -85,16 +87,31 @@ export function seal(secret: string, key: MasterKey): SealedSecret {
   };
 }
 
+export function decodeSealed(sealed: SealedSecret): {
+  iv: Buffer;
+  authTag: Buffer;
+  ciphertext: Buffer;
+} {
+  const iv = Buffer.from(sealed.iv, "base64");
+  const authTag = Buffer.from(sealed.authTag, "base64");
+  const ciphertext = Buffer.from(sealed.ciphertext, "base64");
+  if (
+    iv.length !== IV_BYTES ||
+    authTag.length !== 16 ||
+    ciphertext.length === 0
+  ) {
+    throw new MorseError("auth", "malformed encrypted credential");
+  }
+  return { iv, authTag, ciphertext };
+}
+
 export function open(sealed: SealedSecret, key: MasterKey): string {
   try {
-    const decipher = createDecipheriv(
-      "aes-256-gcm",
-      key.secret,
-      Buffer.from(sealed.iv, "base64"),
-    );
-    decipher.setAuthTag(Buffer.from(sealed.authTag, "base64"));
+    const decoded = decodeSealed(sealed);
+    const decipher = createDecipheriv("aes-256-gcm", key.secret, decoded.iv);
+    decipher.setAuthTag(decoded.authTag);
     return Buffer.concat([
-      decipher.update(Buffer.from(sealed.ciphertext, "base64")),
+      decipher.update(decoded.ciphertext),
       decipher.final(),
     ]).toString("utf8");
   } catch {

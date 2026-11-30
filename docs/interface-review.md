@@ -78,7 +78,7 @@ Running, before (no phase, no spinner, no timer):
 |────────────────────────────────────────────────────────────────────────────────
 | morse ~/Documents/morse_code                                              luna
 |
-|⏵ Read 1 file · 0.0s  ctrl+t show
+|✔ Read 1 file · 0.0s  ctrl+t show
 |
 |────────────────────────────────────────────────────────────────────────────────
 |❯
@@ -94,7 +94,7 @@ After:
 |
 |  I'll read the argument parser, then wire the flag through.
 |
-|  ⏵ Read 1 file · 0.0s  ctrl+t show
+|  ✔ Read 1 file · 0.0s  ctrl+t show
 |
 |────────────────────────────────────────────────────────────────────────────────
 |❯                                                                ✻ thinking 0.0s

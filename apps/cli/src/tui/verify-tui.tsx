@@ -173,6 +173,14 @@ export async function driveTui(
       connectCalls.push("useCodex");
       return updateView(emptyView);
     },
+    useCodexModel: async (ref) => {
+      connectCalls.push(`useCodexModel:${ref}`);
+      return updateView({
+        ...connectView,
+        backend: "codex",
+        activeModelRef: ref,
+      });
+    },
     setEffort: async (effort) => {
       connectCalls.push(`effort:${effort ?? "default"}`);
       return updateView({ ...connectView, effort: effort ?? null });

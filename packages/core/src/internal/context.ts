@@ -1,3 +1,4 @@
+import { stableStringify } from "./stable-json";
 import type { HistoryItem, Usage } from "./types";
 
 export type ContextTracker = {
@@ -11,8 +12,8 @@ export function createContextTracker(): ContextTracker {
   let outputTokens = 0;
   return {
     record(usage) {
-      inputTokens = usage.inputTokens;
-      outputTokens = usage.outputTokens;
+      inputTokens = Math.max(0, usage.inputTokens);
+      outputTokens = Math.max(0, usage.outputTokens);
     },
     lastInputTokens() {
       return inputTokens;
@@ -29,12 +30,16 @@ export function estimateTokens(history: readonly HistoryItem[]): number {
   for (const item of history) {
     if ("kind" in item) {
       characters += item.call.name.length;
+      characters += stableStringify(item.call).length;
       characters += item.result.ok
         ? item.result.output.length
         : item.result.error.length;
       continue;
     }
     characters += item.text.length;
+    if ("continuation" in item && item.continuation !== undefined) {
+      characters += stableStringify(item.continuation).length;
+    }
   }
   return Math.ceil(characters / 4);
 }

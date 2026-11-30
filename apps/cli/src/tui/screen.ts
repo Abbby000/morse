@@ -68,14 +68,16 @@ export function createScreen(columns = 80, rows = 24): Screen {
               col = Math.max(0, col - count);
               break;
             case "G":
-              col = Math.max(0, count - 1);
+              col = Math.min(columns - 1, Math.max(0, count - 1));
               break;
             case "H": {
-              const [r, c] = params
-                .split(";")
-                .map((p) => Number.parseInt(p, 10));
-              row = Math.min(rows - 1, Math.max(0, (r ?? 1) - 1));
-              col = Math.min(columns - 1, Math.max(0, (c ?? 1) - 1));
+              const [rawRow, rawCol] = params.split(";");
+              const r = Number.parseInt(rawRow ?? "", 10);
+              const c = Number.parseInt(rawCol ?? "", 10);
+              const targetRow = Number.isFinite(r) && r > 0 ? r : 1;
+              const targetCol = Number.isFinite(c) && c > 0 ? c : 1;
+              row = Math.min(rows - 1, targetRow - 1);
+              col = Math.min(columns - 1, targetCol - 1);
               break;
             }
             case "J": {
@@ -96,7 +98,7 @@ export function createScreen(columns = 80, rows = 24): Screen {
             }
             case "K": {
               const from = params === "1" || params === "2" ? 0 : col;
-              const to = params === "1" ? col : columns;
+              const to = params === "1" ? Math.min(columns, col + 1) : columns;
               for (let c = from; c < to; c += 1) cells[row]![c] = " ";
               break;
             }

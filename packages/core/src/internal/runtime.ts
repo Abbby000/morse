@@ -25,6 +25,7 @@ const TOOL_EXPORTS: Record<string, string> = {
   bash: "bashTool",
   list: "listTool",
   write: "writeTool",
+  search: "searchTool",
 };
 
 const lastReloaded = new Map<string, number>();

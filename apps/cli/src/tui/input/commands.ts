@@ -1,5 +1,11 @@
 import { isThemeMode, type ThemeMode } from "@morse/ui";
-import { COMMANDS, COMMAND_HINT, helpText } from "../command-help";
+import { KEYS_HINT } from "../approval-labels";
+import {
+  COMMANDS,
+  COMMAND_HINT,
+  canonicalCommand,
+  helpText,
+} from "../command-help";
 import {
   isRunning,
   notice,
@@ -9,6 +15,11 @@ import {
 } from "../state";
 import type { AppState, Effect } from "../types";
 
+const STATUS_SHORTCUTS: Readonly<Record<string, string>> = {
+  "/usage": "usage",
+  "/context": "context",
+};
+
 export function applyCommand(
   state: AppState,
   command: string,
@@ -17,7 +28,8 @@ export function applyCommand(
   const [name = "", ...rest] = command.trim().split(/\s+/);
   const argument = rest.join(" ");
 
-  switch (name) {
+  const canonical = canonicalCommand(name);
+  switch (canonical) {
     case "/exit":
       return withEffect(state, { kind: "exit" });
     case "/reset":
@@ -26,9 +38,14 @@ export function applyCommand(
       }
       return withEffect(resetTranscript(state), { kind: "resetAgent" });
     case "/help":
-      return notice(state, helpText(), "warn");
+      return notice(state, helpText(argument), "warn");
+    case "/keys":
+      return statusLine(state, KEYS_HINT);
     case "/status":
-      return statusLine(state, statusView(state, argument));
+      return statusLine(
+        state,
+        statusView(state, STATUS_SHORTCUTS[name] ?? argument),
+      );
     case "/theme":
       return applyTheme(state, argument);
     case "/models":
@@ -36,7 +53,10 @@ export function applyCommand(
     case "/variants":
       return applyVariants(state, argument);
     case "/connect":
-      return withEffect(state, { kind: "connectCommand", text: command });
+      return withEffect(state, {
+        kind: "connectCommand",
+        text: `${canonical}${argument === "" ? "" : ` ${argument}`}`,
+      });
     default:
       return statusLine(state, `unknown command ${name}. ${COMMAND_HINT}`);
   }

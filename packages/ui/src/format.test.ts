@@ -3,8 +3,10 @@ import {
   displayPath,
   formatCount,
   formatDuration,
+  formatTokenColumn,
   formatTokens,
   truncate,
+  truncateToWidth,
 } from "./format";
 
 describe("format", () => {
@@ -16,11 +18,25 @@ describe("format", () => {
     expect(formatDuration(-5)).toBe("0.0s");
   });
 
+  test("long runs switch from minutes to hours", () => {
+    expect(formatDuration(3_600_000)).toBe("1h 00m 00s");
+    expect(formatDuration(3_661_000)).toBe("1h 01m 01s");
+    expect(formatDuration(64_000)).toBe("1m 04s");
+    expect(formatDuration(Number.NaN)).toBe("0.0s");
+  });
+
   test("token counts are abbreviated", () => {
     expect(formatTokens(0)).toBe("0");
     expect(formatTokens(999)).toBe("999");
     expect(formatTokens(1234)).toBe("1.2k");
     expect(formatTokens(1_234_567)).toBe("1.2M");
+  });
+
+  test("a token column never asks for a negative pad", () => {
+    expect(formatTokenColumn(999, 6)).toBe("   999");
+    expect(formatTokenColumn(1_234_567, 6)).toBe("  1.2M");
+    expect(formatTokenColumn(1_234_567, 2)).toBe("1.2M");
+    expect(formatTokenColumn(42, 0)).toBe("42");
   });
 
   test("counts choose the right noun", () => {
@@ -34,6 +50,20 @@ describe("format", () => {
     expect(truncate("abcdef", 4)).toBe("abc…");
     expect(truncate("abcdef", 1)).toBe("…");
     expect(truncate("abcdef", 0)).toBe("");
+  });
+
+  test("truncation counts cells instead of code units", () => {
+    expect(truncateToWidth("abcdef", 4)).toBe("abc…");
+    expect(truncateToWidth("界界界", 5)).toBe("界界…");
+    expect(truncateToWidth("e\u0301abc", 3)).toBe("e\u0301a…");
+    expect(truncateToWidth("abc", 10)).toBe("abc");
+    expect(truncateToWidth("abc", 0)).toBe("");
+  });
+
+  test("plain truncation keeps wide summaries inside their column", () => {
+    expect(truncate("界界界", 5)).toBe("界界…");
+    expect(truncate("e\u0301abcdef", 3)).toBe("e\u0301a…");
+    expect(truncate("  a   b  ", 10)).toBe("a b");
   });
 
   test("the home directory shortens to a tilde", () => {

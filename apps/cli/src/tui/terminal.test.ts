@@ -27,4 +27,13 @@ describe("withoutSynchronizedOutput", () => {
       "\u001b[?1049h\u001b[?25lframe",
     );
   });
+
+  test("a marker split across writes never leaks into the frame", async () => {
+    expect(await runWrite(["\u001b[?2026", "hframe\u001b[?2026", "l"])).toBe(
+      "frame",
+    );
+    expect(await runWrite(["\u001b[?1049", "h\u001b[?25lframe"])).toBe(
+      "\u001b[?1049h\u001b[?25lframe",
+    );
+  });
 });

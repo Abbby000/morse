@@ -1,3 +1,4 @@
+﻿import { applyEdit } from "./input/edits";
 import { closeConnect, setConnectMessage, setConnectStep } from "./state";
 import type { AppState, Effect, InputEvent, KeyLike } from "./types";
 
@@ -78,7 +79,10 @@ function secretInput(state: AppState, input: string, key: KeyLike): AppState {
   if (key.backspace) {
     return setConnectStep(state, {
       ...overlay.step,
-      value: overlay.step.value.slice(0, -1),
+      value: applyEdit(
+        { text: overlay.step.value, cursor: overlay.step.value.length },
+        { kind: "backspace" },
+      ).text,
     });
   }
   if (key.delete || isNavigationKey(key)) return state;

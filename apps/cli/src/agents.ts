@@ -13,6 +13,7 @@ import {
   fetchModels,
   requestTurn,
 } from "@morse/adapters-codex";
+import { cliToolGrants, composeCli } from "./compose";
 import {
   nodeFileSystem,
   resolveShell,
@@ -42,6 +43,8 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
   const credentials =
     remote?.credentials ??
     createTokenSource(options.authFile ?? defaultAuthFile());
+  const tools = options.tools ?? [...runtime.tools];
+  const composition = composeCli(cliToolGrants(tools.map((tool) => tool.name)));
   return {
     model: remote?.model ?? {
       streamTurn: (request) =>
@@ -61,7 +64,8 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
           cwd: request.cwd || options.cwd || process.cwd(),
         }),
     },
-    tools: options.tools ?? [...runtime.tools],
+    tools,
+    capabilities: composition.capabilities,
     instructions: runtime.instructions,
     sessionStore: options.sessionStore,
   };
