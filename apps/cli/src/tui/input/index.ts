@@ -1,5 +1,6 @@
 import { APPROVAL_ORDER } from "../approval-labels";
 import { handleConnectInput } from "../connect-input";
+import { withEffect } from "../effects";
 import {
   isRunning,
   selectTranscript,
@@ -9,7 +10,6 @@ import {
 import type {
   AppState,
   ApprovalChoice,
-  Effect,
   InputEvent,
   KeyLike,
   UiIntent,
@@ -284,8 +284,4 @@ function toggleUi(state: AppState, patch: Partial<AppState["ui"]>): AppState {
     ui: { ...state.ui, ...patch },
     history: draftHistory(state.history, state.composer.text),
   };
-}
-
-function withEffect(state: AppState, effect: Effect): AppState {
-  return { ...state, effects: [...state.effects, effect] };
 }

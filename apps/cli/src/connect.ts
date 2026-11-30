@@ -1,4 +1,8 @@
-import type { ConnectManager, ConnectView } from "@morse/connect";
+import type {
+  ConnectCatalogPort,
+  ConnectCommandPort,
+  ConnectView,
+} from "@morse/connect";
 
 export type {
   AgentSelection,
@@ -11,25 +15,22 @@ export type {
 } from "@morse/connect";
 export type { SessionCheckpointRef } from "@morse/core";
 
+/** The TUI needs catalog reads and connect commands, not host lifecycle. */
 export type ConnectBridge = Pick<
-  ConnectManager,
-  | "view"
-  | "providers"
-  | "resolveProvider"
-  | "agentSelection"
-  | "addKey"
-  | "loginChatGpt"
-  | "removeKey"
-  | "selectKey"
-  | "refresh"
-  | "use"
-  | "useCodex"
-  | "setEffort"
-  | "exportCredentialRef"
-  | "importCredentialRef"
-  | "remoteDeps"
-> & {
-  readonly useCodexModel?: (
-    ref: string,
-  ) => Promise<import("@morse/connect").ConnectView>;
-};
+  ConnectCatalogPort,
+  "view" | "providers" | "resolveProvider" | "agentSelection" | "remoteDeps"
+> &
+  Pick<
+    ConnectCommandPort,
+    | "addKey"
+    | "loginChatGpt"
+    | "removeKey"
+    | "selectKey"
+    | "refresh"
+    | "use"
+    | "useCodex"
+    | "useCodexModel"
+    | "setEffort"
+    | "exportCredentialRef"
+    | "importCredentialRef"
+  >;

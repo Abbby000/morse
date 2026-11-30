@@ -9,9 +9,9 @@ The full status matrix is in [implementation-status.md](implementation-status.md
 
 Current state. At HEAD `6a732c2`, the CLI and server live under `apps/`, the headless server is committed, and the generated boundary and status gates are active. The tables below are the original audit snapshots. Use [implementation-status.md](implementation-status.md) for current status.
 
-## Post-audit changes, 2026-11-22
+## Post-audit changes, 2026-11-22 (historical)
 
-This section records committed work that landed after the audit. Sections 1 through 12 below are the 2026-11-18 snapshot. Where they disagree with this section, this section and [implementation-status.md](implementation-status.md) describe HEAD. HEAD at this update is `2e726ee`, one commit after the TUI fix `a617ef4`.
+This section records work that landed after the 2026-11-18 audit. It is historical. Sections 1 through 12 below are also the 2026-11-18 snapshot. The `2e726ee` and `6a732c2` commits named here are no longer HEAD. Use [implementation-status.md](implementation-status.md) and [generated-status.md](generated-status.md) for current state.
 
 The changes landed in six commits. `77839d0` hardened the loop and added capability ports. `bf075ed` moved shared presentation helpers into `packages/ui` and rewired the Ink TUI. `e676821` extracted the Codex and local adapters. `e5e3b1b` injected agent dependencies and added CI gates. `a617ef4` reset the TUI history index when toggling reasoning or exiting. `2e726ee` added status commands to the TUI welcome hint.
 

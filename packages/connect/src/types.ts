@@ -97,15 +97,19 @@ export type DecisionStore = {
   readonly context: (query: DecisionQuery) => string;
 };
 
-export interface ConnectManager {
+/** Reads provider and model state. No mutation lives on this port. */
+export interface ConnectCatalogPort {
   readonly view: () => Promise<ConnectView>;
   readonly providers: () => readonly ConnectProviderView[];
   readonly resolveProvider: (raw: string) => ConnectProviderView | undefined;
   readonly agentSelection: () => AgentSelection;
-  readonly sessionStore: () => SessionStore;
-  readonly decisionStore: () => DecisionStore;
   readonly definitionFor: (providerId: string) => ProviderDefinition;
   readonly stableProvider: () => import("./model-adapter").StableProvider;
+  readonly remoteDeps: () => RemoteDeps | undefined;
+}
+
+/** Changes keys, models, and routing. */
+export interface ConnectCommandPort {
   readonly addKey: (input: {
     provider: string;
     secret: string;
@@ -126,6 +130,14 @@ export interface ConnectManager {
   readonly importCredentialRef: (
     ref: ConnectCredentialRef,
   ) => Promise<ConnectView>;
-  readonly remoteDeps: () => RemoteDeps | undefined;
+}
+
+/** Hosts session and decision state and owns shutdown. */
+export interface ConnectHostPort {
+  readonly sessionStore: () => SessionStore;
+  readonly decisionStore: () => DecisionStore;
   readonly close: () => void;
 }
+
+export interface ConnectManager
+  extends ConnectCatalogPort, ConnectCommandPort, ConnectHostPort {}

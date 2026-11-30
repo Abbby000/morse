@@ -1,9 +1,13 @@
-import type { Effect } from "./types";
+import type { AppState, Effect } from "./types";
 
 export type EffectBatch = {
   readonly pending: readonly Effect[];
   readonly remaining: readonly Effect[];
 };
+
+export function withEffect(state: AppState, effect: Effect): AppState {
+  return { ...state, effects: [...state.effects, effect] };
+}
 
 export function takeEffects(
   effects: readonly Effect[],

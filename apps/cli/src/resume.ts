@@ -1,16 +1,16 @@
 import { readFile } from "node:fs/promises";
 import type { HistoryItem, ToolResult } from "@morse/core";
+import {
+  asRecord,
+  fail,
+  parseEventLines,
+  SessionFileError as ResumeError,
+} from "./session-file";
 
 type ToolRound = Extract<HistoryItem, { kind: "tool_round" }>;
 type Call = ToolRound["call"];
 
-/** A recording that could not be read. The message names the file and the line. */
-export class ResumeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ResumeError";
-  }
-}
+export { ResumeError };
 
 export type Recording = {
   /** The rebuilt conversation, ready for `agent.resume`. */
@@ -130,24 +130,9 @@ export function parseRecording(text: string, source = "recording"): Recording {
     droppedCalls += 1;
   };
 
-  const lines = text.split(/\r?\n/);
-  for (let index = 0; index < lines.length; index += 1) {
-    const raw = lines[index] ?? "";
-    if (raw.trim() === "") continue;
-    const line = index + 1;
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (error) {
-      fail(
-        source,
-        line,
-        `invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    const event = asRecord(parsed);
-    if (!event) fail(source, line, "not a JSON object");
+  for (const recorded of parseEventLines(text, source)) {
+    const line = recorded.line;
+    const event = recorded.event as unknown as Record<string, unknown>;
     const type = event["type"];
     if (typeof type !== "string") fail(source, line, "missing an event type");
 
@@ -278,13 +263,4 @@ function readResult(value: unknown, source: string, line: number): ToolResult {
     return { ok: false, error };
   }
   fail(source, line, "tool_result has no ok flag");
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  return value as Record<string, unknown>;
-}
-
-function fail(source: string, line: number, detail: string): never {
-  throw new ResumeError(`${source}:${line}: ${detail}`);
 }

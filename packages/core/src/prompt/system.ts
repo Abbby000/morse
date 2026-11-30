@@ -1,11 +1,10 @@
+import { byPriority } from "../internal/priority";
 import type { PromptSection, SystemPromptInput } from "./types";
 
 export function orderedSections(
   sections: readonly PromptSection[],
 ): readonly PromptSection[] {
-  return [...sections].sort(
-    (a, b) => b.priority - a.priority || a.id.localeCompare(b.id),
-  );
+  return [...sections].sort(byPriority);
 }
 
 export function buildSystemPrompt(input: SystemPromptInput): string {

@@ -1,5 +1,6 @@
 import { isThemeMode, type ThemeMode } from "@morse/ui/theme";
 import { KEYS_HINT } from "../approval-labels";
+import { withEffect } from "../effects";
 import {
   COMMANDS,
   COMMAND_HINT,
@@ -13,7 +14,7 @@ import {
   statusLine,
   statusView,
 } from "../state";
-import type { AppState, Effect } from "../types";
+import type { AppState } from "../types";
 
 const STATUS_SHORTCUTS: Readonly<Record<string, string>> = {
   "/usage": "usage",
@@ -107,8 +108,4 @@ function applyVariants(state: AppState, argument: string): AppState {
     ref,
     effort: effort === "" ? undefined : effort,
   });
-}
-
-function withEffect(state: AppState, effect: Effect): AppState {
-  return { ...state, effects: [...state.effects, effect] };
 }

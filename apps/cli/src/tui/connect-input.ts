@@ -1,4 +1,5 @@
 ﻿import { applyEdit } from "./input/edits";
+import { withEffect } from "./effects";
 import { closeConnect, setConnectMessage, setConnectStep } from "./state";
 import type { AppState, Effect, InputEvent, KeyLike } from "./types";
 
@@ -155,8 +156,4 @@ function printableText(input: string): string {
     if (code >= 32 && code !== 127) text += char;
   }
   return text;
-}
-
-function withEffect(state: AppState, effect: Effect): AppState {
-  return { ...state, effects: [...state.effects, effect] };
 }

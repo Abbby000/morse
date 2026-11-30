@@ -2,6 +2,7 @@ import { createWriteStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { AgentEvent } from "@morse/core";
 import { render } from "./render";
+import { parseEventLines } from "./session-file";
 
 export type Recorder = {
   (event: AgentEvent): void;
@@ -26,11 +27,7 @@ export async function replayFile(
   sink: (event: AgentEvent) => void = render,
 ): Promise<number> {
   const text = await readFile(path, "utf8");
-  let count = 0;
-  for (const line of text.split("\n")) {
-    if (line.trim() === "") continue;
-    sink(JSON.parse(line) as AgentEvent);
-    count += 1;
-  }
-  return count;
+  const events = parseEventLines(text, path);
+  for (const recorded of events) sink(recorded.event);
+  return events.length;
 }

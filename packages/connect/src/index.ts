@@ -31,7 +31,10 @@ export type {
   ProviderProtocol,
 } from "./domain";
 export type {
+  ConnectCatalogPort,
+  ConnectCommandPort,
   ConnectCredentialRef,
+  ConnectHostPort,
   ConnectKeyView,
   ConnectManager,
   ConnectManagerOptions,

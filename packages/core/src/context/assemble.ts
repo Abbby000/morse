@@ -1,3 +1,4 @@
+import { byPriority } from "../internal/priority";
 import type { AssembledContext, ContextFragment } from "./types";
 
 export function estimateTokens(text: string): number {
@@ -8,9 +9,7 @@ export function assembleContext(
   fragments: readonly ContextFragment[],
   budgetTokens: number,
 ): AssembledContext {
-  const sorted = [...fragments].sort(
-    (a, b) => b.priority - a.priority || a.id.localeCompare(b.id),
-  );
+  const sorted = [...fragments].sort(byPriority);
   const included: string[] = [];
   const dropped: string[] = [];
   const parts: string[] = [];

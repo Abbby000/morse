@@ -270,8 +270,8 @@ R40	rendering	sync markers split across writes never leak into a frame	apps/cli/
 R41	rendering	OSC 8 parsing ignores malformed links	apps/cli/src/tui/osc.ts::parseHyperlinks	done
 R42	rendering	pure truncation respects display width	packages/ui/src/format.ts::truncateToWidth	done
 R43	rendering	reference definition after a link renders the label once	packages/ui/src/markdown/references.ts::extractRefDefs	done
-R44	rendering	empty tool args show a compact placeholder	apps/cli/src/tui/components/tool-group.tsx::CallRows	done
-R45	rendering	failed tool result lines carry a distinct glyph	apps/cli/src/tui/components/tool-group.tsx::CallRows	done
+R44	rendering	empty tool args render without a placeholder	apps/cli/src/tui/components/improvements.test.tsx::empty-arg call renders its name without an argument placeholder	done
+R45	rendering	failed tool result lines carry the failure glyph	apps/cli/src/tui/components/improvements.test.tsx::failed tool result line carries the failure glyph	done
 R46	rendering	long status paths truncate from the left	apps/cli/src/tui/components/chrome.tsx::truncateLeft	done
 R47	rendering	cancelled phase label uses the failure glyph	apps/cli/src/tui/components/phase.tsx::PhaseIndicator	done
 R48	rendering	idle spinner never advances through frames	apps/cli/src/tui/components/spinner.tsx::spinnerGlyph	done

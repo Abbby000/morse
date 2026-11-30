@@ -42,6 +42,16 @@ test("every documented script path exists", () => {
   expect(failures).toEqual([]);
 });
 
+test("decision rows are tab separated strings", () => {
+  const rows = readFileSync(join(root, "decisions.tsv"), "utf8")
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "" && !line.startsWith("ts\t"));
+  const bad = rows.filter(
+    (line) => line.includes("System.Object[]") || line.split("\t").length !== 6,
+  );
+  expect(bad).toEqual([]);
+});
+
 test("generated status names the gate scripts", () => {
   const status = readFileSync(join(root, "docs/generated-status.md"), "utf8");
   expect(status).toContain("Generated repository status");

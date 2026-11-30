@@ -88,7 +88,10 @@ export function createAgent(config: AgentConfig): Agent {
   let model: ModelInfo | null = null;
   let instructions = "";
   let cacheKey = crypto.randomUUID();
-  let running = false;
+  const isRunning = (): boolean => {
+    const phase = kernel.snapshot().phase;
+    return phase === "running" || phase === "awaiting_tool";
+  };
   let pendingSave: Promise<void> = Promise.resolve();
   const tracker = createContextTracker();
   const kernel = createKernel();
@@ -272,8 +275,7 @@ export function createAgent(config: AgentConfig): Agent {
       if (prompt.trim() === "") {
         throw new MorseError("provider", "prompt must not be empty");
       }
-      if (running) throw new Error("agent is already running");
-      running = true;
+      if (isRunning()) throw new Error("agent is already running");
       kernel.transition({ kind: "start" });
       const signal = options.signal ?? new AbortController().signal;
       const journal = createRunJournal(options.onEvent);
@@ -391,7 +393,6 @@ export function createAgent(config: AgentConfig): Agent {
         });
         return { text: lastAssistantText(), stopReason: "turn_limit", usage };
       } finally {
-        running = false;
         kernel.transition({ kind: signal.aborted ? "cancel" : "finish" });
         if (signal.aborted || history.length > 0) {
           await saveCheckpoint((error) => journal.checkpointFailed(error));
@@ -399,14 +400,16 @@ export function createAgent(config: AgentConfig): Agent {
       }
     },
     reset() {
-      if (running) throw new Error("cannot reset while the agent is running");
+      if (isRunning())
+        throw new Error("cannot reset while the agent is running");
       history = [];
       tracker.reset();
       cacheKey = crypto.randomUUID();
       void saveCheckpoint();
     },
     resume(items: readonly HistoryItem[]) {
-      if (running) throw new Error("cannot resume while the agent is running");
+      if (isRunning())
+        throw new Error("cannot resume while the agent is running");
       history = structuredClone([...items]);
       tracker.reset();
       cacheKey = crypto.randomUUID();
@@ -419,7 +422,8 @@ export function createAgent(config: AgentConfig): Agent {
       return saveCheckpoint();
     },
     async restore(id?: string) {
-      if (running) throw new Error("cannot restore while the agent is running");
+      if (isRunning())
+        throw new Error("cannot restore while the agent is running");
       return restoreCheckpoint(id);
     },
     async listCheckpoints() {
