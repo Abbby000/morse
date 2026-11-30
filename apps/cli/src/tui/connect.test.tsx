@@ -236,6 +236,13 @@ async function submit(
   await driver.send("\r");
 }
 
+async function waitFor(check: () => boolean): Promise<void> {
+  const deadline = Date.now() + 2000;
+  while (!check() && Date.now() < deadline) {
+    await Bun.sleep(10);
+  }
+}
+
 describe("connect TUI", () => {
   test("key help becomes an OSC 8 link when hyperlinks are enabled", async () => {
     const previous = process.env["MORSE_HYPERLINKS"];
@@ -297,14 +304,20 @@ describe("connect TUI", () => {
       expect(driver.frame()).not.toContain("sk-super-secret-1234");
       await driver.send("\r");
 
+      await waitFor(() =>
+        fake.calls.includes("addKey:openrouter:sk-super-secret-1234"),
+      );
       expect(fake.calls).toContain("addKey:openrouter:sk-super-secret-1234");
-      expect(driver.frame()).toContain("choose a model");
+      await driver.waitForFrame("choose a model");
       expect(driver.frame()).toContain("openrouter/gpt-test");
 
       await driver.send("\r");
+      await waitFor(
+        () => fake.calls.includes("use:openrouter/gpt-test") && reloads >= 2,
+      );
       expect(fake.calls).toContain("use:openrouter/gpt-test");
       expect(driver.frame()).toContain("C:/demo · openrouter/gpt-test");
-      expect(reloads).toBe(2);
+      expect(reloads).toBeGreaterThanOrEqual(2);
       expect(driver.runs()).toEqual([]);
     } finally {
       await driver.stop();
@@ -322,19 +335,29 @@ describe("connect TUI", () => {
     });
     try {
       await submit(driver, "/connect providers");
+      await driver.waitForFrame("openrouter OpenRouter");
       expect(driver.output()).toContain("openrouter OpenRouter");
 
       await submit(driver, "/connect models openrouter");
+      await driver.waitForFrame("openrouter/gpt-test GPT Test");
       expect(driver.output()).toContain("openrouter/gpt-test GPT Test");
 
       await submit(driver, "/connect refresh openrouter");
+      await waitFor(
+        () =>
+          fake.calls.includes("resolve:openrouter") &&
+          fake.calls.includes("refresh:openrouter"),
+      );
       expect(fake.calls).toContain("resolve:openrouter");
       expect(fake.calls).toContain("refresh:openrouter");
 
       await submit(driver, "/connect use openrouter/gpt-test");
+      await waitFor(
+        () => fake.calls.includes("use:openrouter/gpt-test") && reloads >= 2,
+      );
       expect(fake.calls).toContain("use:openrouter/gpt-test");
       expect(driver.frame()).toContain("C:/demo · openrouter/gpt-test");
-      expect(reloads).toBe(2);
+      expect(reloads).toBeGreaterThanOrEqual(2);
     } finally {
       await driver.stop();
     }

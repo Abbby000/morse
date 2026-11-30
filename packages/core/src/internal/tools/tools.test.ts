@@ -541,7 +541,7 @@ describe("bash", () => {
 
   test("a read-only command runs without asking", async () => {
     let asked = 0;
-    const ctx = context("powershell");
+    const ctx = context();
     ctx.approve = async () => {
       asked += 1;
       return true;
