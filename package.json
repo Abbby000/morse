@@ -12,6 +12,7 @@
     "check:scripts": "bunx tsc -p tsconfig.scripts.json",
     "fmt": "bun fmt --no-script",
     "test": "bun test",
+    "stack:verify": "bun run scripts/verify-stack.ts",
     "docs:generate": "bun scripts/generate.ts",
     "docs:check": "bun scripts/generate.ts --check && bun test scripts/docs.test.ts",
     "dev": "bun run apps/cli/src/main.ts --watch",

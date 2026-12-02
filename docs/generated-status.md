@@ -29,6 +29,7 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 | `bun run fmt`             | `bun fmt --no-script`                                               |
 | `bun run modules`         | `bun scripts/check-modules.ts`                                      |
 | `bun run server`          | `bun run apps/server/src/main.ts`                                   |
+| `bun run stack:verify`    | `bun run scripts/verify-stack.ts`                                   |
 | `bun run test`            | `bun test`                                                          |
 | `bun run verify-connect`  | `bun scripts/verify-connect.ts`                                     |
 | `bun run verify-opencode` | `bun scripts/verify-opencode.ts`                                    |

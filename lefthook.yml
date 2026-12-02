@@ -5,6 +5,8 @@ pre-commit:
   commands:
     types:
       run: bun run check
+    stack:
+      run: bun run stack:verify
     tests:
       run: bun run test
     format:

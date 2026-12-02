@@ -19,3 +19,12 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 ## Known intentional duplication
 
 - `.agents/documentation/verify-stack.ts` and `.agents/documentation/verify-stack-lib.ts` are the shipped template copies of the scripts. `jscpd` reports them as clones but exits 0. A later slice can replace them with a pointer to `scripts/` to remove the duplication.
+
+## Wiring slice evidence
+
+- `bun run stack:verify` ? `verify-stack: OK (manifest matches reality)`, exit 0.
+- `bun run check` ? `? No type errors in 299 files`, `check:scripts` clean, exit 0.
+- `bun test scripts/verify-stack-lib.test.ts scripts/verify-stack.test.ts` ? 6 pass, 0 fail, exit 0.
+- `bun run boundaries` ? `boundaries ok`, exit 0.
+- `bun run docs:check` ? initially failed on stale `docs/generated-status.md` after adding the script; regenerated with `bun run docs:generate`, then passed (3 tests), exit 0.
+- `bunx lefthook install` ? hooks regenerated from current repo; no stale worktree path remains.

@@ -11,8 +11,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - run: bun run stack:verify
       - run: bun run check
       - run: bun test
       - run: bun run boundaries
