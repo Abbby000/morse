@@ -47,3 +47,10 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `packages/core/src/providers/scripted.test.ts`: 5 pass, 0 fail (13 expects). Covers ordering, chunking, failure, exhaustion, record/replay.
 - `packages/core/src/internal/agent.test.ts`: new integration test drives one `createAgent` turn with the scripted provider and no backend; focused run 31 pass, 0 fail across both files.
 - `bun run check` ? clean across 302 files; `bun run boundaries` ? ok; `bun run docs:check` ? generated files ok.
+
+## Verification core slice evidence
+
+- New `packages/core/src/verify/` provides an append-only ledger with evidence, mutations and claims; `resolveClaims` supports/refutes/marks stale/unsupported, and `completionStatus` refuses to call a claimless or partly supported run verified. Exported as `@morse/core/verify`.
+- `packages/core/src/verify/verify.test.ts`: 5 pass, 0 fail (11 expects).
+- `bun run check` ? clean across 306 files; `bun run boundaries` ? ok.
+- Not yet wired into the agent loop: see the "Completion evidence gate" row in `.agents/work/parity-tracker.md`.

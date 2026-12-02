@@ -56,6 +56,19 @@ export {
   type ScriptedProvider,
   type ScriptedTurn,
 } from "./providers";
+export {
+  completionStatus,
+  emptyLedger,
+  recordClaim,
+  recordEvidence,
+  recordMutation,
+  resolveClaims,
+  type ClaimInput,
+  type ClaimStatus,
+  type Evidence,
+  type ResolvedClaim,
+  type VerificationLedger,
+} from "./verify";
 export { splitSegments } from "./internal/approval";
 export { resolveInside, type PathResolution } from "./internal/tools/paths";
 export { MorseError, type ErrorKind } from "./internal/errors";

@@ -12,6 +12,7 @@
     "./model-selection": "./src/internal/model-selection.ts",
     "./ports": "./src/ports/index.ts",
     "./providers": "./src/providers/index.ts",
+    "./verify": "./src/verify/index.ts",
     "./prompt": "./src/prompt/index.ts",
     "./runtime": "./src/internal/runtime.ts",
     "./sandbox": "./src/sandbox/index.ts",
