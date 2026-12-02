@@ -442,6 +442,40 @@ describe("input core", () => {
     expect(state.effects).toEqual([{ kind: "exit" }]);
   });
 
+  test("escape interrupts an active run and stays clear-draft when idle", () => {
+    const idle = press(
+      typeText(base(), "draft"),
+      "\u001b",
+      { escape: true },
+      1000,
+    );
+    expect(idle.composer.text).toBe("");
+    expect(idle.effects).toEqual([]);
+
+    const running: AppState = {
+      ...base(),
+      run: { ...base().run, phase: "thinking" },
+      composer: { ...base().composer, locked: true },
+    };
+    const interrupted = press(running, "\u001b", { escape: true }, 1000);
+    expect(interrupted.effects).toEqual([{ kind: "abort" }]);
+    expect(interrupted.ui.lastInterruptAt).toBe(1000);
+  });
+
+  test("ctrl+d exits on an empty idle composer but deletes when editing", () => {
+    expect(press(base(), "d", { ctrl: true }, 1000).effects).toEqual([
+      { kind: "exit" },
+    ]);
+    const typed = typeText(base(), "abc");
+    const editing: AppState = {
+      ...typed,
+      composer: { ...typed.composer, cursor: 0 },
+    };
+    const edited = press(editing, "d", { ctrl: true }, 1000);
+    expect(edited.effects).toEqual([]);
+    expect(edited.composer.text).toBe("bc");
+  });
+
   test("approval keys route to the right choice", () => {
     expect(press(approvalState(), "1", {}, 1000).effects).toEqual([
       {

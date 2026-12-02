@@ -34,3 +34,9 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - Screen probe `.agents/work/probes/tui-doubled-blanks.ts` showed no doubled blank rows; the gate failed on a stale `"Read 1 file"` tool-line assertion. Updated to assert the rendered `{read apps/cli/src/args.ts}` line.
 - `bun scripts/verify-interface.ts` ? `interface score: 10/10`, exit 0 (was 9/10).
 - `scripts/verify-interface.ts` also carried two pre-existing WIP edits adapting composer detection to the "----" rule; they are included because they are required for the same gate to work.
+
+## Safety keys slice evidence
+
+- `apps/cli/src/tui/input/index.ts`: Escape now interrupts an active run; Ctrl+D exits from an empty idle composer and still deletes forward while editing.
+- `apps/cli/src/tui/input/input.test.ts`: 2 new tests cover both behaviors; focused run 38 pass, 0 fail.
+- `bun scripts/verify-interface.ts` ? 10/10, exit 0 after the change.

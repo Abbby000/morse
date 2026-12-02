@@ -29,6 +29,21 @@ export function handleInput(state: AppState, event: InputEvent): AppState {
     }
   }
   if (state.connect !== null) return handleConnectInput(state, event);
+  if (event.kind === "key") {
+    // Escape stops an active run; while idle it keeps its clear-draft meaning.
+    if (event.key.escape && isRunning(state)) {
+      return interrupt(state, event.now);
+    }
+    // Ctrl+D exits from an empty composer; while editing it deletes forward.
+    if (
+      event.key.ctrl &&
+      event.input.toLowerCase() === "d" &&
+      state.composer.text === "" &&
+      !isRunning(state)
+    ) {
+      return withEffect(state, { kind: "exit" });
+    }
+  }
   return applyIntent(state, intentForEvent(event));
 }
 
