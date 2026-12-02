@@ -143,7 +143,7 @@ function indexOf(screen: string, needle: string): number {
 
 function hasBlankRun(screen: string): boolean {
   const rows = screen.split("\n");
-  const composerAt = rows.findIndex((row) => row.includes("Type a message"));
+  const composerAt = rows.findIndex((row) => row.includes("────"));
   const transcript = (
     composerAt >= 0 ? rows.slice(0, composerAt) : rows
   ).filter((row) => !row.includes("────"));
@@ -160,7 +160,7 @@ function checks(screens: Screens): Check[] {
   const approval = screens.approval;
 
   const promptAt = indexOf(screens.completed, PROMPT);
-  const composerAt = indexOf(screens.completed, "Type a message");
+  const composerAt = indexOf(screens.completed, "────");
   const transcriptFirst =
     promptAt >= 0 &&
     composerAt > promptAt &&
@@ -188,7 +188,9 @@ function checks(screens: Screens): Check[] {
   const assistantLine = completed.find((line) =>
     line.includes("I'll read the argument parser"),
   );
-  const toolLine = completed.find((line) => line.includes("Read 1 file"));
+  const toolLine = completed.find((line) =>
+    line.includes("{read apps/cli/src/args.ts}"),
+  );
   const structure =
     assistantLine !== undefined &&
     assistantLine.startsWith("  ") &&

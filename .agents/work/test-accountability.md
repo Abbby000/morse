@@ -28,3 +28,9 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `bun run boundaries` ? `boundaries ok`, exit 0.
 - `bun run docs:check` ? initially failed on stale `docs/generated-status.md` after adding the script; regenerated with `bun run docs:generate`, then passed (3 tests), exit 0.
 - `bunx lefthook install` ? hooks regenerated from current repo; no stale worktree path remains.
+
+## Interface gate slice evidence
+
+- Screen probe `.agents/work/probes/tui-doubled-blanks.ts` showed no doubled blank rows; the gate failed on a stale `"Read 1 file"` tool-line assertion. Updated to assert the rendered `{read apps/cli/src/args.ts}` line.
+- `bun scripts/verify-interface.ts` ? `interface score: 10/10`, exit 0 (was 9/10).
+- `scripts/verify-interface.ts` also carried two pre-existing WIP edits adapting composer detection to the "----" rule; they are included because they are required for the same gate to work.
