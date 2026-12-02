@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "runtime": { "name": "bun", "range": ">=1.4.4" },
+  "packageManager": {
+    "name": "bun",
+    "lockfiles": ["bun.lock"],
+    "forbiddenLockfiles": ["package-lock.json", "yarn.lock", "pnpm-lock.yaml"]
+  },
+  "packages": {
+    "typescript": "7.0.2",
+    "ink": "8.0.0",
+    "react": "19.3.1"
+  },
+  "peerChecks": ["ink"],
+  "tsconfig": {
+    "file": "tsconfig.json",
+    "mustEqual": {
+      "strict": true,
+      "module": "esnext",
+      "moduleResolution": "bundler",
+      "jsx": "react-jsx",
+      "target": "esnext",
+      "noUncheckedIndexedAccess": true,
+      "verbatimModuleSyntax": true
+    }
+  },
+  "requiredScripts": [
+    "test",
+    "check",
+    "check:scripts",
+    "fmt",
+    "build",
+    "dev",
+    "server",
+    "boundaries",
+    "dup",
+    "docs:check"
+  ],
+  "forbiddenPackages": [],
+  "importScan": {
+    "roots": ["apps", "packages", "scripts"],
+    "ignoreSpecifiers": []
+  }
+}
