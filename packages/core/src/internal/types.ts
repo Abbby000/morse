@@ -121,15 +121,29 @@ export type AgentEvent =
       contextPercent: number;
     };
 
+/** An acceptance criterion the run must support with tool evidence. */
+export type AcceptanceCriterion = {
+  readonly id: string;
+  readonly type: string;
+  readonly subject: string;
+  /** A successful result from this tool counts as evidence. */
+  readonly tool: string;
+};
+
+export type VerificationStatus = "verified" | "refuted" | "unverified";
+
 export type RunOptions = {
   onEvent?: (event: AgentEvent) => void;
   signal?: AbortSignal;
+  acceptance?: readonly AcceptanceCriterion[];
 };
 
 export type RunResult = {
   text: string;
   stopReason: StopReason;
   usage: Usage;
+  /** Present when acceptance criteria were supplied for the run. */
+  verification?: VerificationStatus;
 };
 
 export type AgentConfig = {

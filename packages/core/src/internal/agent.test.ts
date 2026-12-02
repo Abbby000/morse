@@ -348,6 +348,85 @@ test("a scripted provider drives one deterministic loop turn with no backend", a
   ).toBe(true);
 });
 
+test("acceptance criteria are verified from successful tool evidence", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-verify-"));
+  await writeFile(join(workspace, "a.ts"), "export const a = 1;\n");
+  const model = scriptedProvider([
+    { calls: [{ id: "c1", name: "read", args: { path: "a.ts" } }] },
+    { text: "done" },
+  ]);
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+  const result = await agent.run("read a.ts", {
+    acceptance: [
+      { id: "read-a", type: "file_read", subject: "a.ts", tool: "read" },
+    ],
+  });
+  expect(result.stopReason).toBe("end_turn");
+  expect(result.verification).toBe("verified");
+});
+
+test("a run with acceptance criteria but no tool evidence is unverified", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-unverified-"));
+  const model = scriptedProvider([{ text: "done" }]);
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+  const result = await agent.run("answer", {
+    acceptance: [
+      { id: "read-a", type: "file_read", subject: "a.ts", tool: "read" },
+    ],
+  });
+  expect(result.verification).toBe("unverified");
+});
+
+test("a failed tool refutes its acceptance criterion", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-refuted-"));
+  const model = scriptedProvider([
+    { calls: [{ id: "c1", name: "read", args: { path: "missing.ts" } }] },
+    { text: "done" },
+  ]);
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+  const result = await agent.run("read missing.ts", {
+    acceptance: [
+      {
+        id: "read-missing",
+        type: "file_read",
+        subject: "missing.ts",
+        tool: "read",
+      },
+    ],
+  });
+  expect(result.verification).toBe("refuted");
+});
+
 test("agent persists and restores checkpoints through a session store, including opaque continuation", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   const authFile = await writeAuthFile(workspace);

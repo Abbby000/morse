@@ -52,5 +52,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 
 - New `packages/core/src/verify/` provides an append-only ledger with evidence, mutations and claims; `resolveClaims` supports/refutes/marks stale/unsupported, and `completionStatus` refuses to call a claimless or partly supported run verified. Exported as `@morse/core/verify`.
 - `packages/core/src/verify/verify.test.ts`: 5 pass, 0 fail (11 expects).
-- `bun run check` ? clean across 306 files; `bun run boundaries` ? ok.
-- Not yet wired into the agent loop: see the "Completion evidence gate" row in `.agents/work/parity-tracker.md`.
+- `bun run check` → clean across 306 files; `bun run boundaries` → ok.
+
+## Completion evidence gate slice evidence
+
+- `packages/core/src/internal/types.ts`: `AcceptanceCriterion`, `VerificationStatus`, `RunOptions.acceptance`, `RunResult.verification`.
+- `packages/core/src/internal/agent.ts`: records evidence from matching tool results into the ledger, marks mutations for edit/write, and returns `verification` on every completion path when acceptance criteria are supplied. Runs without criteria keep the old result shape.
+- `packages/core/src/internal/agent.test.ts`: 3 new tests — supported tool result → `verified`, no evidence → `unverified`, failed tool → `refuted`. Focused run 34 pass, 0 fail.
+- `bun run check` → clean across 306 files. Full gate suite runs on commit.

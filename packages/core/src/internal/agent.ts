@@ -1,6 +1,13 @@
 import { createKernel, type KernelState } from "../kernel";
 import { skillInstructions } from "../skills";
 import {
+  completionStatus,
+  emptyLedger,
+  recordClaim,
+  recordEvidence,
+  recordMutation,
+} from "../verify/index.ts";
+import {
   createContextTracker,
   digest,
   estimateTokens,
@@ -37,6 +44,7 @@ import {
   type ToolContext,
   type ToolResult,
   type Usage,
+  type VerificationStatus,
 } from "./types";
 
 export type Agent = {
@@ -280,6 +288,26 @@ export function createAgent(config: AgentConfig): Agent {
       const signal = options.signal ?? new AbortController().signal;
       const journal = createRunJournal(options.onEvent);
       const usage: Usage = { inputTokens: 0, outputTokens: 0 };
+      const acceptance = options.acceptance ?? [];
+      const evidenceByClaim = new Map<string, string[]>();
+      let ledger = emptyLedger();
+      let evidenceCount = 0;
+      const verification = (): VerificationStatus => {
+        let current = ledger;
+        for (const criterion of acceptance) {
+          current = recordClaim(current, {
+            id: criterion.id,
+            type: criterion.type,
+            subject: criterion.subject,
+            evidenceIds: evidenceByClaim.get(criterion.id) ?? [],
+          });
+        }
+        return completionStatus(current);
+      };
+      const withVerification = (result: RunResult): RunResult =>
+        acceptance.length === 0
+          ? result
+          : { ...result, verification: verification() };
       try {
         assertNotAborted(signal);
         if (!tokens || !model) await ensureReady();
@@ -301,11 +329,11 @@ export function createAgent(config: AgentConfig): Agent {
             model: (model as ModelInfo).slug,
             contextPercent: contextPercent(),
           });
-          return {
+          return withVerification({
             text: lastAssistantText(),
             stopReason: "context_limit",
             usage,
-          };
+          });
         };
 
         for (let turnIndex = 0; turnIndex < maxTurns; turnIndex += 1) {
@@ -356,7 +384,11 @@ export function createAgent(config: AgentConfig): Agent {
               model: (model as ModelInfo).slug,
               contextPercent: contextPercent(),
             });
-            return { text: output.text, stopReason: "end_turn", usage };
+            return withVerification({
+              text: output.text,
+              stopReason: "end_turn",
+              usage,
+            });
           }
 
           for (const call of output.calls) {
@@ -378,6 +410,36 @@ export function createAgent(config: AgentConfig): Agent {
                   }
                 : await dispatch(call, signal);
             journal.toolResult(info, result);
+            if (acceptance.length > 0) {
+              for (const criterion of acceptance) {
+                if (criterion.tool !== call.name) continue;
+                const id = `${criterion.id}-${evidenceCount++}`;
+                ledger = recordEvidence(ledger, {
+                  id,
+                  kind: call.name === "bash" ? "command" : "observation",
+                  subject: criterion.subject,
+                  summary: `tool ${call.name}`,
+                  at: Date.now(),
+                  exitCode: result.ok ? 0 : 1,
+                });
+                evidenceByClaim.set(criterion.id, [
+                  ...(evidenceByClaim.get(criterion.id) ?? []),
+                  id,
+                ]);
+              }
+              if (
+                result.ok &&
+                (call.name === "edit" || call.name === "write")
+              ) {
+                for (const criterion of acceptance) {
+                  ledger = recordMutation(
+                    ledger,
+                    criterion.subject,
+                    Date.now(),
+                  );
+                }
+              }
+            }
             kernel.transition({ kind: "tool_result" });
             history.push({ kind: "tool_round", call, result });
             assertNotAborted(signal);
@@ -391,7 +453,11 @@ export function createAgent(config: AgentConfig): Agent {
           model: (model as ModelInfo).slug,
           contextPercent: contextPercent(),
         });
-        return { text: lastAssistantText(), stopReason: "turn_limit", usage };
+        return withVerification({
+          text: lastAssistantText(),
+          stopReason: "turn_limit",
+          usage,
+        });
       } finally {
         kernel.transition({ kind: signal.aborted ? "cancel" : "finish" });
         if (signal.aborted || history.length > 0) {

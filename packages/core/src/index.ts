@@ -91,6 +91,7 @@ export {
 } from "./internal/model-selection";
 export type {
   AbsolutePath,
+  AcceptanceCriterion,
   AccountId,
   AgentConfig,
   AgentEvent,
@@ -107,6 +108,7 @@ export type {
   ToolContext,
   ToolResult,
   Usage,
+  VerificationStatus,
 } from "./internal/types";
 export { absolutePath } from "./internal/types";
 export type { ApprovalGate } from "./ports/approval";
