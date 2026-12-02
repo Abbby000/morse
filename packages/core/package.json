@@ -11,6 +11,7 @@
     "./kernel": "./src/kernel/index.ts",
     "./model-selection": "./src/internal/model-selection.ts",
     "./ports": "./src/ports/index.ts",
+    "./providers": "./src/providers/index.ts",
     "./prompt": "./src/prompt/index.ts",
     "./runtime": "./src/internal/runtime.ts",
     "./sandbox": "./src/sandbox/index.ts",

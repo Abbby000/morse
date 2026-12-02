@@ -26,6 +26,7 @@ import {
   resolveShell,
   spawnCommandRunner,
 } from "@morse/adapters-local";
+import { scriptedProvider } from "../providers/scripted.ts";
 import { createAgent } from "./agent";
 import { MorseError } from "./errors";
 
@@ -308,6 +309,43 @@ test("an empty prompt is rejected before the model is called", async () => {
   expect(caught).toBeInstanceOf(MorseError);
   expect((caught as MorseError).kind).toBe("provider");
   expect(calls).toBe(0);
+});
+
+test("a scripted provider drives one deterministic loop turn with no backend", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-scripted-"));
+  const model = scriptedProvider([
+    {
+      text: "scripted answer",
+      usage: { inputTokens: 7, outputTokens: 3 },
+    },
+  ]);
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+    }),
+  });
+  const events: AgentEvent[] = [];
+  const result = await agent.run("go", {
+    onEvent: (event) => {
+      events.push(event);
+    },
+  });
+  expect(result.stopReason).toBe("end_turn");
+  expect(model.remaining()).toBe(0);
+  expect(model.requests()).toHaveLength(1);
+  expect(
+    events.some(
+      (event) =>
+        event.type === "assistant_text_delta" &&
+        event.text === "scripted answer",
+    ),
+  ).toBe(true);
 });
 
 test("agent persists and restores checkpoints through a session store, including opaque continuation", async () => {

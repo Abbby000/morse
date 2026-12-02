@@ -40,3 +40,10 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `apps/cli/src/tui/input/index.ts`: Escape now interrupts an active run; Ctrl+D exits from an empty idle composer and still deletes forward while editing.
 - `apps/cli/src/tui/input/input.test.ts`: 2 new tests cover both behaviors; focused run 38 pass, 0 fail.
 - `bun scripts/verify-interface.ts` ? 10/10, exit 0 after the change.
+
+## Scripted provider slice evidence
+
+- New `packages/core/src/providers/scripted.ts` implements `ModelProvider` with ordered turns, chunked text/reasoning deltas, injected failures, request/output recording and replay; exported as `@morse/core/providers`.
+- `packages/core/src/providers/scripted.test.ts`: 5 pass, 0 fail (13 expects). Covers ordering, chunking, failure, exhaustion, record/replay.
+- `packages/core/src/internal/agent.test.ts`: new integration test drives one `createAgent` turn with the scripted provider and no backend; focused run 31 pass, 0 fail across both files.
+- `bun run check` ? clean across 302 files; `bun run boundaries` ? ok; `bun run docs:check` ? generated files ok.

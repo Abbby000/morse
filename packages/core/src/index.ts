@@ -15,6 +15,9 @@ export {
   checkLimits,
   checkNetwork,
   checkPath,
+  createSafePolicy,
+  DEFAULT_MAX_COMMAND_MS,
+  DEFAULT_MAX_OUTPUT_BYTES,
   OPEN_POLICY,
   type PathCheck,
   type SandboxPolicy,
@@ -48,6 +51,11 @@ export {
   type KernelPhase,
   type KernelState,
 } from "./kernel";
+export {
+  scriptedProvider,
+  type ScriptedProvider,
+  type ScriptedTurn,
+} from "./providers";
 export { splitSegments } from "./internal/approval";
 export { resolveInside, type PathResolution } from "./internal/tools/paths";
 export { MorseError, type ErrorKind } from "./internal/errors";
