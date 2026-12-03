@@ -356,14 +356,14 @@ describe("input core", () => {
     expect(systemText(state)).not.toContain("expects a theme");
   });
 
-  test("tab completion respects a locked composer", () => {
+  test("tab completion works while a run is active", () => {
     const running: AppState = {
       ...base(),
       run: { ...base().run, phase: "thinking" },
       composer: { ...base().composer, text: "/he", locked: true },
     };
     const completed = press(running, "", { tab: true });
-    expect(completed.composer.text).toBe("/he");
+    expect(completed.composer.text).toBe("/help");
     expect(completed.effects).toEqual([]);
   });
 
@@ -399,7 +399,7 @@ describe("input core", () => {
     ]);
   });
 
-  test("return during a run ignores prompts but keeps commands", () => {
+  test("return during a run queues prompts but keeps commands", () => {
     const running: AppState = {
       ...base(),
       run: { ...base().run, phase: "thinking" },
@@ -407,7 +407,8 @@ describe("input core", () => {
     };
     const ignored = press(running, "\r", { return: true });
     expect(ignored.effects).toEqual([]);
-    expect(ignored.composer.text).toBe("again");
+    expect(ignored.composer.text).toBe("");
+    expect(ignored.composer.queued).toEqual(["again"]);
 
     const command = (text: string): AppState => ({
       ...running,

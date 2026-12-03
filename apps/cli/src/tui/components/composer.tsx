@@ -119,6 +119,11 @@ export function Composer({
           })}
         </Box>
       )}
+      {state.queued.length === 0 ? null : (
+        <Text color={theme.color.textFaint.hex}>
+          {`${state.queued.length} queued`}
+        </Text>
+      )}
       <Text color={theme.color.border.hex}>{GLYPH.rule.repeat(boxWidth)}</Text>
     </Box>
   );

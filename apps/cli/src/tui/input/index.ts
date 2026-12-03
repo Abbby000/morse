@@ -71,9 +71,10 @@ export function beginRun(state: AppState, prompt: string): AppState {
 }
 
 export function finishRun(state: AppState, cancelled = false): AppState {
-  return {
+  const [next, ...queued] = state.composer.queued;
+  const finished: AppState = {
     ...state,
-    composer: { ...state.composer, locked: false },
+    composer: { ...state.composer, locked: false, queued },
     slash: null,
     run: {
       ...state.run,
@@ -81,6 +82,9 @@ export function finishRun(state: AppState, cancelled = false): AppState {
       activeToolId: undefined,
     },
   };
+  return next === undefined
+    ? finished
+    : withEffect(finished, { kind: "submit", prompt: next });
 }
 
 function applyIntent(state: AppState, intent: UiIntent): AppState {
@@ -89,7 +93,6 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
     case "ignore":
       return state;
     case "edit": {
-      if (state.composer.locked) return state;
       const view = applyEdit(
         { text: state.composer.text, cursor: state.composer.cursor },
         intent.op,
@@ -116,7 +119,6 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
       );
     }
     case "history": {
-      if (state.composer.locked) return state;
       const menu = slashMenu(state);
       const emptyQuery =
         state.slash?.kind === "commands" &&
@@ -172,7 +174,6 @@ function applyIntent(state: AppState, intent: UiIntent): AppState {
     case "interrupt":
       return interrupt(state, Date.now());
     case "complete": {
-      if (state.composer.locked) return state;
       const typed = state.composer.text;
       if (slashMatches(typed).some((command) => command.name === typed)) {
         return insertSlash(state, `${typed} `);
@@ -219,7 +220,15 @@ function submit(state: AppState): AppState {
   };
   const command = applyCommand(cleared, prompt);
   if (command !== null) return command;
-  if (isRunning(state)) return state;
+  if (isRunning(state)) {
+    return {
+      ...cleared,
+      composer: {
+        ...cleared.composer,
+        queued: [...cleared.composer.queued, prompt],
+      },
+    };
+  }
   return withEffect(cleared, { kind: "submit", prompt });
 }
 

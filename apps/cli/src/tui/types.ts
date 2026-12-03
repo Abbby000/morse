@@ -185,6 +185,8 @@ export type ComposerState = {
   text: string;
   cursor: number;
   locked: boolean;
+  /** Prompts submitted while a run is active, in FIFO order. */
+  queued: readonly string[];
 };
 
 export type RunState = {
