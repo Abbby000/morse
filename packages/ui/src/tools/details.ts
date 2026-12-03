@@ -14,6 +14,79 @@ export type CallDetail<T extends ToolCallView> = {
   readonly lines: readonly DetailLine[];
 };
 
+/** The one-line title a call renders as, plus whether it reads quieter. */
+export type ToolHeading = {
+  readonly text: string;
+  readonly muted: boolean;
+};
+
+/** The per-tool line budget the detail renderer should spend on one call. */
+export function toolDetailLimit(name: string): number {
+  switch (name) {
+    case "bash":
+      return 3;
+    case "search":
+      return 2;
+    case "write":
+      return 5;
+    default:
+      return 2;
+  }
+}
+
+function stringArg(call: ToolCallView, key: string): string | undefined {
+  const value = call.info.args[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+function firstFilePath(call: ToolCallView): string | undefined {
+  const files = call.info.args["files"];
+  if (!Array.isArray(files)) return undefined;
+  const first = files[0];
+  if (first === null || typeof first !== "object") return undefined;
+  if (!("path" in first) || typeof first.path !== "string") return undefined;
+  return first.path;
+}
+
+/** The heading one call renders as, such as "read a.ts" or "ran git status". */
+export function toolHeading(call: ToolCallView): ToolHeading {
+  const name = call.info.name;
+  if (name === "bash" || name === "shell") {
+    return {
+      text: `ran ${stringArg(call, "command") ?? call.summary}`,
+      muted: false,
+    };
+  }
+  if (name === "read") {
+    return {
+      text: `read ${stringArg(call, "path") ?? call.summary}`,
+      muted: true,
+    };
+  }
+  if (name === "edit") {
+    return {
+      text: `edit ${stringArg(call, "path") ?? call.summary}`,
+      muted: false,
+    };
+  }
+  if (name === "write") {
+    return {
+      text: `write ${firstFilePath(call) ?? call.summary}`,
+      muted: false,
+    };
+  }
+  if (name === "search" || name === "grep") {
+    return {
+      text: `search ${stringArg(call, "pattern") ?? stringArg(call, "query") ?? call.summary}`,
+      muted: false,
+    };
+  }
+  return {
+    text: `${name} ${call.summary}`.trim(),
+    muted: false,
+  };
+}
+
 /** The lines worth showing under a tool line in the append-only renderer. */
 export function toolResultLines(
   name: string,

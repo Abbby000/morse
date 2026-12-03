@@ -8,7 +8,9 @@ import {
   groupToolCalls,
   groupTone,
   summarizeToolArgs,
+  toolDetailLimit,
   toolDetailLines,
+  toolHeading,
   toolRunHeadline,
   toolRunHeadlineParts,
   toolGroupKind,
@@ -326,5 +328,60 @@ describe("tool detail", () => {
     const { details, hidden } = groupDetails(group, { perCall: 3, total: 3 });
     expect(details.flatMap((detail) => detail.lines)).toHaveLength(3);
     expect(hidden).toBe(3);
+  });
+});
+
+describe("call headings", () => {
+  test("execute names the command and reads loud", () => {
+    expect(
+      toolHeading(
+        call("bash", {
+          info: { name: "bash", args: { command: "git status" } },
+        }),
+      ),
+    ).toEqual({ text: "ran git status", muted: false });
+  });
+
+  test("read names the path and reads quiet", () => {
+    expect(
+      toolHeading(
+        call("read", { info: { name: "read", args: { path: "a.ts" } } }),
+      ),
+    ).toEqual({ text: "read a.ts", muted: true });
+  });
+
+  test("write names the first file path", () => {
+    expect(
+      toolHeading(
+        call("write", {
+          info: {
+            name: "write",
+            args: { files: [{ path: "docs.md", content: "x" }] },
+          },
+        }),
+      ),
+    ).toEqual({ text: "write docs.md", muted: false });
+  });
+
+  test("search names the pattern without lowercasing it", () => {
+    expect(
+      toolHeading(
+        call("search", { info: { name: "search", args: { pattern: "TODO" } } }),
+      ),
+    ).toEqual({ text: "search TODO", muted: false });
+  });
+
+  test("an unknown tool names itself and its summary", () => {
+    expect(toolHeading(call("mystery", { summary: "did a thing" }))).toEqual({
+      text: "mystery did a thing",
+      muted: false,
+    });
+  });
+
+  test("detail limits follow the tool", () => {
+    expect(toolDetailLimit("bash")).toBe(3);
+    expect(toolDetailLimit("search")).toBe(2);
+    expect(toolDetailLimit("write")).toBe(5);
+    expect(toolDetailLimit("read")).toBe(2);
   });
 });
