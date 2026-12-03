@@ -69,3 +69,10 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `evals/runner.test.ts`: 4 pass, 0 fail (9 expect() calls) — summarize counts, injected runner runs all tasks, thrown task recorded as failure without stopping, smoke set membership.
 - `bun test` full suite → 791 pass, 1 fail; the single failure is `scripts/verify-stack.test.ts` timing out at 5000ms under load (null exit code). In isolation `bun test scripts/verify-stack.test.ts` → 1 pass, 0 fail (1132ms), confirming a load-related flake, not a regression from this slice. Test count rose 788 → 792 (the 4 new runner tests).
 - Added `evals/**/*.ts` to `tsconfig.json` include so the new code is type-checked: `bun run check` → `✓ No type errors in 312 files` (was 306) and `check:scripts` clean.
+
+## Ontology / world model slice evidence (foundation)
+
+- New `packages/core/src/ontology/`: `types.ts` (TrustLabel, canActAsInstruction, Provenance, Entity, Relation), `ids.ts` (branded EntityId, normalizePath, fileEntityId), `world-model.ts` (in-memory typed graph with provenance, path-based entity resolution and ReadReceipt staleness), `index.ts`. Exported as `@morse/core/ontology` and from the core barrel.
+- `world-model.test.ts`: 6 pass, 0 fail (34 expect() calls) — trust labels, id/path normalization, entity store + duplicate rejection, relation queries, resolveFile canonicalization, staleness derivation (match/mismatch/missing/non-receipt).
+- `bun run check` → clean across 317 files; `bun run boundaries` → ok; `bun run docs:check` → generated files ok; `bun run stack:verify` → OK.
+- Remaining for full ontology parity: pack registry/versioning, constraint engine, rule/inference engine (staleness currently inline), projection compiler, schema generators. Row stays partial.

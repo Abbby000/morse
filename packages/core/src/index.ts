@@ -57,6 +57,20 @@ export {
   type ScriptedTurn,
 } from "./providers";
 export {
+  canActAsInstruction,
+  createWorldModel,
+  entityId,
+  fileEntityId,
+  normalizePath,
+  TRUST_LABELS,
+  type Entity,
+  type EntityId,
+  type Provenance,
+  type Relation,
+  type TrustLabel,
+  type WorldModel,
+} from "./ontology";
+export {
   completionStatus,
   emptyLedger,
   recordClaim,
