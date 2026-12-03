@@ -20,6 +20,7 @@ import { useRun } from "./use-run";
 import { useConnectCommands } from "./use-connect-commands";
 import { useEffects } from "./use-effects";
 import { useTerminalInput } from "./terminal-input";
+import { installTerminationSignals, terminateTui } from "./signals";
 
 export function MorseTui({
   options,
@@ -66,6 +67,11 @@ export function MorseTui({
     effects: state.effects,
   });
   useTerminalInput(setState);
+
+  useEffect(
+    () => installTerminationSignals(process, () => terminateTui(abort, exit)),
+    [exit],
+  );
 
   return (
     <ShellView
