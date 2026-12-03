@@ -102,3 +102,9 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - New `apps/cli/src/tui/input/type-ahead.test.ts`: 6 pass, 0 fail (14 expect() calls) — keystrokes retained while locked, submit queues, FIFO order, finish submits first and keeps rest, next finish drains remaining, empty queue emits nothing.
 - Updated two `input.test.ts` cases that asserted the old drop behavior (tab completion now completes, return now queues), and one `state-flow.test.ts` fixture for the new field.
 - `bun run check` → clean across 320 files. Full suite: 809 pass, 0 fail across 115 files.
+
+## Code-block highlighting slice evidence (IF-08)
+
+- New `apps/cli/src/tui/components/code-highlight.ts`: `highlightCode(line, language)` returns styled tokens (plain/keyword/string/comment/number/type) using language keyword sets with aliases (ts/jsx→typescript, py→python, sh/bash→shell). Token texts always reconstruct the source line. `markdown.tsx` uses the fence language and maps tones to theme colors.
+- `code-highlight.test.ts`: 5 pass, 0 fail (15 expect() calls) — round-trip, TS keyword/string/number/comment styling, language aliases, capitalized types, unknown language preservation.
+- `bun run check` → clean across 322 files.

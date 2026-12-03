@@ -2,6 +2,8 @@ import { Box, Text } from "ink";
 import stringWidth from "string-width";
 import type { ReactNode } from "react";
 import { GLYPH } from "@morse/ui/glyphs";
+import type { Theme } from "@morse/ui/theme";
+import { highlightCode, type CodeTone } from "./code-highlight";
 import {
   parseMarkdown,
   type MarkdownBlock,
@@ -11,6 +13,23 @@ import { toneColor, type Line, type Span } from "@morse/ui/tones";
 import { useContentWidth } from "../content-width";
 import { useTheme } from "../theme";
 import { clipCell, fitColumnWidths } from "./table-width";
+
+function codeToneColor(tone: CodeTone, theme: Theme): string {
+  switch (tone) {
+    case "keyword":
+      return theme.color.accent.hex;
+    case "string":
+      return theme.color.success.hex;
+    case "comment":
+      return theme.color.textFaint.hex;
+    case "number":
+      return theme.color.warning.hex;
+    case "type":
+      return theme.color.info.hex;
+    case "plain":
+      return theme.color.text.hex;
+  }
+}
 
 /**
  * Renders the shared markdown blocks with terminal styles.
@@ -194,8 +213,14 @@ function BlockView({ block }: { block: MarkdownBlock }): ReactNode {
       return (
         <Box flexDirection="column" paddingX={1} marginY={0}>
           {block.lines.map((line, index) => (
-            <Text key={index} color={theme.color.text.hex}>
-              {line === "" ? " " : line}
+            <Text key={index}>
+              {line === ""
+                ? " "
+                : highlightCode(line, block.language).map((token, part) => (
+                    <Text key={part} color={codeToneColor(token.tone, theme)}>
+                      {token.text}
+                    </Text>
+                  ))}
             </Text>
           ))}
         </Box>
