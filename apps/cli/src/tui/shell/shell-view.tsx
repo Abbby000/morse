@@ -1,26 +1,36 @@
 import { resolveTheme, type Theme, type ThemeMode } from "@morse/ui/theme";
+import stringWidth from "string-width";
 import { Box, useApp, useWindowSize } from "ink";
+import { ContentWidthProvider } from "../content-width";
+import { logoRows } from "../logo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createApprovalCoordinator } from "../approval";
 import { hintFor, initialState } from "../state";
 import { ThemeProvider } from "../theme";
 import type { AppState, TranscriptItem } from "../types";
-import { transcriptWindowFor } from "../transcript-window";
-import type { TranscriptWindow } from "../viewport";
+import {
+  transcriptWindowFor,
+  type ShellTranscriptWindow,
+} from "../transcript-window";
 import { slashMenu } from "../input/slash";
 import { ApprovalView } from "../components/approval";
 import { ConnectOverlayView } from "../components/connect";
 import { Header, StatusBar } from "../components/chrome";
 import { Composer } from "../components/composer";
 import { RunStatus } from "../components/phase";
-import { RunSummaryLine, TranscriptItemView } from "../components/transcript";
+import {
+  runSummaryText,
+  RunSummaryLine,
+  TranscriptItemView,
+} from "../components/transcript";
 import type { InkTuiOptions } from "./bootstrap";
 import { useRun } from "./use-run";
 import { useConnectCommands } from "./use-connect-commands";
 import { useEffects } from "./use-effects";
 import { useTerminalInput } from "./terminal-input";
 import { installTerminationSignals, terminateTui } from "./signals";
+import { SIDEBAR_GAP, sidebarWidth } from "../sidebar-width";
 
 export function MorseTui({
   options,
@@ -30,7 +40,7 @@ export function MorseTui({
   theme: Theme;
 }): ReactNode {
   const { exit } = useApp();
-  const { rows } = useWindowSize();
+  const { columns, rows } = useWindowSize();
   const [state, setState] = useState<AppState>(() => initialState(options));
   const menu = slashMenu(state);
   useEffect(() => {
@@ -51,7 +61,7 @@ export function MorseTui({
     themeOverride === undefined
       ? theme
       : resolveTheme(themeOverride, { colorFgBg: process.env["COLORFGBG"] });
-  const transcriptWindow = transcriptWindowFor(state, rows);
+  const transcriptWindow = transcriptWindowFor(state, rows, columns);
 
   const run = useRun(options, setState, approvalGate, abort);
   const connect = useConnectCommands(options, setState);
@@ -77,6 +87,7 @@ export function MorseTui({
     <ShellView
       state={state}
       theme={activeTheme}
+      columns={columns}
       rows={rows}
       menu={menu}
       transcriptWindow={transcriptWindow}
@@ -87,73 +98,121 @@ export function MorseTui({
 type ShellViewProps = {
   readonly state: AppState;
   readonly theme: Theme;
+  readonly columns: number;
   readonly rows: number;
   readonly menu: ReturnType<typeof slashMenu>;
-  readonly transcriptWindow: TranscriptWindow<TranscriptItem>;
+  readonly transcriptWindow: ShellTranscriptWindow;
 };
 
 function ShellView({
   state,
   theme,
+  columns,
   rows,
   menu,
   transcriptWindow,
 }: ShellViewProps): ReactNode {
+  const stickWidth = sidebarWidth(columns);
+  const sidebarGap = SIDEBAR_GAP;
+  const contentWidth = Math.max(1, columns - stickWidth - sidebarGap);
+  const summary = [...state.settled]
+    .reverse()
+    .find((item) => item.kind === "run_summary");
+  const summaryWidth =
+    summary?.kind === "run_summary" ? stringWidth(runSummaryText(summary)) : 0;
+  const overlayOpen = state.approval !== null || state.connect !== null;
+  const runStatus = (
+    <RunStatus
+      phase={state.run.phase}
+      startedAt={state.run.startedAt}
+      usage={state.run.usage}
+      durationMs={state.run.durationMs}
+    />
+  );
   return (
     <ThemeProvider theme={theme}>
       <Box
-        flexDirection="column"
+        flexDirection="row"
         height={rows}
-        paddingX={2}
         backgroundColor={theme.color.background.hex}
       >
-        <Header hint={hintFor(state)} />
         <Box
-          flexDirection="column"
-          flexGrow={1}
-          minHeight={0}
-          overflow="hidden"
-        >
-          {transcriptWindow.items.map((item) => (
-            <TranscriptItemView
-              key={item.id}
-              item={item}
-              reasoning={state.ui.showReasoning}
-            />
-          ))}
-          <RunStatus
-            phase={state.run.phase}
-            startedAt={state.run.startedAt}
-            usage={state.run.usage}
-            durationMs={state.run.durationMs}
-          />
-        </Box>
-        {state.approval === null ? null : (
-          <ApprovalView approval={state.approval} />
-        )}
-        <ConnectOverlayView state={state} />
-        <Box flexShrink={0}>
-          <Composer state={state.composer} menu={menu} />
-        </Box>
-        <Box paddingX={1} flexShrink={0} justifyContent="space-between">
-          <StatusBar
-            cwd={state.session.cwd}
-            model={state.session.model}
-            effort={state.session.effort}
-            contextPercent={state.run.contextPercent}
-            contextTokens={
-              state.run.usage.inputTokens + state.run.usage.outputTokens
-            }
-          />
-          {(() => {
-            const last = [...state.settled]
-              .reverse()
-              .find((item) => item.kind === "run_summary");
-            return last?.kind === "run_summary" ? (
-              <RunSummaryLine item={last} />
-            ) : null;
-          })()}
-        </Box>
+          width={stickWidth}
+          height={rows}
+          flexShrink={0}
+          backgroundColor={theme.color.surface.hex}
+        />
+        <ContentWidthProvider columns={contentWidth}>
+          <Box
+            width={contentWidth}
+            height={rows}
+            marginLeft={sidebarGap}
+            flexDirection="column"
+            paddingX={2}
+            paddingBottom={1}
+            backgroundColor={theme.color.background.hex}
+          >
+            {overlayOpen ? (
+              <Box
+                flexDirection="column"
+                flexGrow={1}
+                minHeight={0}
+                overflow="hidden"
+              >
+                <Header hint={hintFor(state)} />
+                {state.approval === null ? null : (
+                  <ApprovalView approval={state.approval} />
+                )}
+                {state.connect === null ? null : (
+                  <ConnectOverlayView
+                    state={state}
+                    availableRows={rows - logoRows(columns, rows).length - 2}
+                  />
+                )}
+                {state.approval === null ? null : runStatus}
+              </Box>
+            ) : (
+              <>
+                <Box
+                  flexDirection="column"
+                  flexGrow={1}
+                  minHeight={0}
+                  overflow="hidden"
+                >
+                  {transcriptWindow.showHeader ? (
+                    <Header hint={hintFor(state)} />
+                  ) : null}
+                  {transcriptWindow.items.map((item) => (
+                    <TranscriptItemView
+                      key={item.id}
+                      item={item}
+                      reasoning={state.ui.showReasoning}
+                    />
+                  ))}
+                  {runStatus}
+                </Box>
+                <Box flexShrink={0}>
+                  <Composer state={state.composer} menu={menu} />
+                </Box>
+                <Box flexShrink={0} justifyContent="space-between">
+                  <StatusBar
+                    cwd={state.session.cwd}
+                    model={state.session.model}
+                    effort={state.session.effort}
+                    contextPercent={state.run.contextPercent}
+                    contextTokens={
+                      state.run.usage.inputTokens + state.run.usage.outputTokens
+                    }
+                    reservedWidth={summaryWidth > 0 ? summaryWidth + 2 : 0}
+                  />
+                  {summary?.kind === "run_summary" ? (
+                    <RunSummaryLine item={summary} />
+                  ) : null}
+                </Box>
+              </>
+            )}
+          </Box>
+        </ContentWidthProvider>
       </Box>
     </ThemeProvider>
   );

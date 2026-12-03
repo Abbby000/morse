@@ -19,7 +19,7 @@ export function TranscriptItemView({
       return <UserBubble text={item.text} />;
     case "assistant":
       return (
-        <Box flexDirection="column" marginTop={1} paddingX={1}>
+        <Box flexDirection="column" marginTop={1}>
           <Markdown text={item.text} streaming={item.streaming} />
         </Box>
       );
@@ -36,6 +36,17 @@ export function TranscriptItemView({
       return exhaustive;
     }
   }
+}
+
+export function runSummaryText(
+  item: Extract<TranscriptItem, { kind: "run_summary" }>,
+): string {
+  const seconds = item.durationMs / 1000;
+  const tokensPerSec =
+    seconds > 0
+      ? `${(item.usage.outputTokens / seconds).toFixed(1)} tok/s`
+      : "0.0 tok/s";
+  return `${formatTokens(item.usage.outputTokens)} ${GLYPH.separator} ${tokensPerSec} ${GLYPH.separator} ${formatDuration(item.durationMs)}`;
 }
 
 export function RunSummaryLine({
@@ -69,7 +80,11 @@ function UserBubble({ text }: { text: string }): ReactNode {
     <Box flexDirection="column" marginTop={1} width="100%">
       {lines.map((line, index) => (
         <Box key={index} flexDirection="row" width="100%" paddingRight={1}>
-          <Box width={gutter.length} flexShrink={0}>
+          <Box
+            width={gutter.length}
+            flexShrink={0}
+            backgroundColor={theme.color.userBubbleBg.hex}
+          >
             <Text color={theme.color.accent.hex}>
               {index === 0 ? gutter : indent}
             </Text>
@@ -91,7 +106,7 @@ function ReasoningView({ text }: { text: string }): ReactNode {
   const shown = lines.slice(0, 4);
   const hidden = lines.length - shown.length;
   return (
-    <Box flexDirection="column" marginTop={1} paddingX={1}>
+    <Box flexDirection="column" marginTop={1}>
       {shown.map((line, index) => (
         <Text key={index} italic color={theme.color.textFaint.hex}>
           {line}
@@ -125,7 +140,7 @@ function SystemLine({
   const lines = text.split("\n");
   if (lines.length > 1) {
     return (
-      <Box flexDirection="column" paddingX={1}>
+      <Box flexDirection="column">
         {lines.map((line, index) => (
           <Text key={index} color={tone}>
             {line}
@@ -135,7 +150,7 @@ function SystemLine({
     );
   }
   return (
-    <Box paddingX={1}>
+    <Box>
       <Text color={tone}>
         {marker} {text}
       </Text>

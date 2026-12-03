@@ -45,7 +45,7 @@ test("a second turn keeps the first question and answer in the window", () => {
   state = turn(state, "question two", "answer two");
 
   expect(visibleTranscriptItems(state)).toHaveLength(4);
-  const window = transcriptWindowFor(state, 24);
+  const window = transcriptWindowFor(state, 32);
   expect(texts(window.items)).toEqual([
     "question one",
     "answer one",

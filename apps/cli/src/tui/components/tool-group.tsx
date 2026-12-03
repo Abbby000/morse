@@ -1,4 +1,4 @@
-import { Box, Text, useWindowSize } from "ink";
+import { Box, Text } from "ink";
 import type { ReactNode } from "react";
 import {
   classifyTool,
@@ -8,6 +8,7 @@ import {
   truncate,
   type ToolGroup,
 } from "@morse/ui";
+import { useContentWidth } from "../content-width";
 import { useTheme } from "../theme";
 import type { ToolCallState } from "../types";
 import { ToolCallView } from "./tool-call-view";
@@ -35,7 +36,7 @@ export function ToolGroupView({
   );
 
   return (
-    <Box flexDirection="column" marginTop={1} paddingX={1}>
+    <Box flexDirection="column" paddingX={1}>
       {header ? <QuietHeadline calls={quietCalls} /> : null}
       {singleRead === undefined ? null : <ToolCallView call={singleRead} />}
       {detailGroups.map((group, index) => (
@@ -51,7 +52,7 @@ function QuietHeadline({
   calls: readonly ToolCallState[];
 }): ReactNode {
   const theme = useTheme();
-  const { columns } = useWindowSize();
+  const columns = useContentWidth();
   const parts = toolRunHeadlineParts(calls);
   if (parts.length === 0) return null;
   const text = parts.map((part) => `${part.verb} ${part.target}`).join(", ");

@@ -12,7 +12,7 @@ export function ApprovalView({
 }): ReactNode {
   const theme = useTheme();
   return (
-    <Box flexDirection="column" paddingX={1} marginTop={1}>
+    <Box flexDirection="column" marginTop={1}>
       <Text bold color={theme.color.warning.hex}>
         ! permission required
       </Text>

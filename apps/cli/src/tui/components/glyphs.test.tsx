@@ -34,7 +34,7 @@ describe("tui glyphs", () => {
     const rows = out.split("\n");
     expect(rows[0]?.startsWith(GLYPH.rule)).toBe(true);
     expect(rows[0]?.endsWith(GLYPH.rule)).toBe(true);
-    expect(rows[1]).toContain(`${GLYPH.prompt} `);
+    expect(rows[1]?.startsWith(GLYPH.prompt)).toBe(true);
     expect(rows.at(-1)?.startsWith(GLYPH.rule)).toBe(true);
     expect(out).not.toContain("│");
     for (const corner of ["╭", "╮", "╰", "╯"])
@@ -70,7 +70,7 @@ describe("tui glyphs", () => {
     expect(out).toContain("draft");
     expect(
       render(<Composer state={{ ...initial, locked: true }} menu={null} />),
-    ).toContain(initial.placeholder);
+    ).not.toContain("Type a message");
   });
 
   test("the morsing indicator stays out of the composer", () => {
@@ -192,7 +192,7 @@ describe("tui glyphs", () => {
     );
     const rows = out.split("\n").filter((row) => row.trim().length > 0);
     expect(rows.length).toBeGreaterThan(1);
-    expect(rows.every((row) => row.startsWith(" /"))).toBe(true);
+    expect(rows.every((row) => row.startsWith("/"))).toBe(true);
   });
 
   test("the run summary reports speed and duration", () => {

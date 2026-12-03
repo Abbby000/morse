@@ -18,13 +18,13 @@ const items: readonly TranscriptItem[] = Array.from(
 );
 
 test("transcript capacity leaves room for the chrome", () => {
-  expect(transcriptCapacity(24)).toBe(16);
+  expect(transcriptCapacity(24)).toBe(19);
   expect(transcriptCapacity(4)).toBe(1);
 });
 
 test("transcript capacity reserves the active phase row", () => {
-  expect(transcriptCapacity(24, 1)).toBe(15);
-  expect(transcriptCapacity(9, 1)).toBe(1);
+  expect(transcriptCapacity(24, 1)).toBe(18);
+  expect(transcriptCapacity(9, 1)).toBe(3);
 });
 
 test("the window keeps the newest items that fit the viewport", () => {

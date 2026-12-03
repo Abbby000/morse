@@ -24,6 +24,9 @@ export function phaseLabel(phase: RunPhase): string {
   return PHASE_LABEL[phase];
 }
 
+/** Blank row between the response and its status line. */
+const STATUS_GAP = 1;
+
 export function RunStatus({
   phase,
   startedAt,
@@ -38,7 +41,7 @@ export function RunStatus({
   if (phase === "completed") return <MorsedLine durationMs={durationMs} />;
   if (phaseLabel(phase) === "") return null;
   return (
-    <Box paddingX={1}>
+    <Box marginTop={STATUS_GAP}>
       <PhaseIndicator phase={phase} startedAt={startedAt} usage={usage} />
     </Box>
   );
@@ -48,7 +51,7 @@ function MorsedLine({ durationMs }: { durationMs?: number }): ReactNode {
   const theme = useTheme();
   const spinner = SPINNER_FRAMES[0] ?? GLYPH.active;
   return (
-    <Box paddingX={1}>
+    <Box marginTop={STATUS_GAP}>
       <Text color={theme.color.textMuted.hex}>
         {spinner} morsed for {formatDuration(durationMs ?? 0)}
       </Text>
@@ -98,19 +101,30 @@ export function PhaseIndicator({
   );
 }
 
+/** One palette step per frame, so the highlight travels instead of jumping. */
+export function shimmerOffset(frame: number, count: number): number {
+  if (count <= 0) return 0;
+  return ((frame % count) + count) % count;
+}
+
+const SHIMMER_INTERVAL_MS = 120;
+
 function MorsingShimmer({ active }: { active: boolean }): ReactNode {
   const theme = useTheme();
-  const { time } = useAnimation({ interval: 320, isActive: active });
+  const { frame } = useAnimation({
+    interval: SHIMMER_INTERVAL_MS,
+    isActive: active,
+  });
   const shades = [
     theme.color.background.hex,
     theme.color.surface.hex,
     theme.color.surfaceRaised.hex,
     theme.color.borderStrong.hex,
-    theme.color.textFaint.hex,
-    theme.color.borderStrong.hex,
     theme.color.surfaceRaised.hex,
+    theme.color.surface.hex,
+    theme.color.background.hex,
   ];
-  const offset = Math.floor(time) % shades.length;
+  const offset = shimmerOffset(frame, shades.length);
   return (
     <Text>
       {"morsing".split("").map((char, index) => (

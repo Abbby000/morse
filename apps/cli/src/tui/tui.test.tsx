@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { GLYPH } from "@morse/ui/glyphs";
 import type { AgentEvent } from "@morse/core";
+import { SIDEBAR_GAP, sidebarWidth } from "./sidebar-width";
 import { driveTui } from "./verify-tui";
 
 const MODELS = [
@@ -56,7 +57,7 @@ describe("driven TUI", () => {
     }
   });
 
-  test("the frame fills the viewport and insets the composer from both edges", async () => {
+  test("the frame fills the viewport and insets the composer past the left stick", async () => {
     const driver = await driveTui({ columns: 40, rows: 10 });
     try {
       const firstFrame = driver.rawOutput().split("\u001b[?2026l")[0] ?? "";
@@ -70,13 +71,41 @@ describe("driven TUI", () => {
         .lines()
         .findIndex((line) => line.includes(GLYPH.prompt));
       expect(composerRow).toBeGreaterThan(-1);
-      expect(screen.cell(composerRow - 1, 2)).toBe(GLYPH.rule);
-      expect(screen.cell(composerRow + 1, 2)).toBe(GLYPH.rule);
-      expect(screen.cell(composerRow, 2)).toBe(GLYPH.prompt);
-      expect(screen.cell(composerRow, 4)).toBe("T");
+      const promptColumn =
+        screen.lines()[composerRow]?.indexOf(GLYPH.prompt) ?? -1;
+      expect(promptColumn).toBe(sidebarWidth(40) + SIDEBAR_GAP + 2);
+      expect(screen.cell(composerRow - 1, promptColumn)).toBe(GLYPH.rule);
+      expect(screen.cell(composerRow + 1, promptColumn)).toBe(GLYPH.rule);
+      expect(screen.cell(composerRow, promptColumn)).toBe(GLYPH.prompt);
+      expect(screen.lines()[composerRow]?.trim()).toBe(GLYPH.prompt);
       expect(screen.cell(composerRow, 37)).toBe(" ");
       expect(screen.cell(composerRow, 38)).toBe(" ");
       expect(screen.cell(composerRow, 39)).toBe(" ");
+    } finally {
+      await driver.stop();
+    }
+  });
+
+  test("the left stick reserves two ninths of the width on every row", async () => {
+    const columns = 45;
+    const rows = 12;
+    const driver = await driveTui({ columns, rows });
+    try {
+      const stick = sidebarWidth(columns);
+      expect(stick).toBe(10);
+      const screen = driver.screenModel();
+      for (let row = 0; row < rows; row += 1) {
+        for (let column = 0; column < stick; column += 1) {
+          expect(screen.cell(row, column)).toBe(" ");
+        }
+      }
+      const lines = screen.lines();
+      const composerRow = lines.findIndex((line) =>
+        line.includes(GLYPH.prompt),
+      );
+      expect(lines[composerRow]?.indexOf(GLYPH.prompt)).toBe(
+        stick + SIDEBAR_GAP + 2,
+      );
     } finally {
       await driver.stop();
     }
@@ -125,8 +154,8 @@ describe("driven TUI", () => {
       const screen = driver.screen();
       const rows = screen.split("\n");
       const phaseRow = rows.findIndex((row) => row.includes("morsing"));
-      const composerRow = rows.findIndex((row) =>
-        row.includes("Type a message"),
+      const composerRow = rows.findLastIndex((row) =>
+        row.includes(GLYPH.prompt),
       );
       expect(phaseRow).toBeGreaterThan(-1);
       expect(composerRow).toBeGreaterThan(phaseRow);
@@ -289,7 +318,10 @@ describe("driven TUI", () => {
         contextPercent: 1,
       },
     ];
-    const driver = await driveTui({}, { onRun: () => events });
+    const driver = await driveTui(
+      { columns: 80, rows: 32 },
+      { onRun: () => events },
+    );
     try {
       await driver.send("go");
       await driver.send("\r");
@@ -358,13 +390,12 @@ describe("driven TUI", () => {
     try {
       await driver.send("fix the test");
       await driver.send("\r");
-      await driver.waitForFrame("Type a message…");
       expect(driver.runs()).toEqual(["fix the test"]);
       const screen = driver.screen();
       expect(screen).toContain("fix the test");
       const rows = screen.split("\n");
       const bubbleRow = rows.find((row) => row.includes("fix the test"));
-      const composerRow = rows.find((row) => row.includes("Type a message"));
+      const composerRow = rows.findLast((row) => row.includes(GLYPH.prompt));
       expect(bubbleRow).toBeDefined();
       expect(bubbleRow).toContain(GLYPH.prompt);
       expect(composerRow).toBeDefined();
@@ -445,7 +476,6 @@ describe("driven TUI", () => {
     try {
       await driver.send("draft");
       await driver.send("\u001b");
-      await driver.waitForFrame("Type a message");
       expect(driver.frame()).not.toContain("❯ draft");
     } finally {
       await driver.stop();
@@ -531,7 +561,7 @@ describe("driven TUI", () => {
     const driver = await driveTui();
     try {
       await driver.send("/");
-      expect(driver.frame()).not.toContain("❯ /");
+      expect(driver.frame()).toContain("❯ /reset");
       expect(driver.frame()).toContain("clear the conversation");
       expect(driver.frame()).toContain("/reset");
       await driver.send("\u001b[B");
@@ -553,7 +583,6 @@ describe("driven TUI", () => {
       await driver.send("\u001b[B");
       expect(driver.frame()).toContain("light");
       await driver.send("\r");
-      await driver.waitForFrame("Type a message");
       expect(driver.output()).not.toContain("theme set to light");
 
       await driver.send("/status");
@@ -657,7 +686,8 @@ describe("driven TUI", () => {
     try {
       await driver.send("go");
       await driver.send("\r");
-      await driver.waitForFrame("Compacted 8 older items");
+      await driver.waitForFrame("Compacted 8 older");
+      expect(driver.frame()).toContain("items.");
       expect(driver.frame()).not.toContain("pgup/pgdn");
       expect(driver.frame()).not.toContain("older ·");
     } finally {
@@ -668,7 +698,7 @@ describe("driven TUI", () => {
   test("a second turn keeps the first question and answer visible", async () => {
     let run = 0;
     const driver = await driveTui(
-      { columns: 80, rows: 24 },
+      { columns: 80, rows: 32 },
       {
         onRun: () => {
           run += 1;

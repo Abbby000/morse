@@ -1,7 +1,8 @@
-import { Box, Text, useWindowSize } from "ink";
+import { Box, Text, useAnimation } from "ink";
 import type { ReactNode } from "react";
 import { GLYPH } from "@morse/ui/glyphs";
 import { truncate } from "@morse/ui/format";
+import { useContentWidth } from "../content-width";
 import { composerView } from "../composer-view";
 import type { SlashMenu } from "../input/slash";
 import { useTheme } from "../theme";
@@ -9,6 +10,12 @@ import type { ComposerState } from "../types";
 
 const GUTTER = `${GLYPH.prompt} `;
 const INDENT = " ".repeat(GUTTER.length);
+const BLINK_INTERVAL_MS = 500;
+
+/** The cursor is a block on even animation frames, hidden on odd ones. */
+export function cursorVisible(frame: number, locked: boolean): boolean {
+  return !locked && frame % 2 === 0;
+}
 
 export function Composer({
   state,
@@ -18,12 +25,16 @@ export function Composer({
   menu: SlashMenu | null;
 }): ReactNode {
   const theme = useTheme();
-  const { columns } = useWindowSize();
+  const columns = useContentWidth();
+  const { frame } = useAnimation({
+    interval: BLINK_INTERVAL_MS,
+    isActive: !state.locked,
+  });
+  const cursorOn = cursorVisible(frame, state.locked);
   const boxWidth = Math.max(6, columns - 4);
   const lineWidth = Math.max(1, boxWidth - 2);
   const empty = state.text.length === 0;
   const showDraft = menu === null;
-  const showCursor = !state.locked && !empty;
   const promptColor = state.locked
     ? theme.color.textFaint.hex
     : theme.color.accent.hex;
@@ -37,10 +48,9 @@ export function Composer({
     <Box width={boxWidth} flexDirection="column" flexShrink={0}>
       <Text color={theme.color.border.hex}>{GLYPH.rule.repeat(boxWidth)}</Text>
       {!showDraft ? null : empty ? (
-        <Text color={theme.color.textFaint.hex}>
+        <Text>
           <Text color={promptColor}>{GUTTER}</Text>
-          {state.placeholder}
-          {showCursor ? <Text inverse> </Text> : null}
+          {cursorOn ? <Text inverse> </Text> : " "}
         </Text>
       ) : (
         view.lines.map((line, index) => (
@@ -50,7 +60,7 @@ export function Composer({
               <Text color={theme.color.textFaint.hex}>{line.lead}</Text>
             )}
             {line.before}
-            {showCursor && index === view.cursorLine ? (
+            {cursorOn && index === view.cursorLine ? (
               <Text inverse>{line.at === "" ? " " : line.at}</Text>
             ) : (
               line.at
@@ -72,6 +82,9 @@ export function Composer({
                 : item.label;
             const summaryWidth = Math.max(4, menuWidth - label.length - 3);
             const summary = truncate(item.summary, summaryWidth);
+            const inkColor = selected
+              ? theme.color.userBubbleText.hex
+              : theme.color.text.hex;
             return (
               <Box
                 key={item.key}
@@ -81,16 +94,16 @@ export function Composer({
                 }
               >
                 <Text>
-                  <Text color={theme.color.textFaint.hex}>{INDENT}</Text>
                   <Text
                     color={
                       selected
-                        ? theme.color.userBubbleText.hex
-                        : theme.color.text.hex
+                        ? theme.color.accent.hex
+                        : theme.color.textFaint.hex
                     }
                   >
-                    {label}
+                    {selected ? GUTTER : INDENT}
                   </Text>
+                  <Text color={inkColor}>{label}</Text>
                   <Text
                     color={
                       selected

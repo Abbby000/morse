@@ -33,6 +33,8 @@ export const GLYPH = Object.freeze({
   rule: "─",
   /** The user bubble's left bar. */
   block: "█",
+  /** Expanded tool call heading marker. */
+  toolDot: "●",
   /** A quiet inline separator. */
   separator: "·",
   /** A truncated tail. */
@@ -52,6 +54,7 @@ export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
   { glyph: GLYPH.idle, code: 0x25cb, usage: "choice unselected" },
   { glyph: GLYPH.rule, code: 0x2500, usage: "top and bottom rules" },
   { glyph: GLYPH.block, code: 0x2588, usage: "user bubble bar" },
+  { glyph: GLYPH.toolDot, code: 0x25cf, usage: "tool call heading marker" },
   { glyph: GLYPH.separator, code: 0x00b7, usage: "inline separator" },
   { glyph: GLYPH.ellipsis, code: 0x2026, usage: "truncation" },
   { glyph: "╗", code: 0x2557, usage: "header wordmark" },

@@ -1,4 +1,4 @@
-import { Box, Text, useWindowSize } from "ink";
+import { Box, Text } from "ink";
 import stringWidth from "string-width";
 import type { ReactNode } from "react";
 import { GLYPH } from "@morse/ui/glyphs";
@@ -8,6 +8,7 @@ import {
   type TableAlign,
 } from "@morse/ui/text";
 import { toneColor, type Line, type Span } from "@morse/ui/tones";
+import { useContentWidth } from "../content-width";
 import { useTheme } from "../theme";
 import { clipCell, fitColumnWidths } from "./table-width";
 
@@ -51,7 +52,7 @@ type StreamingRow = {
 
 function StreamingMarkdown({ text }: { readonly text: string }): ReactNode {
   const theme = useTheme();
-  const { columns } = useWindowSize();
+  const columns = useContentWidth();
   const rows = streamingRows(text, Math.max(1, columns));
   return (
     <Box flexDirection="column">
@@ -170,7 +171,7 @@ function blockKey(block: MarkdownBlock, index: number): string {
 
 function BlockView({ block }: { block: MarkdownBlock }): ReactNode {
   const theme = useTheme();
-  const { columns } = useWindowSize();
+  const columns = useContentWidth();
 
   switch (block.kind) {
     case "heading":
@@ -245,7 +246,7 @@ function TableView({
   block: Extract<MarkdownBlock, { kind: "table" }>;
 }): ReactNode {
   const theme = useTheme();
-  const { columns } = useWindowSize();
+  const columns = useContentWidth();
   const widths = fitColumnWidths(columnWidths(block), Math.max(8, columns - 2));
   const renderRow = (cells: readonly Line[], key: number, header: boolean) => (
     <Text

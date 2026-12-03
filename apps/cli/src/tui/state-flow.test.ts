@@ -50,7 +50,6 @@ test("finishing a run drops the stale slash menu", () => {
       text: "draft",
       cursor: 5,
       locked: true,
-      placeholder: "Type a message…",
     },
   };
   const finished = finishRun(state);

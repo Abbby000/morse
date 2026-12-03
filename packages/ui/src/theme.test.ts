@@ -63,10 +63,11 @@ describe("theme tokens", () => {
     for (const theme of [DARK, LIGHT]) {
       expect(ratio(theme, "text", "background")).toBeGreaterThanOrEqual(7);
       expect(ratio(theme, "accent", "background")).toBeGreaterThanOrEqual(7);
-      expect(ratio(theme, "textMuted", "background")).toBeGreaterThanOrEqual(
+      expect(ratio(theme, "textMuted", "background")).toBeGreaterThanOrEqual(7);
+      expect(ratio(theme, "textFaint", "background")).toBeGreaterThanOrEqual(
         4.5,
       );
-      expect(ratio(theme, "textFaint", "background")).toBeGreaterThanOrEqual(3);
+      expect(ratio(theme, "accent", "userBubbleBg")).toBeGreaterThanOrEqual(7);
       expect(ratio(theme, "success", "background")).toBeGreaterThanOrEqual(4.5);
       expect(ratio(theme, "warning", "background")).toBeGreaterThanOrEqual(4.5);
       expect(ratio(theme, "danger", "background")).toBeGreaterThanOrEqual(4.5);

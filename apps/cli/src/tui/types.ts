@@ -185,7 +185,6 @@ export type ComposerState = {
   text: string;
   cursor: number;
   locked: boolean;
-  placeholder: string;
 };
 
 export type RunState = {

@@ -1,9 +1,14 @@
 import type { TranscriptItem } from "./types";
 
-export const TRANSCRIPT_CHROME_ROWS = 8;
+/** Composer rules and line, status bar, and the bottom inset. */
+export const TRANSCRIPT_CHROME_ROWS = 5;
 
-export function transcriptCapacity(rows: number, phaseRows = 0): number {
-  return Math.max(1, rows - TRANSCRIPT_CHROME_ROWS - phaseRows);
+export function transcriptCapacity(
+  rows: number,
+  phaseRows = 0,
+  chromeRows = TRANSCRIPT_CHROME_ROWS,
+): number {
+  return Math.max(1, rows - chromeRows - phaseRows);
 }
 
 function countLines(text: string): number {
@@ -21,7 +26,7 @@ export function transcriptLines(item: TranscriptItem): number {
     case "tool_group":
       return item.calls.length + 2;
     case "system":
-      return 2;
+      return Math.max(2, countLines(item.text));
     case "run_summary":
       return 3;
   }
