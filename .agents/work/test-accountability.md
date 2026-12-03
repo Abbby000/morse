@@ -60,3 +60,12 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `packages/core/src/internal/agent.ts`: records evidence from matching tool results into the ledger, marks mutations for edit/write, and returns `verification` on every completion path when acceptance criteria are supplied. Runs without criteria keep the old result shape.
 - `packages/core/src/internal/agent.test.ts`: 3 new tests — supported tool result → `verified`, no evidence → `unverified`, failed tool → `refuted`. Focused run 34 pass, 0 fail.
 - `bun run check` → clean across 306 files. Full gate suite runs on commit.
+
+## Eval harness slice evidence
+
+- New `evals/` harness: `types.ts` (EvalTask/EvalResult/EvalSuiteResult/TaskRunner), `agent-runner.ts` (scripted provider through the real agent loop), `runner.ts` (orchestration + `--smoke`/full selection + report), `tasks/smoke.ts` (3 deterministic tasks), `tasks/index.ts`. Added `eval:smoke` and `eval:full` scripts.
+- Fixed two import/export bugs that blocked the runner: `agent-runner.ts` imported `@morse/adapters/local` instead of the actual package `@morse/adapters-local`; `tasks/index.ts` did not re-export `smokeTasks` that `runner.ts` imports.
+- `bun eval:smoke` → `3 pass, 0 fail` (plain-answer end_turn; read-evidence verified; failed-read refuted). `bun eval:full` → `3 pass, 0 fail`.
+- `evals/runner.test.ts`: 4 pass, 0 fail (9 expect() calls) — summarize counts, injected runner runs all tasks, thrown task recorded as failure without stopping, smoke set membership.
+- `bun test` full suite → 791 pass, 1 fail; the single failure is `scripts/verify-stack.test.ts` timing out at 5000ms under load (null exit code). In isolation `bun test scripts/verify-stack.test.ts` → 1 pass, 0 fail (1132ms), confirming a load-related flake, not a regression from this slice. Test count rose 788 → 792 (the 4 new runner tests).
+- Added `evals/**/*.ts` to `tsconfig.json` include so the new code is type-checked: `bun run check` → `✓ No type errors in 312 files` (was 306) and `check:scripts` clean.

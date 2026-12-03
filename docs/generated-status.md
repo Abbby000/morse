@@ -26,6 +26,8 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 | `bun run docs:check`      | `bun scripts/generate.ts --check && bun test scripts/docs.test.ts`  |
 | `bun run docs:generate`   | `bun scripts/generate.ts`                                           |
 | `bun run dup`             | `jscpd`                                                             |
+| `bun run eval:full`       | `bun evals/runner.ts`                                               |
+| `bun run eval:smoke`      | `bun evals/runner.ts --smoke`                                       |
 | `bun run fmt`             | `bun fmt --no-script`                                               |
 | `bun run modules`         | `bun scripts/check-modules.ts`                                      |
 | `bun run server`          | `bun run apps/server/src/main.ts`                                   |
