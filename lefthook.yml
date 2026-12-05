@@ -9,6 +9,8 @@ pre-commit:
       run: bun run stack:verify
     tests:
       run: bun run test
+    test-integrity:
+      run: bun check-test-integrity.ts
     format:
       glob: "*.{ts,tsx,js,json,md}"
       run: bun fmt --no-script {staged_files}
