@@ -35,6 +35,7 @@ Living handoff for the Session and Execution protocols and the thin client. Last
 - `80190a5` Add /compact and /resume commands to the TUI (concurrent writer; landed during the framework session).
 - `fd7cc07` A-01 Define the Policy Enforcement Point interface.
 - `f09e6ed` B-09 Build the CLI launcher.
+- `264ff4a` B-10 Run the kernel as a long-lived process.
 
 Every commit passed the full pre-commit hook suite. `main` is the working branch as requested by the owner.
 
@@ -43,14 +44,12 @@ Every commit passed the full pre-commit hook suite. `main` is the working branch
 In dependency order. All slice specs are under `.agents/work/slices/`.
 
 1. B-05 ADR follow-up. MCP and LSP are marked UNVERIFIED. Either verify them against official specifications for a chosen version, or record them as deliberately not adopted with reasons.
-2. B-10 Kernel is a long-lived process. Waits for B-09 (green at `f09e6ed`).
-3. B-11 Local socket backend. Waits for B-10.
-4. B-11 Local socket backend. Waits for B-10.
-5. B-12 Thin TUI client. Waits for B-11 and A-13. This is the surfaces-document S0 exit.
-6. B-13 Client memory and render budgets. Waits for B-12. Budgets come from the B-08 baseline.
-7. B-14 Terminal cleanup and remote auth plan. Waits for B-12. The plan is not a remote surface.
-8. WS-C thin ontology on the same gate. Starts after A-13; C-03 waits for A-01.
-9. WS-D efficiency, WS-E trust and context, WS-F plan only for S3 to S8.
+2. B-11 Local socket backend. Waits for B-10 (green at `264ff4a`).
+3. B-12 Thin TUI client. Waits for B-11 and A-13. This is the surfaces-document S0 exit.
+4. B-13 Client memory and render budgets. Waits for B-12. Budgets come from the B-08 baseline.
+5. B-14 Terminal cleanup and remote auth plan. Waits for B-12. The plan is not a remote surface.
+6. WS-C thin ontology on the same gate. Starts after A-13; C-03 waits for A-01.
+7. WS-D efficiency, WS-E trust and context, WS-F plan only for S3 to S8.
 
 ## How to resume
 
@@ -78,4 +77,4 @@ The ordered path is `docs/framework-foundation.md`. It reconciles this file with
 - `bun test evals/surface-conformance.test.ts` -> 5 pass, 0 fail, 10 assertions.
 - `bun test scripts/bench-harness.test.ts` -> 4 pass, 0 fail, 8 assertions.
 
-Final handoff state: B-01 through B-08 implemented and committed on `main`; ADR, progress doc and grok-build lessons written; full gate green; handoff records current; stopped at HUMAN GATE 2.
+Final handoff state: B-01 through B-10 implemented and committed on `main`; ADR, progress doc and grok-build lessons written; full gate green; handoff records current; resumed at HUMAN GATE 2 and continuing with B-11.
