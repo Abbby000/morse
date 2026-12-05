@@ -65,7 +65,7 @@ export function Markdown({
 type StreamingRow = {
   readonly key: number;
   readonly spacer: boolean;
-  readonly text: string;
+  readonly spans: readonly Span[];
   readonly heading: boolean;
 };
 
@@ -79,16 +79,48 @@ function StreamingMarkdown({ text }: { readonly text: string }): ReactNode {
         row.spacer ? (
           <Text key={row.key}> </Text>
         ) : (
-          <Text
-            key={row.key}
-            bold={row.heading}
-            color={row.heading ? theme.color.accent.hex : undefined}
-          >
-            {row.text === "" ? " " : row.text}
+          <Text key={row.key}>
+            {row.spans.map((span, index) => (
+              <StreamSpan
+                key={index}
+                span={span}
+                theme={theme}
+                heading={row.heading}
+              />
+            ))}
           </Text>
         ),
       )}
     </Box>
+  );
+}
+
+function StreamSpan({
+  span,
+  theme,
+  heading,
+}: {
+  readonly span: Span;
+  readonly theme: Theme;
+  readonly heading: boolean;
+}): ReactNode {
+  return (
+    <Text
+      color={
+        span.tone === undefined
+          ? heading
+            ? theme.color.accent.hex
+            : theme.color.text.hex
+          : toneColor(span.tone, theme).hex
+      }
+      bold={span.bold ?? heading}
+      dimColor={span.dim}
+      italic={span.italic}
+      strikethrough={span.strikethrough}
+      underline={span.href !== undefined || span.image}
+    >
+      {plain(span.text)}
+    </Text>
   );
 }
 
@@ -112,20 +144,32 @@ function streamingRows(text: string, columns: number): StreamingRow[] {
     }
     if (line.trim() === "") {
       if (fence !== null) {
-        rows.push({ key: index, spacer: false, text: " ", heading: false });
+        rows.push({
+          key: index,
+          spacer: false,
+          spans: [{ text: " " }],
+          heading: false,
+        });
       } else if (rows.length > 0 && rows[rows.length - 1]?.spacer !== true) {
-        rows.push({ key: index, spacer: true, text: "", heading: false });
+        rows.push({ key: index, spacer: true, spans: [], heading: false });
       }
       continue;
     }
     if (fence !== null) {
-      rows.push({ key: index, spacer: false, text: line, heading: false });
+      rows.push({
+        key: index,
+        spacer: false,
+        spans: [{ text: line }],
+        heading: false,
+      });
       continue;
     }
+    const classified = classifyStreamLine(line, columns);
     rows.push({
       key: index,
       spacer: false,
-      ...classifyStreamLine(line, columns),
+      spans: classified.spans,
+      heading: classified.heading,
     });
   }
   while (rows.length > 0 && rows[rows.length - 1]?.spacer === true) rows.pop();
@@ -135,39 +179,49 @@ function streamingRows(text: string, columns: number): StreamingRow[] {
 function classifyStreamLine(
   line: string,
   columns: number,
-): { readonly text: string; readonly heading: boolean } {
+): { readonly spans: readonly Span[]; readonly heading: boolean } {
   const heading = /^ {0,3}#{1,6}[ \t]+(.*)$/.exec(line);
   if (heading !== null) {
-    return { text: inlineText(heading[1] ?? ""), heading: true };
+    return { spans: streamingSpans(heading[1] ?? ""), heading: true };
   }
   const unordered = /^ {0,3}[-*+][ \t]+(.*)$/.exec(line);
   if (unordered !== null) {
-    return {
-      text: `${GLYPH.separator} ${inlineText(unordered[1] ?? "")}`,
-      heading: false,
-    };
+    const contentSpans = streamingSpans(unordered[1] ?? "");
+    const spans: Span[] = [{ text: `${GLYPH.separator} ` }];
+    for (const span of contentSpans) {
+      spans.push(span);
+    }
+    return { spans, heading: false };
   }
   const ordered = /^ {0,3}(\d{1,9})[.)][ \t]+(.*)$/.exec(line);
   if (ordered !== null) {
+    const start = ordered[1] ?? "1";
+    const contentSpans = streamingSpans(ordered[2] ?? "");
+    const spans: Span[] = [{ text: `${start}. ` }];
+    for (const span of contentSpans) {
+      spans.push(span);
+    }
+    return { spans, heading: false };
+  }
+  const quote = /^ {0,3}>[ \t]?(.*)$/.exec(line);
+  if (quote !== null) {
+    return { spans: streamingSpans(quote[1] ?? ""), heading: false };
+  }
+  if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) {
     return {
-      text: `${ordered[1]}. ${inlineText(ordered[2] ?? "")}`,
+      spans: [{ text: GLYPH.rule.repeat(Math.max(1, columns)) }],
       heading: false,
     };
   }
-  const quote = /^ {0,3}>[ \t]?(.*)$/.exec(line);
-  if (quote !== null)
-    return { text: inlineText(quote[1] ?? ""), heading: false };
-  if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) {
-    return { text: GLYPH.rule.repeat(columns), heading: false };
-  }
-  return { text: inlineText(line), heading: false };
+  return { spans: streamingSpans(line), heading: false };
 }
 
-function inlineText(content: string): string {
-  if (content === "") return "";
-  const first = parseMarkdown(content, { streaming: true })[0];
-  if (first === undefined) return "";
-  return (firstLineOf(first) ?? []).map((span) => span.text).join("");
+function streamingSpans(content: string): readonly Span[] {
+  if (content === "") return [];
+  const blocks = parseMarkdown(content, { streaming: true });
+  const first = blocks[0];
+  const line = first === undefined ? undefined : firstLineOf(first);
+  return line ?? [];
 }
 
 function firstLineOf(block: MarkdownBlock): Line | undefined {

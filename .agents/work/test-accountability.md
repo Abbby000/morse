@@ -127,3 +127,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `input.test.ts` filtered `/co` expecting one match; with `/compact` added it matches two. Updated the prefix to `/conn`, preserving the single-match arrow-key assertion.
 - `commands.test.ts`: 3 new tests (compact report, resume usage, resume effect). Focused run 10 pass, 0 fail.
 - Full `bun test` → 842 pass, 0 fail across 122 files, `TEST_EXIT=0`; `bun run check` → no type errors in 332 files; `bun run docs:check` → generated files ok, 3 pass.
+
+## Streaming markdown inline-tone slice
+
+- Streaming rows carried plain text and the renderer joined `span.text`, dropping inline tones, so streamed inline code lost the code tone that completed markdown kept.
+- Fix: streaming rows now carry `spans` and render them through `StreamSpan`, which applies tone/bold/dim/italic/strikethrough/underline from the parsed span, with heading bold/accent as fallback.
+- New component test: streaming inline code keeps its text without raw backticks (Run `bun test` now -> Run bun test now).
+- Focused `bun test apps/cli/src/tui/components/markdown.test.tsx packages/ui/src/markdown.test.ts` -> 48 pass, 0 fail, MDTEST=0.
+- `bun run check` -> clean across 332 files, CHECK=0.

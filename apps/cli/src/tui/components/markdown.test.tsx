@@ -118,4 +118,14 @@ describe("markdown rendering", () => {
     expect(out).not.toContain("# Title");
     expect(out).not.toContain("- alpha");
   });
+
+  test("streaming keeps inline code text without raw backticks", () => {
+    const out = renderToString(
+      <Markdown text={"Run `bun test` now"} streaming />,
+      {
+        columns: 100,
+      },
+    );
+    expect(plain(out)).toBe("Run bun test now");
+  });
 });
