@@ -18,6 +18,7 @@ export {
   type ValidationOk,
   type ValidationResult,
 } from "./schema";
+export { negotiate } from "./handshake";
 export {
   isSessionEvent,
   isSessionMethod,
