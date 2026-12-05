@@ -245,8 +245,8 @@ describe("live tool grouping", () => {
     ];
     const state = mixed.reduce(reduce, initialState({ model: "luna" }));
     const out = render(state.live);
-    expect(out).toContain("{read a.ts}");
-    expect(out).toContain("{ran ls}");
+    expect(out).toContain("{reading a.ts}");
+    expect(out).toContain("{running ls}");
   });
 
   test("settling keeps the same headers", () => {
@@ -262,7 +262,7 @@ describe("live tool grouping", () => {
     ];
     const state = running.reduce(reduce, initialState({ model: "luna" }));
     const out = render(state.live);
-    expect(out).toContain("{read a.ts}");
+    expect(out).toContain("{reading a.ts}");
     expect(SPINNER_FRAMES.some((frame) => out.includes(frame))).toBe(false);
     expect(out).not.toContain(GLYPH.active);
   });

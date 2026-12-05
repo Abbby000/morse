@@ -342,6 +342,28 @@ describe("call headings", () => {
     ).toEqual({ text: "ran git status", muted: false });
   });
 
+  test("a running execute reads in the present tense", () => {
+    expect(
+      toolHeading(
+        call("bash", {
+          info: { name: "bash", args: { command: "git status" } },
+          phase: "running",
+        }),
+      ),
+    ).toEqual({ text: "running git status", muted: false });
+  });
+
+  test("a running read reads present tense and stays quiet", () => {
+    expect(
+      toolHeading(
+        call("read", {
+          info: { name: "read", args: { path: "a.ts" } },
+          phase: "running",
+        }),
+      ),
+    ).toEqual({ text: "reading a.ts", muted: true });
+  });
+
   test("read names the path and reads quiet", () => {
     expect(
       toolHeading(

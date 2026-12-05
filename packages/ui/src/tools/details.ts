@@ -48,36 +48,48 @@ function firstFilePath(call: ToolCallView): string | undefined {
   return first.path;
 }
 
-/** The heading one call renders as, such as "read a.ts" or "ran git status". */
+/**
+ * The heading one call renders as, such as "read a.ts" or "ran git status".
+ *
+ * The verb tense follows the phase: a running call reads in the present ("running
+ * git status", "reading a.ts") and a settled call reads past ("ran git status",
+ * "read a.ts"), the same way the run headline does.
+ */
 export function toolHeading(call: ToolCallView): ToolHeading {
   const name = call.info.name;
   if (name === "bash" || name === "shell") {
+    const arg = stringArg(call, "command") ?? call.summary;
     return {
-      text: `ran ${stringArg(call, "command") ?? call.summary}`,
+      text: call.phase === "running" ? `running ${arg}` : `ran ${arg}`,
       muted: false,
     };
   }
   if (name === "read") {
+    const arg = stringArg(call, "path") ?? call.summary;
     return {
-      text: `read ${stringArg(call, "path") ?? call.summary}`,
+      text: call.phase === "running" ? `reading ${arg}` : `read ${arg}`,
       muted: true,
     };
   }
   if (name === "edit") {
+    const arg = stringArg(call, "path") ?? call.summary;
     return {
-      text: `edit ${stringArg(call, "path") ?? call.summary}`,
+      text: call.phase === "running" ? `editing ${arg}` : `edit ${arg}`,
       muted: false,
     };
   }
   if (name === "write") {
+    const arg = firstFilePath(call) ?? call.summary;
     return {
-      text: `write ${firstFilePath(call) ?? call.summary}`,
+      text: call.phase === "running" ? `writing ${arg}` : `write ${arg}`,
       muted: false,
     };
   }
   if (name === "search" || name === "grep") {
+    const arg =
+      stringArg(call, "pattern") ?? stringArg(call, "query") ?? call.summary;
     return {
-      text: `search ${stringArg(call, "pattern") ?? stringArg(call, "query") ?? call.summary}`,
+      text: call.phase === "running" ? `searching ${arg}` : `search ${arg}`,
       muted: false,
     };
   }

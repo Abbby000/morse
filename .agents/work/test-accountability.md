@@ -135,3 +135,10 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - New component test: streaming inline code keeps its text without raw backticks (Run `bun test` now -> Run bun test now).
 - Focused `bun test apps/cli/src/tui/components/markdown.test.tsx packages/ui/src/markdown.test.ts` -> 48 pass, 0 fail, MDTEST=0.
 - `bun run check` -> clean across 332 files, CHECK=0.
+
+## Phase-aware tool heading slice
+
+- `toolHeading` in `packages/ui/src/tools/details.ts` now follows the call phase: running calls read present tense (running git status / reading a.ts / editing a.ts / writing a.ts / searching pattern) and settled calls keep the past tense (ran / read / edit / write / search), matching the run headline tense rule and grok-build's tense-aware tool verbs.
+- `packages/ui/src/tools.test.ts`: 2 new tests assert a running execute reads present tense and a running read reads present tense while staying muted; focused run 32 pass, 0 fail.
+- `apps/cli/src/tui/tui.test.tsx` and `apps/cli/src/tui/live-grouping.test.tsx`: assertions updated from `{read a.ts}` / `{ran ls}` to `{reading a.ts}` / `{running ls}` because those flows never emit tool_result and the call is legitimately still running; focused run across the 3 files 75 pass, 0 fail.
+- Full `bun run test` -> 848 pass, 0 fail (FULL_TEST=0). `bun run check` -> no type errors in 335 files. `bun scripts/verify-interface.ts` -> 10/10. `bun fmt --no-script --check` -> clean.

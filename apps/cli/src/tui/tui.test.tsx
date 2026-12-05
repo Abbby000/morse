@@ -461,11 +461,11 @@ describe("driven TUI", () => {
     try {
       await driver.send("look");
       await driver.send("\r");
-      await driver.waitForFrame("{read a.ts}");
+      await driver.waitForFrame("{reading a.ts}");
       expect(driver.frame()).not.toContain("ctrl+t");
-      expect(driver.frame()).toContain("{read a.ts}");
+      expect(driver.frame()).toContain("{reading a.ts}");
       await driver.send("\u0014");
-      expect(driver.frame()).toContain("{read a.ts}");
+      expect(driver.frame()).toContain("{reading a.ts}");
     } finally {
       await driver.stop();
     }
