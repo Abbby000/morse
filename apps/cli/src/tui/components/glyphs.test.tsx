@@ -201,7 +201,7 @@ describe("tui glyphs", () => {
         contextTokens={0}
       />,
     );
-    expect(out).toContain("feat/login · C:/demo/project");
+    expect(out).toContain("feat/login │ C:/demo/project");
     const detached = render(
       <StatusBar
         cwd="C:/demo/project"
@@ -211,7 +211,7 @@ describe("tui glyphs", () => {
         contextTokens={0}
       />,
     );
-    expect(detached).toContain("detached · C:/demo/project");
+    expect(detached).toContain("detached │ C:/demo/project");
   });
 
   test("the status bar shows a dash when no tokens are counted", () => {

@@ -158,7 +158,7 @@ test("ChatGPT login selects the account even when the agent reload fails", async
   });
   try {
     await submit(driver, "/connect login sk-test");
-    await driver.waitForFrame("C:/demo · connect");
+    await driver.waitForFrame("C:/demo │ connect");
     expect(reloads).toBe(1);
   } finally {
     await driver.stop();
@@ -176,7 +176,7 @@ test("an imported credential is selected even when the agent reload fails", asyn
   });
   try {
     await submit(driver, '/connect import {"kind":"x"}');
-    await driver.waitForFrame("C:/demo · connect");
+    await driver.waitForFrame("C:/demo │ connect");
     expect(reloads).toBe(1);
   } finally {
     await driver.stop();

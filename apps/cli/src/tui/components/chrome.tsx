@@ -122,7 +122,7 @@ export function StatusBar({
     grokLabel !== null && contextTotal !== undefined
       ? contextBarColor(usagePercentage(contextTokens, contextTotal), theme)
       : theme.color.textMuted.hex;
-  const suffix = ` · ${model}${effort ? ` "${effort}"` : ""}  ${tokenLabel}`;
+  const suffix = ` │ ${model}${effort ? ` "${effort}"` : ""}  ${tokenLabel}`;
   const branchText = branch === undefined ? "" : branchLabel(branch);
   const prefixWidth = branchText === "" ? 0 : stringWidth(branchText) + 3;
   const pathWidth = Math.max(
@@ -139,11 +139,11 @@ export function StatusBar({
         {branchText === "" ? null : (
           <>
             <Text color={theme.color.textFaint.hex}>{branchText}</Text>
-            <Text color={theme.color.textFaint.hex}>{" · "}</Text>
+            <Text color={theme.color.textFaint.hex}>{" │ "}</Text>
           </>
         )}
         <Text color={theme.color.textMuted.hex}>{path}</Text>
-        <Text color={theme.color.textFaint.hex}>{" · "}</Text>
+        <Text color={theme.color.textFaint.hex}>{" │ "}</Text>
         <Text color={theme.color.text.hex}>{model}</Text>
         {effort ? (
           <Text color={theme.color.textMuted.hex}>{` "${effort}"`}</Text>
