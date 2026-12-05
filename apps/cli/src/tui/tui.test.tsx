@@ -28,7 +28,7 @@ describe("driven TUI", () => {
     const driver = await driveTui();
     try {
       await driver.send("hello");
-      expect(driver.frame()).toContain("❯ hello");
+      expect(driver.frame()).toContain(`${GLYPH.prompt} hello`);
     } finally {
       await driver.stop();
     }
@@ -340,12 +340,12 @@ describe("driven TUI", () => {
       await driver.send("hello world");
       await driver.send("\u001b[H");
       await driver.send("!");
-      expect(driver.frame()).toContain("❯ !hello world");
+      expect(driver.frame()).toContain(`${GLYPH.prompt} !hello world`);
       await driver.send("\u0001");
       await driver.send("A");
-      expect(driver.frame()).toContain("❯ A!hello world");
+      expect(driver.frame()).toContain(`${GLYPH.prompt} A!hello world`);
       await driver.send("\u000b");
-      expect(driver.frame()).toContain("❯ A");
+      expect(driver.frame()).toContain(`${GLYPH.prompt} A`);
     } finally {
       await driver.stop();
     }
@@ -427,7 +427,7 @@ describe("driven TUI", () => {
       await driver.send("first\r");
       await driver.send("draft");
       await driver.send("\u001b[A");
-      expect(driver.frame()).toContain("❯ first");
+      expect(driver.frame()).toContain(`${GLYPH.prompt} first`);
     } finally {
       await driver.stop();
     }
@@ -476,7 +476,7 @@ describe("driven TUI", () => {
     try {
       await driver.send("draft");
       await driver.send("\u001b");
-      expect(driver.frame()).not.toContain("❯ draft");
+      expect(driver.frame()).not.toContain(`${GLYPH.prompt} draft`);
     } finally {
       await driver.stop();
     }
@@ -561,7 +561,7 @@ describe("driven TUI", () => {
     const driver = await driveTui();
     try {
       await driver.send("/");
-      expect(driver.frame()).toContain("❯ /reset");
+      expect(driver.frame()).toContain(`${GLYPH.prompt} /reset`);
       expect(driver.frame()).toContain("clear the conversation");
       expect(driver.frame()).toContain("/reset");
       await driver.send("\u001b[B");
@@ -666,7 +666,7 @@ describe("driven TUI", () => {
       const raw = driver.rawOutput();
       expect(raw).not.toContain("\u001b[?1049h");
       expect(raw).not.toContain("\u001b[?1049l");
-      expect(driver.frame()).toContain("❯ hello");
+      expect(driver.frame()).toContain(`${GLYPH.prompt} hello`);
     } finally {
       await driver.stop();
     }

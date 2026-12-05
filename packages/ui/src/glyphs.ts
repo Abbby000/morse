@@ -13,20 +13,23 @@ export type GlyphSpec = {
   readonly usage: string;
 };
 
-/** The plus-like spinner. Animated by the terminal renderer. */
-export const SPINNER_FRAMES = ["✻", "✽", "✢", "✶", "✳"] as const;
+/**
+ * The spinner. Animated by the terminal renderer. Every frame is present in
+ * the bundled Geist Mono font, so a frame never renders as a tofu box.
+ */
+export const SPINNER_FRAMES = ["*", "◊", "◌", "╱", "╲"] as const;
 
 export type SpinnerFrame = (typeof SPINNER_FRAMES)[number];
 
 export const GLYPH = Object.freeze({
   /** Composer prompt arrow. */
-  prompt: "❯",
+  prompt: "›",
   /** A call that finished well. */
-  done: "✔",
+  done: "•",
   /** A call that failed or was denied. */
-  failed: "✘",
+  failed: "×",
   /** A call that is running, and a selected choice. */
-  active: "◉",
+  active: "»",
   /** An unselected choice. */
   idle: "○",
   /** The only border the interfaces draw, top and bottom. */
@@ -47,10 +50,10 @@ export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
     code: glyph.codePointAt(0) ?? 0,
     usage: "spinner",
   })),
-  { glyph: GLYPH.prompt, code: 0x276f, usage: "composer prompt" },
-  { glyph: GLYPH.done, code: 0x2714, usage: "call succeeded" },
-  { glyph: GLYPH.failed, code: 0x2718, usage: "call failed" },
-  { glyph: GLYPH.active, code: 0x25c9, usage: "call running, choice selected" },
+  { glyph: GLYPH.prompt, code: 0x203a, usage: "composer prompt" },
+  { glyph: GLYPH.done, code: 0x2022, usage: "call succeeded" },
+  { glyph: GLYPH.failed, code: 0xd7, usage: "call failed" },
+  { glyph: GLYPH.active, code: 0xbb, usage: "call running, choice selected" },
   { glyph: GLYPH.idle, code: 0x25cb, usage: "choice unselected" },
   { glyph: GLYPH.rule, code: 0x2500, usage: "top and bottom rules" },
   { glyph: GLYPH.block, code: 0x2588, usage: "user bubble bar" },

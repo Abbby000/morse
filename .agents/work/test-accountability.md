@@ -108,3 +108,12 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - New `apps/cli/src/tui/components/code-highlight.ts`: `highlightCode(line, language)` returns styled tokens (plain/keyword/string/comment/number/type) using language keyword sets with aliases (ts/jsx→typescript, py→python, sh/bash→shell). Token texts always reconstruct the source line. `markdown.tsx` uses the fence language and maps tones to theme colors.
 - `code-highlight.test.ts`: 5 pass, 0 fail (15 expect() calls) — round-trip, TS keyword/string/number/comment styling, language aliases, capitalized types, unknown language preservation.
 - `bun run check` → clean across 322 files.
+
+## Doctor font glyphs slice evidence (IF-09)
+
+- Root cause: `packages/ui/src/glyphs.ts` drew 9 code points that Geist Mono does not contain (5 spinner frames plus prompt, done, failed, active). The font gate is a setup check, not a commit gate, and the doctor reported the missing glyphs as tofu boxes.
+- Fix: replaced only the missing glyphs with single-cell characters read from the font's own cmap, so the renderer draws characters the bundled font actually has. `SPINNER_FRAMES` now `["*", "◊", "◌", "╱", "╲"]`; prompt `›`, done `•`, failed `×`, active `»`. The `GLYPHS` registry codes were updated to match, so the check measures what is drawn rather than a trimmed list.
+- Tests: no drawn glyph hardcoded in test assertions. `apps/cli/src/tui/tui.test.tsx` and `apps/cli/src/tui/verify-tui.tsx` now reference `GLYPH.prompt` instead of the old literal, so a font-driven glyph change cannot silently desynchronize the assertions.
+- `bun scripts/check-font.ts` → `Every glyph the renderer draws is present`, `FONT_EXIT=0` (was 9 missing, exit 1).
+- Focused `bun test packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx apps/cli/src/tui/tui.test.tsx` → 63 pass, 0 fail.
+- Full `bun test` → 816 pass, 0 fail across 117 files, `TEST_EXIT=0`; `bun run check` → no type errors in 325 files, `CHECK_EXIT=0`; `bun run docs:check` → generated files ok, 3 pass, `DOCS_EXIT=0`.

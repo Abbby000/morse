@@ -1,6 +1,7 @@
 import { PassThrough } from "node:stream";
 import { render } from "ink";
 import { resolveTheme } from "@morse/ui/theme";
+import { GLYPH } from "@morse/ui/glyphs";
 import type {
   Agent,
   AgentEvent,
@@ -346,7 +347,7 @@ if (import.meta.main) {
     driver
       .frame()
       .split("\n")
-      .find((value) => value.trimStart().startsWith("❯"))
+      .find((value) => value.trimStart().startsWith(GLYPH.prompt))
       ?.trimStart() ?? driver.frame();
 
   const middle: readonly string[] = [
