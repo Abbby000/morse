@@ -20,6 +20,7 @@ import { ConnectOverlayView } from "../components/connect";
 import { Header, StatusBar } from "../components/chrome";
 import { Composer } from "../components/composer";
 import { RunStatus } from "../components/phase";
+import { TimelineRail } from "../components/timeline-rail";
 import {
   runSummaryText,
   RunSummaryLine,
@@ -145,8 +146,14 @@ function ShellView({
           width={stickWidth}
           height={rows}
           flexShrink={0}
+          justifyContent="flex-end"
           backgroundColor={theme.color.surface.hex}
-        />
+        >
+          <TimelineRail
+            turns={state.run.turns}
+            atBottom={state.viewport.offset === 0}
+          />
+        </Box>
         <ContentWidthProvider columns={contentWidth}>
           <Box
             width={contentWidth}

@@ -36,6 +36,16 @@ export {
   type UsageWarningInput,
 } from "./credit-bar";
 export {
+  computeRail,
+  railWidth,
+  tickText,
+  RAIL_WIDTH,
+  MIN_TERMINAL_WIDTH,
+  MIN_TURNS,
+  type RailViewport,
+  type TimelineRail as TimelineRailGeometry,
+} from "./timeline";
+export {
   branchLabel,
   displayPath,
   formatCount,

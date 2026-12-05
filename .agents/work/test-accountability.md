@@ -214,4 +214,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 ## Status bar separator slice
 
 - The status bar joins branch, path, and model with a vertical bar instead of a middle dot. Widths stay identical because both glyphs take one cell.
-- Evidence: focused `bun test apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx` -> 26 pass, 0 fail.
+- Evidence: focused `bun test apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx` -> 26 pass, 0 fail. Commit `4113af0` with all 8 lefhook gates green, 964 pass.
+
+## Timeline rail slice
+
+- `packages/ui/src/timeline.ts` holds the pure geometry: eligibility at sixty columns and two turns, a tick window that slides to keep the active turn visible, tail pinning at the bottom, and the chevron stack centered in the available height.
+- `TimelineRail` draws the chevrons and ticks in the sidebar at the content edge. It reads the completed turn count and the viewport offset from state. The component only draws.
+- The chevrons use the filled triangle fallbacks because the bundled Geist Mono lacks the outline triangles. `bun scripts/check-font.ts` passes with every glyph present.
+- Evidence: focused `bun test packages/ui/src/timeline.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/layout-alignment.test.tsx apps/cli/src/tui/terminal/sidebar-width.test.ts` -> 18 pass, 0 fail.

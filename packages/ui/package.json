@@ -13,6 +13,7 @@
     "./text": "./src/text.ts",
     "./theme": "./src/theme.ts",
     "./tones": "./src/tones.ts",
+    "./timeline": "./src/timeline.ts",
     "./todo": "./src/todo.ts",
     "./tools": "./src/tools/index.ts",
     "./markdown": "./src/markdown/index.ts"
