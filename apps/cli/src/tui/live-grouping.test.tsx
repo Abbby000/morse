@@ -4,7 +4,7 @@ import { DARK } from "@morse/ui/theme";
 import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
 import { renderToString } from "ink";
 import { ThemeProvider } from "./theme";
-import { initialState, reduce, settleRun } from "./state";
+import { initialState, reduce, settleRun } from "./state/state";
 import { ToolGroupView } from "./components/tool-group";
 import { TranscriptItemView } from "./components/transcript";
 

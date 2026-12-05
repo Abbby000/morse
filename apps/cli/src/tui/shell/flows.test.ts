@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ConnectBridge, ConnectView } from "../../connect";
-import { driveTui } from "../verify-tui";
+import { driveTui } from "../test-harness/verify-tui";
 
 const MODEL = {
   ref: "openrouter/gpt-test",

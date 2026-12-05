@@ -6,7 +6,7 @@ The batches below record the audit-era plan. Each batch ends with a verification
 
 ## Current disposition
 
-Phases 1 through 4 are executed. Phase 1 removed duplication and fixed approval parsing, recorder lifetime, tool-event order, and transcript selection. Phase 2 made connect own one model, credentials, and catalog path and added the approval coordinator. Phase 3 split large modules behind unchanged entrypoints. Phase 4 made `architecture.json` the single manifest and generated boundary rules and status docs. See [implementation-status.md](implementation-status.md) for the component matrix and `decisions.tsv` for the evidence trail.
+Phases 1 through 4 are executed. Phase 1 removed duplication and fixed approval parsing, recorder lifetime, tool-event order, and transcript selection. Phase 2 made connect own one model, credentials, and catalog path and added the approval coordinator. Phase 3 split large modules behind unchanged entrypoints. Phase 4 made `architecture.json` the single manifest and generated boundary rules and status docs. See [implementation-status.md](implementation-status.md) for the component matrix and `docs/decisions.tsv` for the evidence trail.
 
 ## Audit-era status at HEAD
 

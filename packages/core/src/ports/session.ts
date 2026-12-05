@@ -1,4 +1,4 @@
-import type { HistoryItem } from "../internal/types";
+import type { HistoryItem } from "../agent/types";
 
 export type SessionCheckpoint = {
   readonly version: 1;

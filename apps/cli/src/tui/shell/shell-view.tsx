@@ -1,18 +1,18 @@
 import { resolveTheme, type Theme, type ThemeMode } from "@morse/ui/theme";
 import stringWidth from "string-width";
 import { Box, useApp, useWindowSize } from "ink";
-import { ContentWidthProvider } from "../content-width";
+import { ContentWidthProvider } from "../terminal/content-width";
 import { logoRows } from "../logo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createApprovalCoordinator } from "../approval";
-import { hintFor, initialState } from "../state";
+import { hintFor, initialState } from "../state/state";
 import { ThemeProvider } from "../theme";
 import type { AppState, TranscriptItem } from "../types";
 import {
   transcriptWindowFor,
   type ShellTranscriptWindow,
-} from "../transcript-window";
+} from "../terminal/transcript-window";
 import { currentBranch } from "../env";
 import { slashMenu } from "../input/slash";
 import { ApprovalView } from "../components/approval";
@@ -31,7 +31,7 @@ import { useConnectCommands } from "./use-connect-commands";
 import { useEffects } from "./use-effects";
 import { useTerminalInput } from "./terminal-input";
 import { installTerminationSignals, terminateTui } from "./signals";
-import { SIDEBAR_GAP, sidebarWidth } from "../sidebar-width";
+import { SIDEBAR_GAP, sidebarWidth } from "../terminal/sidebar-width";
 
 export function MorseTui({
   options,

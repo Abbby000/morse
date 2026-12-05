@@ -19,7 +19,7 @@ import {
   parseSse,
   stringOf,
   toolCallFrom,
-} from "./shared";
+} from "./transport";
 import type {
   ProviderAdapter,
   ProviderDefinition,

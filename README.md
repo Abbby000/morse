@@ -85,7 +85,7 @@ Nothing is sandboxed. Tools run with your own permissions.
 | `bun run server`               | Start the headless server.                               |
 | `bun scripts/upgrade-score.ts` | Check the patch scorecard and regenerate its report.     |
 
-`docs/upgrade-scorecard.tsv` records the interface, architecture, interaction, flow, and rendering patches. `bun scripts/upgrade-score.ts --write` verifies each claimed patch against a real file and regenerates `docs/upgrade-scorecard.md`.
+`docs/upgrade-scorecard.tsv` records the interface, architecture, interaction, flow, and rendering patches. `bun scripts/upgrade-score.ts --write` verifies each claimed patch against a real file and regenerates the scorecard index and the category files under `docs/scorecard`.
 
 `lefthook.yml` runs the type check, tests, formatter, file-size, boundary, duplication, and generated-doc gates on every commit.
 
@@ -102,4 +102,4 @@ Nothing is sandboxed. Tools run with your own permissions.
 
 Core's `exports` map exposes only the public API, so the CLI cannot import internals.
 
-`docs/design.md` records the design decisions and the measurements behind them. The audit, implementation status, implementation evidence, and remediation plan are in `docs/architecture-audit.md`, `docs/implementation-status.md`, `docs/implementation-evidence.md`, and `docs/remediation-plan.md`. The headless server runs from `apps/server` and starts with `bun run server`. At HEAD `6a732c2`, the server and the `apps` layout are committed. Its design is in `docs/server.md`.
+Start at `docs/README.md` for the labelled docs map. `docs/design.md` records the design decisions and the measurements behind them. The audit, implementation status, implementation evidence, and remediation plan are in `docs/architecture-audit.md`, `docs/implementation-status.md`, `docs/implementation-evidence.md`, and `docs/remediation-plan.md`. The headless server runs from `apps/server` and starts with `bun run server`. At HEAD `6a732c2`, the server and the `apps` layout are committed. Its design is in `docs/server.md`.

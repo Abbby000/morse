@@ -2,15 +2,15 @@ import type { Agent, AgentEvent, ApprovalRequest } from "@morse/core";
 import { render } from "ink";
 import { resolveTheme } from "@morse/ui/theme";
 import type { ConnectBridge } from "../../connect";
-import { formatRenderSummary, summarizeRenderTimes } from "../debug";
+import { formatRenderSummary, summarizeRenderTimes } from "../state/debug";
 import {
   debugRenderEnabled,
   supportsKittyKeyboard,
   supportsSynchronizedOutput,
   themeFromEnv,
 } from "../env";
-import type { TuiConfig } from "../state";
-import { withoutSynchronizedOutput } from "../terminal";
+import type { TuiConfig } from "../state/state";
+import { withoutSynchronizedOutput } from "../terminal/terminal";
 import type { SessionMeta } from "../types";
 import { MorseTui } from "./shell-view";
 

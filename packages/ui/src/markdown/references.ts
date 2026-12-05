@@ -6,7 +6,7 @@ import {
   isBlockStart,
   isEscapable,
   isParagraphContinuationBlockStart,
-} from "./shared";
+} from "./lexical";
 import type { LinkRef, LinkRefs } from "./types";
 
 type RefDefResult = {

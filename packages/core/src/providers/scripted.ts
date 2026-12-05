@@ -1,4 +1,4 @@
-import type { OpaqueReasoning, ToolCall, Usage } from "../internal/types.ts";
+import type { OpaqueReasoning, ToolCall, Usage } from "../agent/types.ts";
 import type { ModelProvider, TurnOutput, TurnRequest } from "../ports/model.ts";
 
 /** One predetermined model turn. No network, credentials or API key required. */

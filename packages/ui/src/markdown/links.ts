@@ -4,7 +4,7 @@ import {
   isEscapable,
   unescapeLinkDestination,
   unescapeMarkdown,
-} from "./shared";
+} from "./lexical";
 import type { LinkRefs } from "./types";
 
 export type MatchedLink = {

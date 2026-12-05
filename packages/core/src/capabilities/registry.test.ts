@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { capabilityId, createCapabilityRegistry, type CapabilityId } from ".";
+import { capabilityId, createCapabilityRegistry, type CapabilityId } from "./";
 
 function capability(
   raw: string,

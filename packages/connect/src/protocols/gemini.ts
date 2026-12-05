@@ -17,7 +17,7 @@ import {
   numberOr,
   parseSse,
   stringOf,
-} from "./shared";
+} from "./transport";
 import type {
   ProviderAdapter,
   ProviderDefinition,

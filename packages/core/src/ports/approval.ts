@@ -1,4 +1,4 @@
-import type { ApprovalRequest } from "../internal/types";
+import type { ApprovalRequest } from "../agent/types";
 
 /**
  * Asks the host whether a command may run. Resolving false denies it.

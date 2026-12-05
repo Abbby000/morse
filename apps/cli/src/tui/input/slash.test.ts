@@ -4,9 +4,9 @@ import {
   APPROVAL_LABEL,
   APPROVAL_ORDER,
 } from "../approval-labels";
-import { initialState } from "../state";
+import { initialState } from "../state/state";
 import type { AppState, KeyLike } from "../types";
-import { handleInput } from ".";
+import { handleInput } from "./";
 import { slashMenu } from "./slash";
 
 function base(): AppState {

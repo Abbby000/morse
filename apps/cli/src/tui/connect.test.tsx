@@ -4,7 +4,7 @@ import type {
   ConnectProviderView,
   ConnectView,
 } from "../connect";
-import { driveTui } from "./verify-tui";
+import { driveTui } from "./test-harness/verify-tui";
 
 const PROVIDERS: readonly ConnectProviderView[] = [
   {

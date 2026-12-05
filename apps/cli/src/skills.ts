@@ -13,8 +13,14 @@ export async function loadCliSkills(cwd: string): Promise<readonly Skill[]> {
   }
   const skills: Skill[] = [];
   for (const name of names.filter((entry) => entry.endsWith(".md")).sort()) {
-    const raw = await readFile(join(directory, name), "utf8");
-    skills.push(parseSkill(raw));
+    const path = join(directory, name);
+    try {
+      skills.push(parseSkill(await readFile(path, "utf8")));
+    } catch (error) {
+      process.stderr.write(
+        `warning: skipping skill ${path}: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+    }
   }
   return skills;
 }

@@ -8,7 +8,7 @@ import {
   verbGroupHeader,
   type ToolGroup,
 } from "@morse/ui";
-import { useContentWidth } from "../content-width";
+import { useContentWidth } from "../terminal/content-width";
 import { useTheme } from "../theme";
 import type { ToolCallState } from "../types";
 import { ToolCallView } from "./tool-call-view";

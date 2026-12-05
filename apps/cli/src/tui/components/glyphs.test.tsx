@@ -3,7 +3,7 @@ import { DARK } from "@morse/ui/theme";
 import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
 import { renderToString } from "ink";
 import type { ReactNode } from "react";
-import { initialState } from "../state";
+import { initialState } from "../state/state";
 import { helpText } from "../command-help";
 import { ThemeProvider } from "../theme";
 import type { ApprovalState, ToolCallState } from "../types";

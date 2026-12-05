@@ -2,7 +2,7 @@ import { Box, Text, useAnimation } from "ink";
 import type { ReactNode } from "react";
 import { formatDuration, formatTurnTokens } from "@morse/ui/format";
 import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
-import { ACTIVE_PHASES } from "../state";
+import { ACTIVE_PHASES } from "../state/state";
 import { useTheme } from "../theme";
 import type { RunPhase } from "../types";
 import type { Usage } from "@morse/core";

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { GLYPH } from "@morse/ui/glyphs";
 import type { AgentEvent } from "@morse/core";
-import { SIDEBAR_GAP, sidebarWidth } from "./sidebar-width";
-import { driveTui } from "./verify-tui";
+import { SIDEBAR_GAP, sidebarWidth } from "./terminal/sidebar-width";
+import { driveTui } from "./test-harness/verify-tui";
 
 const MODELS = [
   {
@@ -113,7 +113,10 @@ describe("driven TUI", () => {
 
   test("every rendered row paints the theme background", () => {
     const result = Bun.spawnSync({
-      cmd: [process.execPath, "apps/cli/src/tui/verify-render-layer.ts"],
+      cmd: [
+        process.execPath,
+        "apps/cli/src/tui/test-harness/verify-render-layer.ts",
+      ],
       cwd: process.cwd(),
       env: { ...process.env, FORCE_COLOR: "3" },
       stdout: "pipe",
@@ -127,7 +130,7 @@ describe("driven TUI", () => {
 
   test("explicit and runtime light themes paint real light frames", () => {
     const result = Bun.spawnSync({
-      cmd: [process.execPath, "apps/cli/src/tui/verify-theme.ts"],
+      cmd: [process.execPath, "apps/cli/src/tui/test-harness/verify-theme.ts"],
       cwd: process.cwd(),
       env: { ...process.env, FORCE_COLOR: "3" },
       stdout: "pipe",

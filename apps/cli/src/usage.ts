@@ -28,6 +28,7 @@ export function usageText(): string {
     "  --doctor, -d          Check auth and setup, then exit.",
     "  --no-alt-screen       Keep the TUI in terminal scrollback.",
     "  --help, -h            Print this help and exit.",
+    "  --version, -V         Print the version and exit.",
     "",
     "Run morse without a task to open an interactive session.",
     "In the TUI, type /help for the slash commands.",

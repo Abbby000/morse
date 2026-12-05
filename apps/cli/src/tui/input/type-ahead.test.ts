@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { initialState } from "../state";
+import { initialState } from "../state/state";
 import type { AppState, KeyLike } from "../types";
-import { beginRun, finishRun, handleInput } from ".";
+import { beginRun, finishRun, handleInput } from "./";
 
 function running(): AppState {
   return beginRun(

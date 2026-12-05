@@ -10,7 +10,7 @@ import {
   type TableAlign,
 } from "@morse/ui/text";
 import { toneColor, type Line, type Span } from "@morse/ui/tones";
-import { useContentWidth } from "../content-width";
+import { useContentWidth } from "../terminal/content-width";
 import { useTheme } from "../theme";
 import { clipCell, fitColumnWidths } from "./table-width";
 

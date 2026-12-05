@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { checkLimits, checkNetwork, checkPath, OPEN_POLICY } from ".";
+import { checkLimits, checkNetwork, checkPath, OPEN_POLICY } from "./";
 
 const policy = {
   ...OPEN_POLICY,

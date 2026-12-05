@@ -7,7 +7,7 @@
  */
 import type { AgentEvent } from "@morse/core";
 import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
-import { driveTui } from "../apps/cli/src/tui/verify-tui";
+import { driveTui } from "../apps/cli/src/tui/test-harness/verify-tui";
 
 const CWD = process.cwd();
 

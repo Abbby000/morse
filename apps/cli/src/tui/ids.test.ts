@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { makeId } from "./ids";
-import { initialState, statusLine } from "./state";
+import { initialState, statusLine } from "./state/state";
 
 test("makeId stays unique across many calls in one tick", () => {
   const ids = new Set(Array.from({ length: 2000 }, () => makeId()));

@@ -1,4 +1,4 @@
-import { createWriteStream } from "node:fs";
+import { createWriteStream, openSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { AgentEvent } from "@morse/core";
 import { render } from "./render";
@@ -10,14 +10,24 @@ export type Recorder = {
 };
 
 export function createRecorder(path: string, append: boolean): Recorder {
-  const stream = createWriteStream(path, { flags: append ? "a" : "w" });
+  const fd = openSync(path, append ? "a" : "w");
+  const stream = createWriteStream(path, { fd, autoClose: true });
+  let failure: Error | undefined;
+  stream.on("error", (error) => {
+    failure ??= error;
+  });
   const record = ((event: AgentEvent) => {
+    if (failure !== undefined) return;
     stream.write(`${JSON.stringify(event)}\n`);
   }) as Recorder;
   record.close = () =>
     new Promise<void>((resolve, reject) => {
+      if (failure !== undefined) {
+        reject(failure);
+        return;
+      }
       stream.once("error", reject);
-      stream.end(resolve);
+      stream.end(() => resolve());
     });
   return record;
 }

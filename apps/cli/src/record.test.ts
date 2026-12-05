@@ -53,3 +53,9 @@ test("closing a recorder flushes the final event", async () => {
   expect(count).toBe(2);
   expect(replayed[1]).toEqual(final);
 });
+
+test("a recorder path that cannot be opened fails at creation", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "morse-record-bad-"));
+  const path = join(directory, "missing-dir", "session.jsonl");
+  expect(() => createRecorder(path, false)).toThrow(/ENOENT/);
+});

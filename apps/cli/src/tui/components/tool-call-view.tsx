@@ -1,7 +1,7 @@
 import { Box, Text } from "ink";
 import { toneRole, truncate } from "@morse/ui";
 import { GLYPH } from "@morse/ui/glyphs";
-import { useContentWidth } from "../content-width";
+import { useContentWidth } from "../terminal/content-width";
 import { useTheme } from "../theme";
 import type { ToolCallState } from "../types";
 import { toolDetails, toolHeading } from "./tool-call-model";

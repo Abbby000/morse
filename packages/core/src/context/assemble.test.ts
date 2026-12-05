@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { assembleContext, estimateTokens } from ".";
+import { assembleContext, estimateTokens } from "./";
 
 test("a higher priority fragment wins under a tight budget", () => {
   const result = assembleContext(

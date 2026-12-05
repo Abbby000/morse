@@ -20,9 +20,14 @@ function flushPending(force = false): void {
     return;
   }
   const cut = pendingText.lastIndexOf("\n");
-  if (cut < 0) return;
-  write(pendingText.slice(0, cut + 1));
-  pendingText = pendingText.slice(cut + 1);
+  if (cut >= 0) {
+    write(pendingText.slice(0, cut + 1));
+    pendingText = pendingText.slice(cut + 1);
+  }
+  if (pendingText.length >= style.terminalWidth()) {
+    write(pendingText);
+    pendingText = "";
+  }
 }
 
 export function render(event: AgentEvent): void {

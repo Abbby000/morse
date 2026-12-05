@@ -6,7 +6,9 @@ import type {
   RunOptions,
   RunResult,
   ToolEntry,
+  WorldModel,
 } from "@morse/core";
+import { createWorldModel } from "@morse/core";
 import {
   createTokenSource,
   defaultAuthFile,
@@ -36,6 +38,7 @@ type Options = {
   remote?: RemoteDeps;
   sessionStore?: SessionStore;
   tools?: readonly ToolEntry[];
+  worldModel?: WorldModel;
 };
 
 export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
@@ -74,6 +77,7 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
     sandbox: composition.sandbox,
     instructions: runtime.instructions,
     sessionStore: options.sessionStore,
+    worldModel: options.worldModel ?? createWorldModel(),
   };
 }
 

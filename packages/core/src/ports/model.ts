@@ -4,7 +4,7 @@ import type {
   OpaqueReasoning,
   ToolCall,
   Usage,
-} from "../internal/types";
+} from "../agent/types";
 import type { ProviderRouting } from "./credentials";
 
 export type ToolSchema = {

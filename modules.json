@@ -23,23 +23,157 @@
     },
     {
       "directory": "packages/core/src/context",
-      "files": ["types.ts", "assemble.ts", "index.ts"],
-      "rule": "Core merges fragments into a turn under a budget."
+      "files": ["types.ts", "assemble.ts", "compaction.ts", "index.ts"],
+      "rule": "Core merges fragments into a turn under a budget. Core also owns transcript compaction planning."
     },
     {
       "directory": "packages/core/src/kernel",
-      "files": ["types.ts", "create-kernel.ts", "index.ts"],
+      "files": ["types.ts", "create-kernel.ts", "process.ts", "index.ts"],
       "rule": "Core owns run state and events. Hosts observe events."
     },
     {
-      "directory": "packages/core/src/internal/events",
+      "directory": "packages/core/src/ontology",
+      "files": [
+        "ids.ts",
+        "types.ts",
+        "world-model.ts",
+        "projection.ts",
+        "index.ts"
+      ],
+      "rule": "Core owns the session world model, entity ids, and trust labels. Hosts may supply a world model."
+    },
+    {
+      "directory": "packages/core/src/policy",
+      "files": ["types.ts", "index.ts"],
+      "rule": "Core owns the policy enforcement point types and the dispatch gate. Hosts supply the decision maker."
+    },
+    {
+      "directory": "packages/core/src/ports",
+      "files": [
+        "approval.ts",
+        "credentials.ts",
+        "fs.ts",
+        "model.ts",
+        "runner.ts",
+        "session.ts",
+        "index.ts"
+      ],
+      "rule": "Core defines the host ports. Adapters and hosts implement them."
+    },
+    {
+      "directory": "packages/core/src/protocols",
+      "files": [
+        "execution.ts",
+        "handshake.ts",
+        "local-backend.ts",
+        "schema.ts",
+        "session.ts",
+        "index.ts"
+      ],
+      "rule": "Core owns execution and session protocol types. Validation and handshake negotiation live here."
+    },
+    {
+      "directory": "packages/core/src/providers",
+      "files": ["scripted.ts", "index.ts"],
+      "rule": "Core owns the scripted provider for tests."
+    },
+    {
+      "directory": "packages/core/src/runtime",
+      "files": ["fs.ts", "process.ts", "index.ts"],
+      "rule": "Core wraps filesystem and process access behind the runtime confinement gate."
+    },
+    {
+      "directory": "packages/core/src/verify",
+      "files": ["types.ts", "verify.ts", "index.ts"],
+      "rule": "Core owns claim and evidence records for run verification."
+    },
+    {
+      "directory": "packages/core/src/agent",
+      "files": [
+        "agent.ts",
+        "approval.ts",
+        "checkpoint.ts",
+        "errors.ts",
+        "instructions.ts",
+        "model-selection.ts",
+        "priority.ts",
+        "request.ts",
+        "runtime.ts",
+        "stable-json.ts",
+        "types.ts"
+      ],
+      "rule": "Core owns the agent engine and its shared helpers."
+    },
+    {
+      "directory": "packages/core/src/events",
       "files": ["journal.ts", "index.ts"],
       "rule": "Core records and replays agent events for one run."
+    },
+    {
+      "directory": "packages/core/src/tools",
+      "files": [
+        "bash.ts",
+        "edit.ts",
+        "list.ts",
+        "paths.ts",
+        "read.ts",
+        "search.ts",
+        "textfile.ts",
+        "traverse.ts",
+        "write.ts",
+        "index.ts"
+      ],
+      "rule": "Core owns the built in tools and the tool registry entry point."
     },
     {
       "directory": "packages/connect/src/model-adapter",
       "files": ["types.ts", "adapter.ts", "index.ts"],
       "rule": "Connect wraps its protocol adapters in one ModelProvider."
+    },
+    {
+      "directory": "packages/connect/src/protocols",
+      "files": [
+        "anthropic.ts",
+        "gemini.ts",
+        "openai.ts",
+        "opencode-hybrid.ts",
+        "opencode-server.ts",
+        "transport.ts",
+        "types.ts",
+        "index.ts"
+      ],
+      "rule": "Connect owns the remote provider wire formats. The model adapter wraps them in one ModelProvider."
+    },
+    {
+      "directory": "packages/connect/src/store",
+      "files": ["database.ts", "mappers.ts", "schema.ts", "index.ts"],
+      "rule": "Connect owns connection persistence. Schema, database, and mappers stay behind the store index."
+    },
+    {
+      "directory": "packages/ui/src/markdown",
+      "files": [
+        "block.ts",
+        "emphasis.ts",
+        "index.ts",
+        "inline.ts",
+        "lexical.ts",
+        "links.ts",
+        "references.ts",
+        "types.ts"
+      ],
+      "rule": "UI owns markdown parsing into renderer neutral blocks and spans."
+    },
+    {
+      "directory": "packages/ui/src/tools",
+      "files": [
+        "details.ts",
+        "groups.ts",
+        "specs.ts",
+        "summary.ts",
+        "types.ts",
+        "index.ts"
+      ],
+      "rule": "UI owns tool call presentation data. Hosts render it."
     }
   ]
 }

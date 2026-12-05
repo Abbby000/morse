@@ -5,7 +5,7 @@ import { DARK } from "@morse/ui/theme";
 import { renderToString } from "ink";
 import type { ReactNode } from "react";
 import { LOGO } from "./logo";
-import { initialState } from "./state";
+import { initialState } from "./state/state";
 import { ThemeProvider } from "./theme";
 import type { ToolCallState } from "./types";
 import { Composer, cursorVisible } from "./components/composer";
@@ -13,7 +13,7 @@ import { shimmerOffset } from "./components/phase";
 import { ToolCallView } from "./components/tool-call-view";
 
 process.env["FORCE_COLOR"] = "3";
-const { driveTui } = await import("./verify-tui");
+const { driveTui } = await import("./test-harness/verify-tui");
 
 function render(node: ReactNode): string {
   return renderToString(<ThemeProvider theme={DARK}>{node}</ThemeProvider>);

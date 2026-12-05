@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AccountId, ToolCall } from "../internal/types.ts";
+import type { AccountId, ToolCall } from "../agent/types.ts";
 import type { TurnRequest } from "../ports/model.ts";
 import { scriptedProvider } from "./scripted.ts";
 

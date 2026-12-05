@@ -43,7 +43,7 @@ test("every documented script path exists", () => {
 });
 
 test("decision rows are tab separated strings", () => {
-  const rows = readFileSync(join(root, "decisions.tsv"), "utf8")
+  const rows = readFileSync(join(root, "docs/decisions.tsv"), "utf8")
     .split(/\r?\n/)
     .filter((line) => line.trim() !== "" && !line.startsWith("ts\t"));
   const bad = rows.filter(

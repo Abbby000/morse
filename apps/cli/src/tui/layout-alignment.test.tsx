@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { GLYPH } from "@morse/ui/glyphs";
-import { driveTui } from "./verify-tui";
+import { driveTui } from "./test-harness/verify-tui";
 
 describe("shell layout alignment", () => {
   test("left-side content shares the composer's left padding", async () => {

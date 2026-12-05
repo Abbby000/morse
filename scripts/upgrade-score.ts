@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 type Category =
@@ -95,7 +95,38 @@ function checkEvidence(patch: Patch): string[] {
   return failures;
 }
 
-function renderMarkdown(patches: readonly Patch[]): string {
+function countsFor(
+  patches: readonly Patch[],
+  category: Category,
+): { done: number; base: number } {
+  const rows = patches.filter((patch) => patch.category === category);
+  return {
+    done: rows.filter((patch) => patch.status === "done").length,
+    base: rows.filter((patch) => patch.status === "baseline").length,
+  };
+}
+
+function renderCategory(category: Category, patches: readonly Patch[]): string {
+  const rows = patches.filter((patch) => patch.category === category);
+  const { done, base } = countsFor(patches, category);
+  const lines: string[] = [
+    `# Upgrade scorecard: ${category}`,
+    "",
+    `${done} new, ${base} baseline of 30 target patches.`,
+    "",
+    "| ID | Patch | Evidence | Status |",
+    "| -- | ----- | -------- | ------ |",
+  ];
+  for (const patch of rows) {
+    lines.push(
+      `| ${patch.id} | ${patch.title} | \`${patch.evidence}\` | ${patch.status} |`,
+    );
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
+function renderIndex(patches: readonly Patch[]): string {
   const lines: string[] = [
     "# Upgrade scorecard",
     "",
@@ -103,21 +134,16 @@ function renderMarkdown(patches: readonly Patch[]): string {
     "",
     "A row marked `done` must point at a file that exists. A `::symbol` suffix must appear in that file. The score is `2.1 + 2.4 * done / 150`, so 150 evidenced patches reach 4.5. The number is arithmetic over evidence, not a subjective review.",
     "",
+    "## Categories",
+    "",
   ];
   for (const category of categories) {
-    const rows = patches.filter((patch) => patch.category === category);
-    const done = rows.filter((patch) => patch.status === "done").length;
-    const base = rows.filter((patch) => patch.status === "baseline").length;
-    lines.push(`## ${category} (${done} new, ${base} baseline)`, "");
-    lines.push("| ID | Patch | Evidence | Status |");
-    lines.push("| -- | ----- | -------- | ------ |");
-    for (const patch of rows) {
-      lines.push(
-        `| ${patch.id} | ${patch.title} | \`${patch.evidence}\` | ${patch.status} |`,
-      );
-    }
-    lines.push("");
+    const { done, base } = countsFor(patches, category);
+    lines.push(
+      `- [${category}](scorecard/${category}.md): ${done} new, ${base} baseline`,
+    );
   }
+  lines.push("");
   return lines.join("\n");
 }
 
@@ -156,8 +182,14 @@ function main(): void {
   const score = 2.1 + (2.4 * done) / 150;
 
   if (process.argv.includes("--write")) {
-    writeFileSync(docPath, renderMarkdown(patches));
+    mkdirSync(resolve(root, "docs/scorecard"), { recursive: true });
+    writeFileSync(docPath, renderIndex(patches));
     console.log(`wrote ${docPath}`);
+    for (const category of categories) {
+      const path = resolve(root, `docs/scorecard/${category}.md`);
+      writeFileSync(path, renderCategory(category, patches));
+      console.log(`wrote ${path}`);
+    }
   }
 
   for (const category of categories) {

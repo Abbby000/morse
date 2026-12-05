@@ -23,7 +23,7 @@ import {
   setSessionSelection,
   statusLine,
   type TuiConfig,
-} from "../state";
+} from "../state/state";
 import type { AppState } from "../types";
 import type { InkTuiOptions } from "./bootstrap";
 

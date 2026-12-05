@@ -1,5 +1,5 @@
 import type { SandboxPolicy } from "../sandbox";
-import type { ToolResult } from "../internal/types";
+import type { ToolResult } from "../agent/types";
 
 /** The shell a command runner uses for a tool call. */
 export type ShellKind = "git-bash" | "powershell";

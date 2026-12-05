@@ -51,3 +51,14 @@ test("repo-local skill files are parsed in filename order", async () => {
     "review-b",
   ]);
 });
+
+test("a malformed skill file is skipped instead of failing the load", async () => {
+  const root = await workspace();
+  const dir = join(root, ".morse", "skills");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "a-broken.md"), "no frontmatter here");
+  await mkdir(join(dir, "b-unreadable.md"));
+  await writeFile(join(dir, "c-review.md"), skill);
+  const loaded = await loadCliSkills(root);
+  expect(loaded.map((entry) => String(entry.id))).toEqual(["review"]);
+});

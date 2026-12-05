@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildSystemPrompt, orderedSections } from ".";
+import { buildSystemPrompt, orderedSections } from "./";
 
 test("sections are ordered by priority then id", () => {
   const result = orderedSections([

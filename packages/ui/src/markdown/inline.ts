@@ -7,7 +7,7 @@ import {
   linkSpan,
   matchLink,
 } from "./links";
-import { backtickRun, isEscapable, spansToText } from "./shared";
+import { backtickRun, isEscapable, spansToText } from "./lexical";
 import type { LinkRefs } from "./types";
 
 /** Parse inline markdown in one line. */

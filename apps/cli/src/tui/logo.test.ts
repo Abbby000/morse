@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { COMPACT_LOGO, LOGO, logoRows, usesFullLogo } from "./logo";
-import { driveTui } from "./verify-tui";
+import { driveTui } from "./test-harness/verify-tui";
 
 describe("monolith logo", () => {
   test("the mark is two thick dashes on a long-stroke baseline", () => {

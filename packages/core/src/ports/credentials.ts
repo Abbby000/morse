@@ -1,4 +1,4 @@
-import type { AccountId } from "../internal/types";
+import type { AccountId } from "../agent/types";
 
 /** Opaque provider identity supplied by the host. */
 export type ProviderId = string & { readonly __providerId: unique symbol };

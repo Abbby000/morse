@@ -13,7 +13,7 @@ import {
   truncate,
 } from "@morse/ui/format";
 import { GLYPH } from "@morse/ui/glyphs";
-import { useContentWidth } from "../content-width";
+import { useContentWidth } from "../terminal/content-width";
 import { homeDirectory } from "../env";
 import { logoRows } from "../logo";
 import { useTheme } from "../theme";

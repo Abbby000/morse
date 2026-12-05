@@ -23,6 +23,7 @@ test("unknown long flags are reported and never become task words", () => {
 test("--version and -v are parsed before task words", () => {
   expect(parseArgs(["--version"]).showVersion).toBe(true);
   expect(parseArgs(["-v", "fix", "it"]).showVersion).toBe(true);
+  expect(parseArgs(["-V"]).showVersion).toBe(true);
   expect(parseArgs(["fix it"]).showVersion).toBe(false);
   expect(versionText()).toBe("morse 0.0.0");
 });
@@ -59,6 +60,8 @@ test("usage lists every supported flag and the interactive commands", () => {
     "--doctor",
     "--no-alt-screen",
     "--help",
+    "--version",
+    "-V",
     "-o",
     "-p",
     "-d",

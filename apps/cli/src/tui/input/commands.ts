@@ -1,6 +1,6 @@
 import { isThemeMode, type ThemeMode } from "@morse/ui/theme";
 import { KEYS_HINT } from "../approval-labels";
-import { withEffect } from "../effects";
+import { withEffect } from "../state/effects";
 import {
   COMMANDS,
   COMMAND_HINT,
@@ -13,7 +13,7 @@ import {
   resetTranscript,
   statusLine,
   statusView,
-} from "../state";
+} from "../state/state";
 import type { AppState } from "../types";
 
 const STATUS_SHORTCUTS: Readonly<Record<string, string>> = {

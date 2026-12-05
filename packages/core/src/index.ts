@@ -1,4 +1,4 @@
-export { createAgent, type Agent } from "./internal/agent";
+export { createAgent, type Agent } from "./agent/agent";
 export { composeRuntime, toolGrants, type RuntimeComposition } from "./compose";
 export {
   capabilityId,
@@ -59,13 +59,17 @@ export {
   entityId,
   fileEntityId,
   normalizePath,
+  projectWorldModel,
   TRUST_LABELS,
   type Entity,
   type EntityId,
+  type ProjectedSpan,
+  type ProjectionInput,
   type Provenance,
   type Relation,
   type TrustLabel,
   type WorldModel,
+  type WorldProjection,
 } from "./ontology";
 export {
   completionStatus,
@@ -80,26 +84,22 @@ export {
   type ResolvedClaim,
   type VerificationLedger,
 } from "./verify";
-export { splitSegments } from "./internal/approval";
-export { resolveInside, type PathResolution } from "./internal/tools/paths";
-export { MorseError, type ErrorKind } from "./internal/errors";
+export { splitSegments } from "./agent/approval";
+export { resolveInside, type PathResolution } from "./tools/paths";
+export { MorseError, type ErrorKind } from "./agent/errors";
 export {
   createCoreRuntime,
   reloadCoreRuntime,
   startCoreRuntimeReload,
   type CoreRuntime,
-} from "./internal/runtime";
-export {
-  defineTool,
-  type ToolDefinition,
-  type ToolEntry,
-} from "./internal/tools/index";
+} from "./agent/runtime";
+export { defineTool, type ToolDefinition, type ToolEntry } from "./tools/index";
 export {
   contextBudget,
   pickDefault,
   resolveModel,
   type ModelSummary,
-} from "./internal/model-selection";
+} from "./agent/model-selection";
 export type {
   AbsolutePath,
   AcceptanceCriterion,
@@ -120,8 +120,8 @@ export type {
   ToolResult,
   Usage,
   VerificationStatus,
-} from "./internal/types";
-export { absolutePath } from "./internal/types";
+} from "./agent/types";
+export { absolutePath } from "./agent/types";
 export type { ApprovalGate } from "./ports/approval";
 export type {
   Credential,

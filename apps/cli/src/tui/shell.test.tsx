@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { driveTui } from "./verify-tui";
+import { driveTui } from "./test-harness/verify-tui";
 
 describe("TUI shell", () => {
   test("/connect export shows a reference without secrets", async () => {

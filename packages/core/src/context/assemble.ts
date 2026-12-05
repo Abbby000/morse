@@ -1,4 +1,4 @@
-import { byPriority } from "../internal/priority";
+import { byPriority } from "../agent/priority";
 import type { AssembledContext, ContextFragment } from "./types";
 
 export function estimateTokens(text: string): number {

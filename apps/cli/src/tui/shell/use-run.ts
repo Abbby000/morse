@@ -4,7 +4,7 @@ import { useCallback, useEffect } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ApprovalCoordinator } from "../approval";
 import { beginRun, finishRun } from "../input";
-import { notice, reduce } from "../state";
+import { notice, reduce } from "../state/state";
 import type { AppState } from "../types";
 import type { InkTuiOptions } from "./bootstrap";
 

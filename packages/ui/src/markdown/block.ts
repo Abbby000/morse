@@ -18,7 +18,7 @@ import {
   normalize,
   parseDelimRow,
   splitRow,
-} from "./shared";
+} from "./lexical";
 import type { LinkRefs, MarkdownBlock, MarkdownParseOptions } from "./types";
 
 function stripFenceIndent(line: string, indent: number): string {

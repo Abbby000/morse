@@ -1,12 +1,12 @@
 import { APPROVAL_ORDER } from "../approval-labels";
 import { handleConnectInput } from "../connect-input";
-import { withEffect } from "../effects";
+import { withEffect } from "../state/effects";
 import {
   isRunning,
   selectTranscript,
   setComposer,
   shouldExitOnInterrupt,
-} from "../state";
+} from "../state/state";
 import type {
   AppState,
   ApprovalChoice,

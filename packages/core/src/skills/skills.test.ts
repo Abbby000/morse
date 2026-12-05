@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSkillRegistry, parseSkill, skillId } from ".";
+import { createSkillRegistry, parseSkill, skillId } from "./";
 
 const raw = `---
 id: code-review

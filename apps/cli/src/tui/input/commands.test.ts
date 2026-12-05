@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { COMMAND_HINT, canonicalCommand, helpFor } from "../command-help";
-import { initialState } from "../state";
+import { initialState } from "../state/state";
 import type { AppState } from "../types";
 import { applyCommand } from "./commands";
 

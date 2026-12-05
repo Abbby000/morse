@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { AccountId, TurnOutput, TurnRequest } from "@morse/core";
 import { providerIdOf } from "../domain";
 import type { ProviderAdapter } from "../protocols";
-import { createStableProvider } from ".";
+import { createStableProvider } from "./";
 
 const definition = {
   id: providerIdOf("openai"),

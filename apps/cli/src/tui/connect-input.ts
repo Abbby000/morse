@@ -1,6 +1,6 @@
 ﻿import { applyEdit } from "./input/edits";
-import { withEffect } from "./effects";
-import { closeConnect, setConnectMessage, setConnectStep } from "./state";
+import { withEffect } from "./state/effects";
+import { closeConnect, setConnectMessage, setConnectStep } from "./state/state";
 import type { AppState, Effect, InputEvent, KeyLike } from "./types";
 
 export function handleConnectInput(

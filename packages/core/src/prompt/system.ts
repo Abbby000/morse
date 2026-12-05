@@ -1,4 +1,4 @@
-import { byPriority } from "../internal/priority";
+import { byPriority } from "../agent/priority";
 import type { PromptSection, SystemPromptInput } from "./types";
 
 export function orderedSections(

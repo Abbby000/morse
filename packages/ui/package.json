@@ -15,7 +15,7 @@
     "./tones": "./src/tones.ts",
     "./todo": "./src/todo.ts",
     "./tools": "./src/tools/index.ts",
-    "./markdown": "./src/markdown.ts"
+    "./markdown": "./src/markdown/index.ts"
   },
   "sideEffects": false
 }

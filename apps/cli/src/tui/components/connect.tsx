@@ -2,9 +2,9 @@ import { Box, Text } from "ink";
 import type { ReactNode } from "react";
 import { formatTokens, truncate } from "@morse/ui/format";
 import { GLYPH } from "@morse/ui/glyphs";
-import { useContentWidth } from "../content-width";
+import { useContentWidth } from "../terminal/content-width";
 import { useTheme } from "../theme";
-import { hyperlinkLabel } from "../osc";
+import { hyperlinkLabel } from "../terminal/osc";
 import type { AppState } from "../types";
 
 const MASK = "••••••••••••";

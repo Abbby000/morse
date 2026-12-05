@@ -2,6 +2,7 @@ import { mkdir, readdir, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createAgent,
+  createWorldModel,
   resolveInside,
   type Agent,
   type CoreRuntime,
@@ -155,6 +156,7 @@ export function createServerSessions(
         sandbox: serverComposition.sandbox,
         instructions: runtime.instructions,
         sessionStore,
+        worldModel: createWorldModel(),
       },
     });
   }

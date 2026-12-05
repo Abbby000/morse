@@ -2,7 +2,7 @@ import { Box, Text, useAnimation } from "ink";
 import type { ReactNode } from "react";
 import { GLYPH } from "@morse/ui/glyphs";
 import { truncate } from "@morse/ui/format";
-import { useContentWidth } from "../content-width";
+import { useContentWidth } from "../terminal/content-width";
 import { composerView } from "../composer-view";
 import type { SlashMenu } from "../input/slash";
 import { useTheme } from "../theme";

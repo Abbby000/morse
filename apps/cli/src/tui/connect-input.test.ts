@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { handleConnectInput } from "./connect-input";
-import { initialState, openConnect, setConnectBusy } from "./state";
+import { initialState, openConnect, setConnectBusy } from "./state/state";
 
 const providers = [
   {

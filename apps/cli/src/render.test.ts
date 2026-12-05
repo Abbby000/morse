@@ -95,6 +95,12 @@ test("an assistant reset discards a partial answer before the retry", () => {
   expect(output).not.toContain("partial");
 });
 
+test("a long delta with no newline is shown before the run ends", () => {
+  const text = "a".repeat(300);
+  const output = capture([{ type: "assistant_text_delta", text }]);
+  expect(output).toContain(text);
+});
+
 test("a checkpoint failure is visible", () => {
   const output = capture([{ type: "checkpoint_failed", error: "disk full" }]);
   expect(output).toContain("checkpoint failed: disk full");

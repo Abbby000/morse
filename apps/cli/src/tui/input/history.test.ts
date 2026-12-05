@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { initialState } from "../state";
+import { initialState } from "../state/state";
 import type { AppState, HistoryState, KeyLike } from "../types";
-import { handleInput } from ".";
+import { handleInput } from "./";
 import { applyHistory, historyText } from "./history";
 
 function withHistory(entries: readonly string[]): AppState {

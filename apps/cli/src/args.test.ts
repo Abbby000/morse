@@ -36,6 +36,7 @@ test("parseArgs reads flags, values, and the task", () => {
     cwd: undefined,
     maxTurns: undefined,
     unknownFlags: [],
+    errors: [],
     record: "session.jsonl",
     replay: undefined,
     session: undefined,
@@ -147,4 +148,75 @@ test("--print-model is parsed before task words", () => {
 test("--quiet is parsed before task words", () => {
   expect(parseArgs(["--quiet"]).quiet).toBe(true);
   expect(parseArgs(["fix", "it"]).quiet).toBe(false);
+});
+
+test("a value flag at the end of the line reports a missing value", () => {
+  const options = parseArgs(["--model"]);
+  expect(options.model).toBeUndefined();
+  expect(options.errors).toEqual(["--model expects a value"]);
+});
+
+test("a value flag does not swallow the next flag as its value", () => {
+  const options = parseArgs(["--model", "--yes", "fix"]);
+  expect(options.model).toBeUndefined();
+  expect(options.yes).toBe(true);
+  expect(options.task).toBe("fix");
+  expect(options.errors).toEqual(["--model expects a value"]);
+});
+
+test("--flag=value sets the value", () => {
+  const options = parseArgs(["--model=gpt", "--max-turns=3", "fix"]);
+  expect(options.model).toBe("gpt");
+  expect(options.maxTurns).toBe(3);
+  expect(options.task).toBe("fix");
+  expect(options.errors).toEqual([]);
+});
+
+test("an invalid --max-turns value is an error, not a silent exit", () => {
+  expect(parseArgs(["--max-turns=0"]).errors).toEqual([
+    "--max-turns expects a positive integer",
+  ]);
+  expect(parseArgs(["--max-turns", "two"]).errors).toEqual([
+    "--max-turns expects a positive integer",
+  ]);
+  expect(parseArgs(["--max-turns"]).errors).toEqual([
+    "--max-turns expects a value",
+  ]);
+});
+
+test("an invalid --theme value is an error", () => {
+  expect(parseArgs(["--theme=dark"]).theme).toBe("dark");
+  expect(parseArgs(["--theme=blue"]).errors).toEqual([
+    "--theme expects dark, light, or auto",
+  ]);
+  expect(parseArgs(["--theme="]).errors).toEqual(["--theme expects a value"]);
+});
+
+test("a boolean flag given a value is an error and stays unset", () => {
+  const options = parseArgs(["--yes=true"]);
+  expect(options.yes).toBe(false);
+  expect(options.errors).toEqual(["--yes does not take a value"]);
+});
+
+test("an unknown short flag is reported, not treated as task text", () => {
+  const options = parseArgs(["-z", "fix"]);
+  expect(options.unknownFlags).toEqual(["-z"]);
+  expect(options.task).toBe("fix");
+});
+
+test("a short value flag accepts an attached value", () => {
+  const options = parseArgs(["-mgpt", "fix"]);
+  expect(options.model).toBe("gpt");
+  expect(options.task).toBe("fix");
+  expect(options.errors).toEqual([]);
+});
+
+test("boolean short flags combine", () => {
+  const options = parseArgs(["-yr"]);
+  expect(options.yes).toBe(true);
+  expect(options.reasoning).toBe(true);
+});
+
+test("a lone dash is task text, not a flag", () => {
+  expect(parseArgs(["-"]).task).toBe("-");
 });

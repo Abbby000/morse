@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { initialState } from "../state";
+import { initialState } from "../state/state";
 import { applyCommand } from "./commands";
 
 const base = () => initialState({ model: "m", cwd: "/demo" });

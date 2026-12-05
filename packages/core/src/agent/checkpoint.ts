@@ -1,0 +1,57 @@
+import type { FileSystem } from "../ports/fs";
+
+/**
+ * A checkpoint taken before files are mutated, so a failed mutation can put
+ * the workspace back exactly as it was. The first snapshot of each path
+ * wins; later snapshots never move the restore point.
+ */
+export type MutationCheckpoint = {
+  /** Remember the current bytes of `path` (or that it does not exist). */
+  snapshot(path: string): Promise<void>;
+  /** Restore every snapshotted path to its remembered state. */
+  rollback(): Promise<void>;
+  /** Forget all snapshots without touching the files. */
+  discard(): void;
+};
+
+type SavedFile = { existed: true; content: string } | { existed: false };
+
+export function createMutationCheckpoint(fs: FileSystem): MutationCheckpoint {
+  const saved = new Map<string, SavedFile>();
+
+  return {
+    async snapshot(path) {
+      if (saved.has(path)) return;
+      try {
+        const bytes = await fs.readFile(path);
+        saved.set(path, { existed: true, content: bytes.toString("utf8") });
+      } catch (cause) {
+        const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+        if (code === "ENOENT") {
+          saved.set(path, { existed: false });
+          return;
+        }
+        throw cause;
+      }
+    },
+    async rollback() {
+      let firstError: unknown = null;
+      for (const [path, entry] of saved) {
+        try {
+          if (entry.existed) {
+            await fs.writeFile(path, entry.content);
+          } else if (fs.remove !== undefined) {
+            await fs.remove(path);
+          }
+        } catch (cause) {
+          firstError ??= cause;
+        }
+      }
+      saved.clear();
+      if (firstError !== null) throw firstError;
+    },
+    discard() {
+      saved.clear();
+    },
+  };
+}

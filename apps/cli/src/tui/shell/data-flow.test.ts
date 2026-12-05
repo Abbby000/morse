@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { initialState, openConnect } from "../state";
+import { initialState, openConnect } from "../state/state";
 import { endRunState, startRunState } from "./use-run";
 
 const config = { model: "luna", cwd: "/demo" };

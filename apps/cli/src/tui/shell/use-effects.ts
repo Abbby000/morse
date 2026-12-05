@@ -2,10 +2,10 @@ import type { ThemeMode } from "@morse/ui/theme";
 import { useCallback, useEffect } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ApprovalCoordinator } from "../approval";
-import { takeEffects } from "../effects";
+import { takeEffects } from "../state/effects";
 import { selectComposerModel } from "../../model-selection";
 import { readRecording } from "../../resume";
-import { statusLine } from "../state";
+import { statusLine } from "../state/state";
 import type { AppState, Effect } from "../types";
 import type { InkTuiOptions } from "./bootstrap";
 import {

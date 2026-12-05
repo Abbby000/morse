@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { APPROVAL_ORDER } from "../approval-labels";
-import { initialState, notice, reduce } from "../state";
+import { initialState, notice, reduce } from "../state/state";
 import type { AppState, KeyLike } from "../types";
-import { beginRun, finishRun, handleInput } from ".";
+import { beginRun, finishRun, handleInput } from "./";
 
 const MODELS = [
   {

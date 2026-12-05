@@ -7,6 +7,7 @@ import {
   assembleContext,
   createAgent,
   createCoreRuntime,
+  createWorldModel,
   startCoreRuntimeReload,
   type Agent,
   type AgentEvent,
@@ -27,7 +28,7 @@ import { versionText } from "./version";
 import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
 import { setTheme } from "./format";
-import { createRecorder, replayFile } from "./record";
+import { createRecorder, replayFile, type Recorder } from "./record";
 import { createApprover } from "./approve";
 import { startCliHotReload } from "./hot";
 import {
@@ -49,16 +50,26 @@ import {
 
 const options = parseArgs(process.argv.slice(2));
 const cwd = options.cwd ?? process.cwd();
-const enabledSkills = process.env["MORSE_SKILLS"]
-  ?.split(",")
-  .map((id) => id.trim())
-  .filter((id) => id !== "");
-const skills = selectCliSkills(await loadCliSkills(cwd), enabledSkills);
 setReasoningVisible(options.reasoning);
 if (options.theme) setTheme(options.theme);
 // Keep the stable session hook pointed at the current renderer (also used by
 // hot reload and the interactive REPL).
 session.render = render;
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+if (options.errors.length > 0 || options.unknownFlags.length > 0) {
+  for (const error of options.errors) {
+    process.stderr.write(`${error}\n`);
+  }
+  if (options.unknownFlags.length > 0) {
+    process.stderr.write(`unknown flag: ${options.unknownFlags.join(", ")}\n`);
+  }
+  process.stderr.write(`${usageText()}\n`);
+  process.exit(2);
+}
 
 if (options.showVersion) {
   process.stdout.write(`${versionText()}\n`);
@@ -70,26 +81,31 @@ if (options.help) {
   process.exit(0);
 }
 
-if (options.unknownFlags.length > 0) {
-  process.stderr.write(
-    `unknown flag: ${options.unknownFlags.join(", ")}\n${usageText()}\n`,
-  );
-  process.exit(2);
-}
-
 if (options.replay) {
-  const count = await replayFile(options.replay);
-  if (!options.quiet) {
-    process.stdout.write(`\nreplayed ${count} events from ${options.replay}\n`);
+  try {
+    const count = await replayFile(options.replay);
+    if (!options.quiet) {
+      process.stdout.write(
+        `\nreplayed ${count} events from ${options.replay}\n`,
+      );
+    }
+  } catch (error) {
+    process.stderr.write(`error: ${errorMessage(error)}\n`);
+    process.exit(1);
   }
   process.exit(0);
 }
 
 if (options.showModels) {
-  for (const model of await listModels()) {
-    process.stdout.write(
-      `${model.slug}  ${model.displayName}  ctx=${model.contextWindow}  efforts=${model.reasoningLevels.join(",")}\n`,
-    );
+  try {
+    for (const model of await listModels()) {
+      process.stdout.write(
+        `${model.slug}  ${model.displayName}  ctx=${model.contextWindow}  efforts=${model.reasoningLevels.join(",")}\n`,
+      );
+    }
+  } catch (error) {
+    process.stderr.write(`error: ${errorMessage(error)}\n`);
+    process.exit(1);
   }
   process.exit(0);
 }
@@ -104,7 +120,18 @@ if (options.doctor) {
 }
 
 if (options.promptFile && !options.task) {
-  options.task = (await readFile(options.promptFile, "utf8")).trim();
+  try {
+    options.task = (await readFile(options.promptFile, "utf8")).trim();
+  } catch (error) {
+    process.stderr.write(
+      `cannot read prompt file ${options.promptFile}: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+    process.exit(2);
+  }
+  if (options.task === "") {
+    process.stderr.write(`prompt file ${options.promptFile} is empty\n`);
+    process.exit(2);
+  }
 }
 
 const emit = (event: AgentEvent): void => session.render(event);
@@ -119,7 +146,13 @@ if (options.listTools) {
 }
 
 const connect = createConnectManager();
-const connectView = await connect.view();
+let connectView: Awaited<ReturnType<typeof connect.view>>;
+try {
+  connectView = await connect.view();
+} catch (error) {
+  process.stderr.write(`error: ${errorMessage(error)}\n`);
+  process.exit(1);
+}
 process.on("exit", () => connect.close());
 
 if (options.printModel) {
@@ -191,6 +224,14 @@ function selectedEffort(): string | undefined {
   return options.effort ?? selection.effort ?? undefined;
 }
 
+// Skills load here, after every early-exit flag above, so --help, --version,
+// and the other print-and-exit paths never touch the skills directory.
+const enabledSkills = process.env["MORSE_SKILLS"]
+  ?.split(",")
+  .map((id) => id.trim())
+  .filter((id) => id !== "");
+const skills = selectCliSkills(await loadCliSkills(cwd), enabledSkills);
+
 function buildAgent(
   approve: (request: { command: string; cwd: string }) => Promise<boolean>,
 ): ReloadableAgent {
@@ -202,6 +243,7 @@ function buildAgent(
       checkpointId: decisionSession.checkpointId,
     }),
   ];
+  const worldModel = createWorldModel();
   const reloadable = createReloadableAgent(() =>
     createAgent({
       model: selectedModel(),
@@ -216,6 +258,7 @@ function buildAgent(
           remote: connect.remoteDeps() ?? undefined,
           sessionStore: decisionSession.sessionStore,
           tools: tools(),
+          worldModel,
         },
         coreRuntime,
       ),
@@ -238,9 +281,29 @@ function ensureReader(): Interface {
   return sessionState.reader;
 }
 
-const recorder = options.record
-  ? createRecorder(options.record, options.task === "")
-  : null;
+let recorder: Recorder | null = null;
+if (options.record) {
+  try {
+    recorder = createRecorder(options.record, options.task === "");
+  } catch (error) {
+    process.stderr.write(
+      `cannot open recording file ${options.record}: ${errorMessage(error)}\n`,
+    );
+    process.exit(2);
+  }
+}
+
+async function closeRecorder(): Promise<void> {
+  if (recorder === null) return;
+  try {
+    await recorder.close();
+  } catch (error) {
+    process.stderr.write(
+      `error: cannot write recording: ${errorMessage(error)}\n`,
+    );
+    process.exitCode = 1;
+  }
+}
 const sessionStore = options.session
   ? createFileSessionStore(options.session)
   : connect.sessionStore();
@@ -292,7 +355,7 @@ if (canUseTui) {
       onConnectChange: () => reloadable.reload(),
     });
   } finally {
-    await recorder?.close();
+    await closeRecorder();
     sessionState.reader?.close();
   }
 } else {
@@ -311,18 +374,45 @@ if (canUseTui) {
           recorder(event);
         }
       : emit;
+    const controller = new AbortController();
+    let interruption: number | undefined;
+    const onSigint = (): void => {
+      interruption = 130;
+      controller.abort();
+    };
+    const onSigterm = (): void => {
+      interruption = 143;
+      controller.abort();
+    };
+    process.on("SIGINT", onSigint);
+    process.on("SIGTERM", onSigterm);
     try {
-      const result = await agent.run(options.task, { onEvent });
-      process.exitCode = result.stopReason === "end_turn" ? 0 : 1;
+      const result = await agent.run(options.task, {
+        onEvent,
+        signal: controller.signal,
+      });
+      process.exitCode =
+        interruption ?? (result.stopReason === "end_turn" ? 0 : 1);
+    } catch (error) {
+      if (interruption !== undefined) {
+        process.exitCode = interruption;
+      } else {
+        process.stderr.write(
+          `error: ${error instanceof Error ? error.message : String(error)}\n`,
+        );
+        process.exitCode = 1;
+      }
     } finally {
-      await recorder?.close();
+      process.off("SIGINT", onSigint);
+      process.off("SIGTERM", onSigterm);
+      await closeRecorder();
       sessionState.reader?.close();
     }
   } else {
     try {
       await repl(agent, ensureReader(), recorder);
     } finally {
-      await recorder?.close();
+      await closeRecorder();
       sessionState.reader?.close();
     }
   }

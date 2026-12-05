@@ -8,3 +8,9 @@ export {
   type TrustLabel,
 } from "./types";
 export { createWorldModel, type WorldModel } from "./world-model";
+export {
+  projectWorldModel,
+  type ProjectedSpan,
+  type ProjectionInput,
+  type WorldProjection,
+} from "./projection";

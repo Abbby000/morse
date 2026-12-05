@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createKernel } from ".";
+import { createKernel } from "./";
 
 test("a run moves through tool calls to done", () => {
   const kernel = createKernel();
