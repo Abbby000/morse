@@ -18,6 +18,8 @@ Living handoff for the Session and Execution protocols and the thin client. Last
 - `scripts/bench-harness.ts` and `scripts/bench-harness.test.ts`. Benchmark harness with Linux `/proc` parsing and Windows process-RSS fallback; self-check baseline recorded in `.agents/work/benchmark-baseline.md`. Four tests, eight assertions. Commit `9d3d74f`.
 - `docs/reference/grok-build-lessons.md`. Transferable patterns from the grok-build reference source. No code copied.
 
+- `packages/core/src/policy/types.ts`, `packages/core/src/policy/index.ts` and `packages/core/src/policy/pep.test.ts`. The single policy enforcement point (`PolicyEnforcementPoint`, `PolicyEvaluation`, `PolicyEvaluationInput`) with `dispatch` returning the execution request or null. Adapters register here; the runtime migrates later. No caller migration. Commit `fd7cc07`.
+
 ## Commits on main
 
 - `56471f6` B-01 Session Protocol interface.
@@ -31,6 +33,7 @@ Living handoff for the Session and Execution protocols and the thin client. Last
 - `9d3d74f` B-08 Build the benchmark harness and record baseline.
 - `77e1ea3` DOC: Record transferable patterns from the grok-build reference.
 - `80190a5` Add /compact and /resume commands to the TUI (concurrent writer; landed during the framework session).
+- `fd7cc07` A-01 Define the Policy Enforcement Point interface.
 
 Every commit passed the full pre-commit hook suite. `main` is the working branch as requested by the owner.
 
@@ -39,7 +42,7 @@ Every commit passed the full pre-commit hook suite. `main` is the working branch
 In dependency order. All slice specs are under `.agents/work/slices/`.
 
 1. B-05 ADR follow-up. MCP and LSP are marked UNVERIFIED. Either verify them against official specifications for a chosen version, or record them as deliberately not adopted with reasons.
-2. B-09 CLI launcher. Starts or attaches. Waits for B-07, B-08 and A-01.
+2. B-09 CLI launcher. Starts or attaches. Waits for B-07, B-08 and A-01 (green since `fd7cc07`).
 3. B-10 Kernel is a long-lived process. Waits for B-09.
 4. B-11 Local socket backend. Waits for B-10.
 5. B-12 Thin TUI client. Waits for B-11 and A-13. This is the surfaces-document S0 exit.
