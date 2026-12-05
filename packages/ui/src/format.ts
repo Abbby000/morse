@@ -36,6 +36,22 @@ export function formatTokenColumn(count: number, width: number): string {
   return `${" ".repeat(pad)}${label}`;
 }
 
+/**
+ * Token counts for the turn status row, grok `turn_status.rs`
+ * `format_tokens_short`. Lowercase suffixes. Two decimals under 10K, one
+ * under 100K, whole thousands under a million, then the same ladder in
+ * millions with two decimals under 10M.
+ */
+export function formatTurnTokens(count: number): string {
+  const n = Math.max(0, Math.floor(count));
+  if (n < 1_000) return String(n);
+  if (n < 10_000) return `${(n / 1_000).toFixed(2)}k`;
+  if (n < 100_000) return `${(n / 1_000).toFixed(1)}k`;
+  if (n < 1_000_000) return `${Math.floor(n / 1_000)}k`;
+  if (n < 10_000_000) return `${(n / 1_000_000).toFixed(2)}m`;
+  return `${(n / 1_000_000).toFixed(1)}m`;
+}
+
 /** The branch segment label. An empty branch reads as a detached head, grok `location.rs`. */
 export function branchLabel(branch: string): string {
   return branch.trim() === "" ? "detached" : branch;

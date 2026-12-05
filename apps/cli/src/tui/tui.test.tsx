@@ -159,7 +159,7 @@ describe("driven TUI", () => {
       );
       expect(phaseRow).toBeGreaterThan(-1);
       expect(composerRow).toBeGreaterThan(phaseRow);
-      expect(screen).toMatch(/\(\d+(?:\.\d+)?[kM]? · \d+\.\d+s\)/);
+      expect(screen).toMatch(/morsing.*\d+\.\d+s/);
     } finally {
       await driver.stop();
     }

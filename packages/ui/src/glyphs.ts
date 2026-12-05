@@ -46,6 +46,8 @@ export const GLYPH = Object.freeze({
   quoteBar: "│",
   /** A truncated tail. */
   ellipsis: "…",
+  /** The turn token count arrow. Grok draws `⇣` and falls back to this on legacy consoles. */
+  tokenArrow: "↓",
 } as const);
 
 export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
@@ -66,6 +68,7 @@ export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
   { glyph: GLYPH.bullet, code: 0x2022, usage: "list bullet" },
   { glyph: GLYPH.quoteBar, code: 0x2502, usage: "blockquote bar" },
   { glyph: GLYPH.ellipsis, code: 0x2026, usage: "truncation" },
+  { glyph: GLYPH.tokenArrow, code: 0x2193, usage: "turn token arrow" },
   { glyph: "▏", code: 0x258f, usage: "progress bar eighth 1" },
   { glyph: "▎", code: 0x258e, usage: "progress bar eighth 2" },
   { glyph: "▍", code: 0x258d, usage: "progress bar eighth 3" },

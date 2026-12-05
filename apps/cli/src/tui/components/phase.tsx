@@ -1,6 +1,6 @@
 import { Box, Text, useAnimation } from "ink";
 import type { ReactNode } from "react";
-import { formatDuration, formatTokens } from "@morse/ui/format";
+import { formatDuration, formatTurnTokens } from "@morse/ui/format";
 import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
 import { ACTIVE_PHASES } from "../state";
 import { useTheme } from "../theme";
@@ -75,29 +75,32 @@ export function PhaseIndicator({
   const { time } = useAnimation({ interval: 1000, isActive: active });
   if (label === "") return null;
   const elapsed = formatDuration(Math.max(time, Date.now() - startedAt));
-  const tokens = formatTokens(usage.inputTokens + usage.outputTokens);
+  const total = usage.inputTokens + usage.outputTokens;
+  const tokens = formatTurnTokens(total);
   return (
-    <Text>
-      {terminalFailure ? (
-        <Text color={theme.color.danger.hex}>{GLYPH.failed}</Text>
-      ) : (
-        <Spinner active={active} tone="accent" />
-      )}
-      <Text
-        color={
-          terminalFailure ? theme.color.danger.hex : theme.color.textMuted.hex
-        }
-      >
-        {" "}
-        {label === "morsing" ? <MorsingShimmer active={active} /> : label}
+    <Box flexDirection="row" justifyContent="space-between">
+      <Text>
+        {terminalFailure ? (
+          <Text color={theme.color.danger.hex}>{GLYPH.failed}</Text>
+        ) : (
+          <Spinner active={active} tone="accent" />
+        )}
+        <Text
+          color={
+            terminalFailure ? theme.color.danger.hex : theme.color.textMuted.hex
+          }
+        >
+          {" "}
+          {label === "morsing" ? <MorsingShimmer active={active} /> : label}
+        </Text>
       </Text>
       {active ? (
         <Text color={theme.color.textFaint.hex}>
-          {" "}
-          ({tokens} · {elapsed})
+          {elapsed}
+          {total > 0 ? ` ${GLYPH.tokenArrow}${tokens}` : ""}
         </Text>
       ) : null}
-    </Text>
+    </Box>
   );
 }
 

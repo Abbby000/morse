@@ -6,6 +6,7 @@ import {
   formatDuration,
   formatTokenColumn,
   formatTokens,
+  formatTurnTokens,
   truncate,
   truncateToWidth,
 } from "./format";
@@ -31,6 +32,16 @@ describe("format", () => {
     expect(formatTokens(999)).toBe("999");
     expect(formatTokens(1234)).toBe("1.2k");
     expect(formatTokens(1_234_567)).toBe("1.2M");
+  });
+
+  test("turn tokens use the grok short ladder", () => {
+    expect(formatTurnTokens(0)).toBe("0");
+    expect(formatTurnTokens(999)).toBe("999");
+    expect(formatTurnTokens(1234)).toBe("1.23k");
+    expect(formatTurnTokens(12345)).toBe("12.3k");
+    expect(formatTurnTokens(123456)).toBe("123k");
+    expect(formatTurnTokens(1234567)).toBe("1.23m");
+    expect(formatTurnTokens(12345678)).toBe("12.3m");
   });
 
   test("a token column never asks for a negative pad", () => {

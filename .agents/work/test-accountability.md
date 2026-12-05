@@ -176,4 +176,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `branchLabel` in `packages/ui/src/format.ts` copies grok `location.rs`: an empty branch reads `detached`.
 - `currentBranch` in `apps/cli/src/tui/env.ts` is the boundary probe. It walks up from the session cwd to the nearest `.git`, follows a worktree `gitdir:` file, and parses `HEAD`. A bare hash returns an empty string so the label reads detached. Outside a repository it returns null.
 - `StatusBar` takes an optional `branch` and leads the row with it in the faint role. `shell-view.tsx` resolves it once per cwd with `useMemo`. The component only draws.
-- Evidence: focused `bun test apps/cli/src/tui/env.test.ts packages/ui/src/format.test.ts apps/cli/src/tui/components/glyphs.test.tsx` -> 39 pass, 0 fail. The first run caught a real bug: reading a `.git` directory as a file threw and returned null. The probe now treats that throw as a plain git directory.
+- Evidence: focused `bun test apps/cli/src/tui/env.test.ts packages/ui/src/format.test.ts apps/cli/src/tui/components/glyphs.test.tsx` -> 39 pass, 0 fail. The first run caught a real bug: reading a `.git` directory as a file threw and returned null. The probe now treats that throw as a plain git directory. Commit `629f102` with all 8 lefhook gates green, 893 pass.
+
+## Grok turn status tokens slice
+
+- `formatTurnTokens` in `packages/ui/src/format.ts` copies grok `format_tokens_short`: two decimals under 10K, one under 100K, whole thousands under a million, then two decimals in millions under 10M and one above.
+- `PhaseIndicator` draws grok's layout: spinner and label at the left, and at the right the elapsed turn timer plus the token arrow and short count when tokens are present. The old parenthesized `(tokens · elapsed)` suffix is gone.
+- The token arrow is grok's legacy `↓` U+2193 because the bundled Geist Mono lacks `⇣` U+21E3. `bun scripts/check-font.ts` -> every glyph present, exit 0.
+- Evidence: focused `bun test packages/ui/src/format.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx` -> 45 pass, 0 fail.
