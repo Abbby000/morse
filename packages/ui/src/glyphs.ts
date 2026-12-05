@@ -38,6 +38,8 @@ export const GLYPH = Object.freeze({
   block: "█",
   /** Expanded tool call heading marker. */
   toolDot: "●",
+  /** Verb group header prefix. Grok draws a dotted diamond; Geist only carries this lozenge. */
+  groupDiamond: "◊",
   /** A quiet inline separator. */
   separator: "·",
   /** An unordered list marker, grok pretty mode. */
@@ -64,6 +66,7 @@ export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
   { glyph: GLYPH.rule, code: 0x2500, usage: "top and bottom rules" },
   { glyph: GLYPH.block, code: 0x2588, usage: "user bubble bar" },
   { glyph: GLYPH.toolDot, code: 0x25cf, usage: "tool call heading marker" },
+  { glyph: GLYPH.groupDiamond, code: 0x25ca, usage: "verb group header" },
   { glyph: GLYPH.separator, code: 0x00b7, usage: "inline separator" },
   { glyph: GLYPH.bullet, code: 0x2022, usage: "list bullet" },
   { glyph: GLYPH.quoteBar, code: 0x2502, usage: "blockquote bar" },

@@ -13,6 +13,8 @@ import {
   toolHeading,
   toolRunHeadline,
   toolRunHeadlineParts,
+  verbGroupHeader,
+  verbGroupHeaderText,
   toolGroupKind,
   toolResultLines,
   type ToolCallView,
@@ -188,6 +190,27 @@ describe("tool grouping", () => {
       { verb: "Read", target: "1 file" },
       { verb: "Ran", target: "a command" },
     ]);
+  });
+
+  test("the grok verb header counts each bucket and flips all verbs when running", () => {
+    expect(
+      verbGroupHeaderText([call("read"), call("read"), call("list")]),
+    ).toBe("Read 2 files, Listed 1 folder");
+    expect(
+      verbGroupHeaderText([
+        call("read"),
+        call("list"),
+        call("search", { phase: "running" }),
+      ]),
+    ).toBe("Reading 1 file, Listing 1 folder, Searching 1 pattern");
+    const failed = verbGroupHeader([
+      call("read", { phase: "failed" }),
+      call("read"),
+    ]);
+    expect(failed.failed).toBe(1);
+    expect(
+      verbGroupHeaderText([call("read", { phase: "failed" }), call("read")]),
+    ).toBe("Read 2 files · 1 failed");
   });
 
   test("a run tone follows its worst call", () => {

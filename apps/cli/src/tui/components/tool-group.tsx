@@ -4,8 +4,8 @@ import {
   classifyTool,
   GLYPH,
   groupToolCalls,
-  toolRunHeadlineParts,
   truncate,
+  verbGroupHeader,
   type ToolGroup,
 } from "@morse/ui";
 import { useContentWidth } from "../content-width";
@@ -53,17 +53,29 @@ function QuietHeadline({
 }): ReactNode {
   const theme = useTheme();
   const columns = useContentWidth();
-  const parts = toolRunHeadlineParts(calls);
-  if (parts.length === 0) return null;
-  const text = parts.map((part) => `${part.verb} ${part.target}`).join(", ");
-  const failed = calls.some(
-    (call) => call.phase === "failed" || call.phase === "denied",
-  );
+  const header = verbGroupHeader(calls);
+  if (header.segments.length === 0) return null;
+  const body = header.segments
+    .map((part) => `${part.verb} ${part.count} ${part.noun}`)
+    .join(", ");
+  const diamondColor =
+    header.failed > 0
+      ? theme.color.danger.hex
+      : header.running
+        ? theme.color.accent.hex
+        : theme.color.textFaint.hex;
+  const width = Math.max(12, columns - 3);
+  const shown = truncate(body, width);
 
   return (
     <Text color={theme.color.textMuted.hex}>
-      {failed ? `${GLYPH.failed} ` : ""}
-      {truncate(text, Math.max(12, columns - 3))}
+      <Text color={diamondColor}>{`${GLYPH.groupDiamond} `}</Text>
+      {shown}
+      {header.failed > 0 ? (
+        <Text color={theme.color.danger.hex}>
+          {` · ${header.failed} failed`}
+        </Text>
+      ) : null}
     </Text>
   );
 }

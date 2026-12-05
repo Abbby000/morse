@@ -39,7 +39,7 @@ describe("live tool grouping", () => {
   test("quiet calls share one inline headline", () => {
     const state = events.reduce(reduce, initialState({ model: "luna" }));
     const out = render(state.live);
-    expect(out).toContain("Read 2 files, Listing 1 folder");
+    expect(out).toContain("Reading 2 files, Listing 1 folder");
     expect(out).not.toContain("Reading 3 files");
   });
 

@@ -183,4 +183,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `formatTurnTokens` in `packages/ui/src/format.ts` copies grok `format_tokens_short`: two decimals under 10K, one under 100K, whole thousands under a million, then two decimals in millions under 10M and one above.
 - `PhaseIndicator` draws grok's layout: spinner and label at the left, and at the right the elapsed turn timer plus the token arrow and short count when tokens are present. The old parenthesized `(tokens · elapsed)` suffix is gone.
 - The token arrow is grok's legacy `↓` U+2193 because the bundled Geist Mono lacks `⇣` U+21E3. `bun scripts/check-font.ts` -> every glyph present, exit 0.
-- Evidence: focused `bun test packages/ui/src/format.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx` -> 45 pass, 0 fail.
+- Evidence: focused `bun test packages/ui/src/format.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx` -> 45 pass, 0 fail. Commit `b11f440` with all 8 lefhook gates green, 894 pass.
+
+## Grok verb group headline slice
+
+- `verbGroupHeader` and `verbGroupHeaderText` in `packages/ui/src/tools/groups.ts` copy grok `verb_group.rs`: buckets in first-appearance order, each segment `{verb} {count} {noun}`, any running call flips every bucket to present tense, and failures append ` · N failed`.
+- `QuietHeadline` draws the grok diamond prefix, colored danger on failure, accent while running, and faint when settled. The failed suffix draws in the danger role.
+- The prefix glyph is the lozenge `◊` because Geist Mono has no diamond: `◈`, `♦`, and `◆` all fail `bun scripts/check-font.ts`, which passes with the lozenge.
+- Evidence: focused `bun test packages/ui/src/tools.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/live-grouping.test.tsx` -> 52 pass, 0 fail.

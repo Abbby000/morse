@@ -92,6 +92,61 @@ export function toolRunHeadlineParts<T extends ToolCallView>(
   return [...buckets].map(([kind, bucket]) => headlinePart(kind, bucket));
 }
 
+export type VerbHeaderSegment = {
+  readonly verb: string;
+  readonly count: number;
+  readonly noun: string;
+};
+
+export type VerbGroupHeader = {
+  readonly segments: readonly VerbHeaderSegment[];
+  readonly failed: number;
+  readonly running: boolean;
+};
+
+/**
+ * Grok verb-group header data (`verb_group.rs`): buckets in first-appearance
+ * order, each segment a verb with its count and noun. Any running call flips
+ * every bucket to present tense. Failures count separately for the suffix.
+ */
+export function verbGroupHeader<T extends ToolCallView>(
+  calls: readonly T[],
+): VerbGroupHeader {
+  const buckets = new Map<ToolIntent, T[]>();
+  for (const call of calls) {
+    const kind = classifyTool(call.info.name).intent;
+    const bucket = buckets.get(kind);
+    if (bucket === undefined) buckets.set(kind, [call]);
+    else bucket.push(call);
+  }
+  const running = calls.some((call) => call.phase === "running");
+  const segments = [...buckets].map(([kind, bucket]) => {
+    const spec = TOOL_SPECS[kind];
+    return {
+      verb: running ? spec.present : spec.past,
+      count: bucket.length,
+      noun: bucket.length === 1 ? spec.noun[0] : spec.noun[1],
+    };
+  });
+  const failed = calls.filter(
+    (call) => call.phase === "failed" || call.phase === "denied",
+  ).length;
+  return { segments, failed, running };
+}
+
+/** The header line, such as "Reading 2 files, Listed 1 folder · 1 failed". */
+export function verbGroupHeaderText<T extends ToolCallView>(
+  calls: readonly T[],
+  width?: number,
+): string {
+  const header = verbGroupHeader(calls);
+  const body = header.segments
+    .map((part) => `${part.verb} ${part.count} ${part.noun}`)
+    .join(", ");
+  const text = header.failed > 0 ? `${body} · ${header.failed} failed` : body;
+  return width === undefined ? text : truncate(text, width);
+}
+
 /** One headline for a whole run, with a count for each intent it used. */
 export function toolRunHeadline<T extends ToolCallView>(
   calls: readonly T[],
