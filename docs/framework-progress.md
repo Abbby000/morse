@@ -34,6 +34,7 @@ Living handoff for the Session and Execution protocols and the thin client. Last
 - `77e1ea3` DOC: Record transferable patterns from the grok-build reference.
 - `80190a5` Add /compact and /resume commands to the TUI (concurrent writer; landed during the framework session).
 - `fd7cc07` A-01 Define the Policy Enforcement Point interface.
+- `f09e6ed` B-09 Build the CLI launcher.
 
 Every commit passed the full pre-commit hook suite. `main` is the working branch as requested by the owner.
 
@@ -42,8 +43,8 @@ Every commit passed the full pre-commit hook suite. `main` is the working branch
 In dependency order. All slice specs are under `.agents/work/slices/`.
 
 1. B-05 ADR follow-up. MCP and LSP are marked UNVERIFIED. Either verify them against official specifications for a chosen version, or record them as deliberately not adopted with reasons.
-2. B-09 CLI launcher. Starts or attaches. Waits for B-07, B-08 and A-01 (green since `fd7cc07`).
-3. B-10 Kernel is a long-lived process. Waits for B-09.
+2. B-10 Kernel is a long-lived process. Waits for B-09 (green at `f09e6ed`).
+3. B-11 Local socket backend. Waits for B-10.
 4. B-11 Local socket backend. Waits for B-10.
 5. B-12 Thin TUI client. Waits for B-11 and A-13. This is the surfaces-document S0 exit.
 6. B-13 Client memory and render budgets. Waits for B-12. Budgets come from the B-08 baseline.
