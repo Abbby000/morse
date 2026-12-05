@@ -1,4 +1,17 @@
 export {
+  createExecutionRequest,
+  PEP_STEPS,
+  type CheckpointRef,
+  type ExecutionAction,
+  type ExecutionObservation,
+  type ExecutionProtocol,
+  type ExecutionRequest,
+  type ExecutionResult,
+  type PepStep,
+  type PolicyDecision,
+  type VerificationOutcome,
+} from "./execution";
+export {
   isSessionEvent,
   isSessionMethod,
   PROTOCOL_VERSION,
