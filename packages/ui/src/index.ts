@@ -2,6 +2,7 @@ export { CSS_PREFIX, cssVariables } from "./css";
 export {
   blendContextColor,
   contextBarColor,
+  contextBarHoverText,
   contextBarLabel,
   contextBarWidth,
   defaultContextBreakpoints,
@@ -10,6 +11,14 @@ export {
   usagePercentage,
   type ColorBreakpoint,
 } from "./context-bar";
+export {
+  progressBarCells,
+  progressBarText,
+  PROGRESS_FULL,
+  PROGRESS_PARTIALS,
+  type ProgressCell,
+  type ProgressCellKind,
+} from "./progress-bar";
 export {
   displayPath,
   formatCount,

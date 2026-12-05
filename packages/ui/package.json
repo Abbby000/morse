@@ -8,6 +8,7 @@
     "./context-bar": "./src/context-bar.ts",
     "./format": "./src/format.ts",
     "./glyphs": "./src/glyphs.ts",
+    "./progress-bar": "./src/progress-bar.ts",
     "./text": "./src/text.ts",
     "./theme": "./src/theme.ts",
     "./tones": "./src/tones.ts",

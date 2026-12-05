@@ -7,6 +7,7 @@
  * count is spelled or where usage turns from quiet to warning.
  */
 
+import { progressBarText } from "./progress-bar";
 import type { Theme } from "./theme";
 
 /**
@@ -126,6 +127,22 @@ export function contextBarLabel(used: number, total: number): string | null {
   const label = `${fmtContextTokens(used)} / ${fmtContextTokens(total)}`;
   if (label.length >= MIN_WIDTH) return label;
   return `${label}${" ".repeat(MIN_WIDTH - label.length)}`;
+}
+
+/**
+ * The hover form: progress bar, one space, then the five character
+ * percentage. Same total width as the default label, so hovering never
+ * shifts the status row. Returns null without a window.
+ */
+export function contextBarHoverText(
+  used: number,
+  total: number,
+): string | null {
+  if (total <= 0) return null;
+  const width = contextBarWidth(used, total);
+  const pct = usagePercentage(used, total);
+  const bar = progressBarText(width - MIN_WIDTH, pct / 100);
+  return `${bar} ${fmtPct5(pct)}`;
 }
 
 /** The cell width both label forms occupy, hover included. */

@@ -155,4 +155,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `GLYPH.bullet` (`•` U+2022) and `GLYPH.quoteBar` (`│` U+2502) join the registry in `packages/ui/src/glyphs.ts`, grok pretty mode (`MD\parse.rs` list and blockquote transforms).
 - `BlockView` in `markdown.tsx`: unordered list markers draw the bullet instead of the middle dot, blockquotes draw the bar before each line instead of indent only, and a thematic break draws exactly three rule glyphs instead of a full-width rule. The streaming classifier draws the same three forms, so streamed and settled frames match.
 - `markdown.test.tsx`: list expectations move to the bullet, plus a new blockquote test covering settled and streaming output.
-- Evidence: focused `bun test apps/cli/src/tui/components/markdown.test.tsx packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx` -> 35 pass, 0 fail.
+- Evidence: focused `bun test apps/cli/src/tui/components/markdown.test.tsx packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx` -> 35 pass, 0 fail. Commit `866d253` from a clean worktree with all 8 lefhook gates green, 881 pass.
+
+## Grok progress bar slice
+
+- `packages/ui/src/progress-bar.ts` copies grok `progress_bar.rs`: eighth-block partial cells, fill rounded to whole eighths over `width * 8`, value clamped to 0..1. `progressBarCells` returns per-cell kinds for styled drawing and `progressBarText` joins them.
+- `contextBarHoverText` in `context-bar.ts` is grok's hover form: bar plus one space plus `fmtPct5`, at exactly the default label width.
+- The seven eighth glyphs join the registry. `bun scripts/check-font.ts` -> every glyph present, exit 0.
+- Evidence: focused `bun test packages/ui/src/progress-bar.test.ts packages/ui/src/context-bar.test.ts packages/ui/src/glyphs.test.ts` -> 21 pass, 0 fail.

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   blendContextColor,
   contextBarColor,
+  contextBarHoverText,
   contextBarLabel,
   contextBarWidth,
   defaultContextBreakpoints,
@@ -47,6 +48,15 @@ describe("context bar (grok context_bar.rs)", () => {
     expect(contextBarLabel(10, 0)).toBeNull();
     expect(contextBarWidth(0, 9)).toBe(6);
     expect(contextBarWidth(8500, 1000000)).toBe(11);
+  });
+
+  test("the hover form swaps tokens for the bar at the same width", () => {
+    const hover = contextBarHoverText(8500, 1000000);
+    expect(hover).not.toBeNull();
+    expect(hover).toHaveLength(11);
+    expect(hover?.endsWith("0.85%")).toBe(true);
+    expect(contextBarHoverText(10, 0)).toBeNull();
+    expect(contextBarHoverText(1000000, 1000000)?.endsWith("MAX %")).toBe(true);
   });
 
   test("breakpoints start at text and end at danger", () => {
