@@ -12,6 +12,13 @@ export {
   type VerificationOutcome,
 } from "./execution";
 export {
+  validateEnvelope,
+  validateEvent,
+  type ValidationError,
+  type ValidationOk,
+  type ValidationResult,
+} from "./schema";
+export {
   isSessionEvent,
   isSessionMethod,
   PROTOCOL_VERSION,
