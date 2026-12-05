@@ -8,7 +8,7 @@ import { helpText } from "../command-help";
 import { ThemeProvider } from "../theme";
 import type { ApprovalState, ToolCallState } from "../types";
 import { ApprovalView } from "./approval";
-import { Rule, StatusBar } from "./chrome";
+import { Rule, shortcutsBarText, StatusBar } from "./chrome";
 import { Composer } from "./composer";
 import { RunStatus } from "./phase";
 import { Spinner } from "./spinner";
@@ -138,6 +138,19 @@ describe("tui glyphs", () => {
     );
     const idleOut = render(<Spinner active={false} />);
     expect(idleOut).toContain(GLYPH.idle);
+  });
+
+  test("shortcuts read keys colon label joined by bars, stopping at overflow", () => {
+    expect(shortcutsBarText("enter send · alt+enter newline · /help", 60)).toBe(
+      "enter:send  │  alt+enter:newline  │  /help",
+    );
+    expect(shortcutsBarText("enter send · alt+enter newline · /help", 12)).toBe(
+      "enter:send",
+    );
+    expect(shortcutsBarText("working · please wait", 40)).toBe(
+      "working  │  please wait",
+    );
+    expect(shortcutsBarText("", 10)).toBe("");
   });
 
   test("the rule is the minus-like border glyph, repeated", () => {

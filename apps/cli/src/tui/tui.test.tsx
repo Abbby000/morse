@@ -37,8 +37,8 @@ describe("driven TUI", () => {
   test("idle status bar keeps the shortcut hints visible", async () => {
     const driver = await driveTui();
     try {
-      expect(driver.frame()).toContain("enter send");
-      expect(driver.frame()).toContain("alt+enter newline");
+      expect(driver.frame()).toContain("enter:send");
+      expect(driver.frame()).toContain("alt+enter:newline");
       expect(driver.frame()).toContain("/help");
     } finally {
       await driver.stop();

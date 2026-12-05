@@ -190,4 +190,10 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `verbGroupHeader` and `verbGroupHeaderText` in `packages/ui/src/tools/groups.ts` copy grok `verb_group.rs`: buckets in first-appearance order, each segment `{verb} {count} {noun}`, any running call flips every bucket to present tense, and failures append ` · N failed`.
 - `QuietHeadline` draws the grok diamond prefix, colored danger on failure, accent while running, and faint when settled. The failed suffix draws in the danger role.
 - The prefix glyph is the lozenge `◊` because Geist Mono has no diamond: `◈`, `♦`, and `◆` all fail `bun scripts/check-font.ts`, which passes with the lozenge.
-- Evidence: focused `bun test packages/ui/src/tools.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/live-grouping.test.tsx` -> 52 pass, 0 fail.
+- Evidence: focused `bun test packages/ui/src/tools.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/live-grouping.test.tsx` -> 52 pass, 0 fail. Commit `400926f` with all 8 lefhook gates green, 895 pass.
+
+## Shortcuts bar slice
+
+- `shortcutsBarText` in `chrome.tsx` formats each hint segment as `keys:label` with no space after the colon and joins segments with two spaces, a bar, and two spaces. Painting stops at the first segment that would overflow the row. Segments without a known key prefix pass through unchanged.
+- The header hint line draws the formatted bar instead of the raw joined string. The underlying hint state strings are unchanged.
+- Evidence: focused `bun test apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/layout-alignment.test.tsx` -> 19 pass, 0 fail.

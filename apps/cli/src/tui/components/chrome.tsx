@@ -18,7 +18,47 @@ import { homeDirectory } from "../env";
 import { logoRows } from "../logo";
 import { useTheme } from "../theme";
 
-const ALT_ENTER = "alt+enter newline";
+const KEY_PREFIXES = [
+  "alt+enter",
+  "ctrl+c",
+  "ctrl+t",
+  "enter",
+  "esc",
+  "tab",
+  "space",
+] as const;
+
+function hintSegment(segment: string): string {
+  for (const prefix of KEY_PREFIXES) {
+    if (segment.startsWith(`${prefix} `)) {
+      return `${prefix}:${segment.slice(prefix.length + 1)}`;
+    }
+  }
+  return segment;
+}
+
+/**
+ * The shortcuts bar line. Each hint reads `keys:label` with no space after
+ * the colon, joined by two spaces, a bar, and two spaces. Painting stops at
+ * the first segment that would overflow the row.
+ */
+export function shortcutsBarText(hint: string, width: number): string {
+  if (width <= 0) return "";
+  let built = "";
+  for (const segment of hint.split(" · ")) {
+    const piece = hintSegment(segment.trim());
+    if (piece === "") continue;
+    const candidate =
+      built === "" ? piece : `${built}  ${GLYPH.quoteBar}  ${piece}`;
+    if (stringWidth(candidate) <= width) {
+      built = candidate;
+      continue;
+    }
+    if (built === "") built = truncate(piece, width);
+    break;
+  }
+  return built;
+}
 
 /** Keeps the file end of a path when the status bar has no room for its head. */
 function truncateLeft(text: string, width: number): string {
@@ -36,15 +76,6 @@ function truncateLeft(text: string, width: number): string {
     used += cells;
   }
   return `${GLYPH.ellipsis}${kept}`;
-}
-
-function fitHint(hint: string, width: number): string {
-  if (hint.length <= width) return hint;
-  const compact = hint.replaceAll(" · ", "·");
-  if (compact.length <= width) return compact;
-  const segment = compact.split("·").find((part) => part.includes(ALT_ENTER));
-  if (segment !== undefined && segment.length <= width) return segment;
-  return truncate(compact, width);
 }
 
 export function Rule(): ReactNode {
@@ -137,7 +168,7 @@ export function Header({ hint }: { hint: string }): ReactNode {
         </Text>
       ))}
       <Text color={theme.color.textFaint.hex}>
-        {fitHint(hint, Math.max(10, columns - 4))}
+        {shortcutsBarText(hint, Math.max(10, columns - 4))}
       </Text>
     </Box>
   );

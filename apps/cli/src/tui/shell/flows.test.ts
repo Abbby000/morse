@@ -201,7 +201,7 @@ test("a rejected model selection leaves the wizard open and usable", async () =>
     expect(driver.frame()).toContain("use rejected");
     expect(driver.frame()).toContain("choose a model");
     await driver.send("\u001b");
-    await driver.waitForFrame("enter send");
+    await driver.waitForFrame("enter:send");
     expect(driver.frame()).not.toContain("choose a model");
   } finally {
     await driver.stop();

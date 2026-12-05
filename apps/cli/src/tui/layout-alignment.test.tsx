@@ -18,7 +18,7 @@ describe("shell layout alignment", () => {
       expect(screen.cell(composerRow - 1, composerColumn)).toBe(GLYPH.rule);
       expect(screen.cell(composerRow + 1, composerColumn)).toBe(GLYPH.rule);
 
-      const hintRow = lines.findIndex((line) => line.includes("enter send"));
+      const hintRow = lines.findIndex((line) => line.includes("enter:send"));
       expect(hintRow).toBeGreaterThan(-1);
       expect(lines[hintRow]?.slice(0, composerColumn).trim()).toBe("");
       expect(lines[hintRow]?.[composerColumn]).not.toBe(" ");
