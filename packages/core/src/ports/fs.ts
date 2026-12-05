@@ -24,4 +24,6 @@ export interface FileSystem {
   realpath(path: string): Promise<string>;
   /** Joins path segments, the way `node:path` does. */
   join(dir: string, name: string): string;
+  /** Removes a file if present. Optional: hosts without it cannot roll back creations. */
+  remove?(path: string): Promise<void>;
 }
