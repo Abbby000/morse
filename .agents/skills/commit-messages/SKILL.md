@@ -5,7 +5,7 @@ description: Rules for writing git commit messages in this repo. Use when stagin
 
 # Commit messages
 
-Write commit messages that name the change and its effect. A reader should know what changed without opening the diff.
+Write commit messages in simple, understandable English. Say what changed in plain words a new contributor would get on the first read. Do not use slice codes, requirement tags or other internal shorthand in the subject or body (no `A-04:`, no `[REQ-001]`) — describe the change itself. The same plain-English rule applies to push and pull request messages.
 
 ## Subject
 
@@ -33,6 +33,7 @@ Write commit messages that name the change and its effect. A reader should know 
 ## Do not
 
 - Do not write vague subjects: `Update files`, `Misc fixes`, `Stuff`, `WIP cleanup`.
+- Do not prefix subjects with internal codes or tags (`A-04:`, `[REQ-001]`); write the plain-English change instead.
 - Do not dump counts or brag: `Add 50 feature blah bah blha stuff`.
 - Do not list every file. The diff already does that.
 - Do not hide unrelated changes behind one generic message. Split the commit or describe the actual shared purpose.
