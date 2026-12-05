@@ -3,7 +3,9 @@ import type { PathCheck, SandboxPolicy } from "./types";
 
 function contained(root: string, target: string): boolean {
   const path = relative(resolve(root), resolve(target));
-  return path === "" || (!path.startsWith("..") && !isAbsolute(path));
+  if (path === "") return true;
+  if (isAbsolute(path)) return false;
+  return path.split(/[\\/]/)[0] !== "..";
 }
 
 export function checkPath(
