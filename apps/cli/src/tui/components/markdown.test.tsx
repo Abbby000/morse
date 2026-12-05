@@ -26,6 +26,20 @@ describe("markdown rendering", () => {
     expect(new Set(rows).size).toBe(1);
   });
 
+  test("a table draws the grok box border around every row", () => {
+    const out = plain(render("| a | b |\n| --- | --- |\n| 1 | 2 |"));
+    const rows = out.split("\n").filter((line) => line.trim() !== "");
+    expect(rows[0]).toContain("┌");
+    expect(rows[0]).toContain("┬");
+    expect(rows[0]).toContain("┐");
+    expect(rows[1]).toContain("│ a │ b │");
+    expect(rows[2]).toContain("├");
+    expect(rows[3]).toContain("│ 1 │ 2 │");
+    expect(rows[rows.length - 1]).toContain("└");
+    expect(rows[rows.length - 1]).toContain("┘");
+    expect(new Set(widths(out)).size).toBe(1);
+  });
+
   test("table columns ignore SGR escapes inside cells", () => {
     const out = render(
       "| \u001b[31mred\u001b[0m | b |\n| --- | --- |\n| x | y |",

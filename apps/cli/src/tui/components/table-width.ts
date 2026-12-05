@@ -2,7 +2,10 @@ import { GLYPH } from "@morse/ui/glyphs";
 import { type Line, type Span } from "@morse/ui/tones";
 import stringWidth from "string-width";
 
-const SEPARATOR_WIDTH = 3;
+/** Box overhead per column: two padding cells plus one border, plus the closing border. */
+function boxTotal(fitted: readonly number[]): number {
+  return fitted.reduce((sum, width) => sum + width, 0) + fitted.length * 3 + 1;
+}
 
 export function fitColumnWidths(
   widths: readonly number[],
@@ -10,9 +13,7 @@ export function fitColumnWidths(
 ): number[] {
   const fitted = widths.map((width) => Math.max(1, Math.floor(width)));
   if (fitted.length === 0) return fitted;
-  let total =
-    fitted.reduce((sum, width) => sum + width, 0) +
-    SEPARATOR_WIDTH * (fitted.length - 1);
+  let total = boxTotal(fitted);
   while (total > available) {
     const widest = fitted.indexOf(Math.max(...fitted));
     const current = fitted[widest] ?? 1;

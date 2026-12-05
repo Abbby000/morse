@@ -333,6 +333,11 @@ function TableView({
   const theme = useTheme();
   const columns = useContentWidth();
   const widths = fitColumnWidths(columnWidths(block), Math.max(8, columns - 2));
+  const borderRow = (left: string, mid: string, right: string, key: number) => (
+    <Text key={key} color={theme.color.border.hex}>
+      {`${left}${widths.map((w) => GLYPH.rule.repeat(w + 2)).join(mid)}${right}`}
+    </Text>
+  );
   const renderRow = (cells: readonly Line[], key: number, header: boolean) => (
     <Text
       key={key}
@@ -340,13 +345,18 @@ function TableView({
     >
       {cells.map((cell, col) => (
         <Text key={col} bold={header}>
-          {col === 0 ? "" : ` ${GLYPH.separator} `}
+          <Text color={theme.color.border.hex}>{`${GLYPH.quoteBar} `}</Text>
           <SpanText
             spans={clipCell(
               padCell(cell, widths[col] ?? 0, block.align[col] ?? null),
               widths[col] ?? 0,
             )}
           />
+          {col === cells.length - 1 ? (
+            <Text color={theme.color.border.hex}>{" │"}</Text>
+          ) : (
+            " "
+          )}
         </Text>
       ))}
     </Text>
@@ -354,11 +364,16 @@ function TableView({
 
   return (
     <Box flexDirection="column">
+      {borderRow("┌", "┬", "┐", -3)}
       {renderRow(block.header, 0, true)}
-      <Text color={theme.color.border.hex}>
-        {widths.map((w) => "-".repeat(w)).join(` ${GLYPH.separator} `)}
-      </Text>
-      {block.rows.map((row, index) => renderRow(row, index + 1, false))}
+      {borderRow("├", "┼", "┤", -2)}
+      {block.rows.map((row, index) => (
+        <Box key={index} flexDirection="column">
+          {index === 0 ? null : borderRow("├", "┼", "┤", -(index + 10))}
+          {renderRow(row, index + 1, false)}
+        </Box>
+      ))}
+      {borderRow("└", "┴", "┘", -1)}
     </Box>
   );
 }

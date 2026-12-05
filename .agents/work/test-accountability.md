@@ -162,4 +162,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `packages/ui/src/progress-bar.ts` copies grok `progress_bar.rs`: eighth-block partial cells, fill rounded to whole eighths over `width * 8`, value clamped to 0..1. `progressBarCells` returns per-cell kinds for styled drawing and `progressBarText` joins them.
 - `contextBarHoverText` in `context-bar.ts` is grok's hover form: bar plus one space plus `fmtPct5`, at exactly the default label width.
 - The seven eighth glyphs join the registry. `bun scripts/check-font.ts` -> every glyph present, exit 0.
-- Evidence: focused `bun test packages/ui/src/progress-bar.test.ts packages/ui/src/context-bar.test.ts packages/ui/src/glyphs.test.ts` -> 21 pass, 0 fail.
+- Evidence: focused `bun test packages/ui/src/progress-bar.test.ts packages/ui/src/context-bar.test.ts packages/ui/src/glyphs.test.ts` -> 21 pass, 0 fail. Commit `a690d5b` with all 8 lefhook gates green, 887 pass (one prior attempt hit two load-flake timeouts in `connect.test.tsx` and passed on retry).
+
+## Grok table box slice
+
+- `TableView` draws grok's BOX table (`MD\parse.rs` `format_table` with `TableBorders::BOX`): top, header separator, row separators, and bottom borders from `┌┬┐├┼┤└┴┘`, one space of padding per cell side, borders in the border role.
+- `fitColumnWidths` now budgets box overhead: column widths plus three cells per column plus the closing border.
+- The ten box glyphs join the registry. `bun scripts/check-font.ts` -> every glyph present.
+- Evidence: focused `bun test apps/cli/src/tui/components/markdown.test.tsx apps/cli/src/tui/components/table-width.test.ts packages/ui/src/glyphs.test.ts` -> 27 pass, 0 fail.
