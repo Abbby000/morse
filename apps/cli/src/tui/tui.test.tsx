@@ -619,7 +619,7 @@ describe("driven TUI", () => {
       ).toBe(false);
       expect(driver.connectSelection().modelRef).toBe("openai/gpt-5");
       expect(driver.connectSelection().effort).toBeNull();
-      expect(driver.frame()).toMatch(/·\s+GPT-5\s+- \(0%\)/);
+      expect(driver.frame()).toMatch(/·\s+GPT-5\s+0 \/ 272K/);
       expect(reloads).toBe(1);
       expect(driver.output()).not.toContain("using openai/gpt-5");
 

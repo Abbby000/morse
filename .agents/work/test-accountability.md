@@ -142,3 +142,10 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `packages/ui/src/tools.test.ts`: 2 new tests assert a running execute reads present tense and a running read reads present tense while staying muted; focused run 32 pass, 0 fail.
 - `apps/cli/src/tui/tui.test.tsx` and `apps/cli/src/tui/live-grouping.test.tsx`: assertions updated from `{read a.ts}` / `{ran ls}` to `{reading a.ts}` / `{running ls}` because those flows never emit tool_result and the call is legitimately still running; focused run across the 3 files 75 pass, 0 fail.
 - Full `bun run test` -> 848 pass, 0 fail (FULL_TEST=0). `bun run check` -> no type errors in 335 files. `bun scripts/verify-interface.ts` -> 10/10. `bun fmt --no-script --check` -> clean.
+
+## Grok context bar slice
+
+- `packages/ui/src/context-bar.ts` copies grok-build `context_bar.rs` as pure functions: `fmtContextTokens` (grok `fmt_tokens` ladder), `fmtPct5` (five character percent field, `MAX %` when full), `usagePercentage`, `defaultContextBreakpoints` (text at 0, accent 50-65, warning 75-85, danger 95), `blendContextColor` (grok `blend_color` hex lerp), `contextBarLabel` (`used / total` padded to the six cell hover minimum) and `contextBarWidth`.
+- `StatusBar` in `chrome.tsx` takes an optional `contextTotal`. When known it draws the grok label in the blended urgency color. Without a window it keeps the previous `count (pct%)` fallback, so existing tests stand.
+- `shell-view.tsx` resolves the window from `state.catalog.models` by display name or ref at the shell boundary. The component only draws.
+- Evidence: `bun test packages/ui/src/context-bar.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx` -> 31 pass, 0 fail. `bun run check` -> no type errors in 350 files. `bun run boundaries` -> boundaries ok. `bun run docs:check` -> generated files ok, 3 pass. Baseline before the slice: full `bun test` 862 pass, 0 fail (after restoring the pre-existing broken `paths.ts` working copy to HEAD).

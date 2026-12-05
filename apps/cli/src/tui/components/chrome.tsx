@@ -1,6 +1,11 @@
 import { Box, Text, useWindowSize } from "ink";
 import stringWidth from "string-width";
 import type { ReactNode } from "react";
+import {
+  contextBarColor,
+  contextBarLabel,
+  usagePercentage,
+} from "@morse/ui/context-bar";
 import { displayPath, formatTokens, truncate } from "@morse/ui/format";
 import { GLYPH } from "@morse/ui/glyphs";
 import { useContentWidth } from "../content-width";
@@ -53,6 +58,7 @@ export function StatusBar({
   effort,
   contextPercent,
   contextTokens,
+  contextTotal,
   reservedWidth = 0,
 }: {
   cwd: string;
@@ -60,13 +66,23 @@ export function StatusBar({
   effort?: string | undefined;
   contextPercent: number;
   contextTokens: number;
+  /** The model window. When known the label is grok's `used / total`. */
+  contextTotal?: number | undefined;
   reservedWidth?: number | undefined;
 }): ReactNode {
   const theme = useTheme();
   const columns = useContentWidth();
   const clamped = Math.min(100, Math.max(0, contextPercent));
+  const grokLabel =
+    contextTotal !== undefined && contextTotal > 0
+      ? contextBarLabel(contextTokens, contextTotal)
+      : null;
   const tokenCount = contextTokens > 0 ? formatTokens(contextTokens) : "-";
-  const tokenLabel = `${tokenCount} (${clamped}%)`;
+  const tokenLabel = grokLabel ?? `${tokenCount} (${clamped}%)`;
+  const tokenColor =
+    grokLabel !== null && contextTotal !== undefined
+      ? contextBarColor(usagePercentage(contextTokens, contextTotal), theme)
+      : theme.color.textMuted.hex;
   const suffix = ` · ${model}${effort ? ` "${effort}"` : ""}  ${tokenLabel}`;
   const pathWidth = Math.max(
     12,
@@ -83,7 +99,7 @@ export function StatusBar({
           <Text color={theme.color.textMuted.hex}>{` "${effort}"`}</Text>
         ) : null}
         <Text color={theme.color.textFaint.hex}>{"  "}</Text>
-        <Text color={theme.color.textMuted.hex}>{tokenLabel}</Text>
+        <Text color={tokenColor}>{tokenLabel}</Text>
       </Text>
     </Box>
   );

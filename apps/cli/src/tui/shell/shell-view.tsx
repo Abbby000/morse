@@ -203,6 +203,13 @@ function ShellView({
                     contextTokens={
                       state.run.usage.inputTokens + state.run.usage.outputTokens
                     }
+                    contextTotal={
+                      state.catalog.models.find(
+                        (m) =>
+                          m.displayName === state.session.model ||
+                          m.ref === state.session.model,
+                      )?.contextWindow
+                    }
                     reservedWidth={summaryWidth > 0 ? summaryWidth + 2 : 0}
                   />
                   {summary?.kind === "run_summary" ? (

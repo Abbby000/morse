@@ -1,5 +1,16 @@
 export { CSS_PREFIX, cssVariables } from "./css";
 export {
+  blendContextColor,
+  contextBarColor,
+  contextBarLabel,
+  contextBarWidth,
+  defaultContextBreakpoints,
+  fmtContextTokens,
+  fmtPct5,
+  usagePercentage,
+  type ColorBreakpoint,
+} from "./context-bar";
+export {
   displayPath,
   formatCount,
   formatDuration,

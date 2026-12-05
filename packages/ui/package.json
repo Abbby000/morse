@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./css": "./src/css.ts",
+    "./context-bar": "./src/context-bar.ts",
     "./format": "./src/format.ts",
     "./glyphs": "./src/glyphs.ts",
     "./text": "./src/text.ts",

@@ -164,6 +164,20 @@ describe("tui glyphs", () => {
     expect(out).not.toContain("enter send");
   });
 
+  test("the status bar shows grok used-over-total when the window is known", () => {
+    const out = render(
+      <StatusBar
+        cwd="C:/demo/project"
+        model="GPT 6.1 luna"
+        contextPercent={15}
+        contextTokens={150000}
+        contextTotal={1000000}
+      />,
+    );
+    expect(out).toContain("150K / 1.0M");
+    expect(out).not.toContain("(15%)");
+  });
+
   test("the status bar shows a dash when no tokens are counted", () => {
     const out = render(
       <StatusBar
