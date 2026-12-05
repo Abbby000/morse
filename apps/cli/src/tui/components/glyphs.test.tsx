@@ -178,6 +178,29 @@ describe("tui glyphs", () => {
     expect(out).not.toContain("(15%)");
   });
 
+  test("the status bar leads with the branch when one is known", () => {
+    const out = render(
+      <StatusBar
+        cwd="C:/demo/project"
+        model="GPT 6.1 luna"
+        branch="feat/login"
+        contextPercent={0}
+        contextTokens={0}
+      />,
+    );
+    expect(out).toContain("feat/login · C:/demo/project");
+    const detached = render(
+      <StatusBar
+        cwd="C:/demo/project"
+        model="GPT 6.1 luna"
+        branch=""
+        contextPercent={0}
+        contextTokens={0}
+      />,
+    );
+    expect(detached).toContain("detached · C:/demo/project");
+  });
+
   test("the status bar shows a dash when no tokens are counted", () => {
     const out = render(
       <StatusBar

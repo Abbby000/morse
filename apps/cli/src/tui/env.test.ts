@@ -1,10 +1,53 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
+  currentBranch,
   debugRenderEnabled,
   supportsHyperlinks,
   supportsKittyKeyboard,
   supportsSynchronizedOutput,
 } from "./env";
+
+describe("currentBranch", () => {
+  function repo(head: string): { root: string; sub: string } {
+    const root = mkdtempSync(join(tmpdir(), "morse-branch-"));
+    mkdirSync(join(root, ".git"));
+    writeFileSync(join(root, ".git", "HEAD"), head, "utf8");
+    const sub = join(root, "a", "b");
+    mkdirSync(sub, { recursive: true });
+    return { root, sub };
+  }
+
+  test("reads the ref from a nested directory", () => {
+    const { root, sub } = repo("ref: refs/heads/feat/x\n");
+    try {
+      expect(currentBranch(sub)).toBe("feat/x");
+      expect(currentBranch(root)).toBe("feat/x");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a bare hash is a detached head", () => {
+    const { root, sub } = repo("a".repeat(40) + "\n");
+    try {
+      expect(currentBranch(sub)).toBe("");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("no repository means no branch", () => {
+    const root = mkdtempSync(join(tmpdir(), "morse-nogit-"));
+    try {
+      expect(currentBranch(root)).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("supportsSynchronizedOutput", () => {
   test("enables the known terminal programs", () => {

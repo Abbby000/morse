@@ -36,6 +36,11 @@ export function formatTokenColumn(count: number, width: number): string {
   return `${" ".repeat(pad)}${label}`;
 }
 
+/** The branch segment label. An empty branch reads as a detached head, grok `location.rs`. */
+export function branchLabel(branch: string): string {
+  return branch.trim() === "" ? "detached" : branch;
+}
+
 export function formatCount(
   count: number,
   singular: string,

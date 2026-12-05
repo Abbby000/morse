@@ -169,4 +169,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `TableView` draws grok's BOX table (`MD\parse.rs` `format_table` with `TableBorders::BOX`): top, header separator, row separators, and bottom borders from `┌┬┐├┼┤└┴┘`, one space of padding per cell side, borders in the border role.
 - `fitColumnWidths` now budgets box overhead: column widths plus three cells per column plus the closing border.
 - The ten box glyphs join the registry. `bun scripts/check-font.ts` -> every glyph present.
-- Evidence: focused `bun test apps/cli/src/tui/components/markdown.test.tsx apps/cli/src/tui/components/table-width.test.ts packages/ui/src/glyphs.test.ts` -> 27 pass, 0 fail.
+- Evidence: focused `bun test apps/cli/src/tui/components/markdown.test.tsx apps/cli/src/tui/components/table-width.test.ts packages/ui/src/glyphs.test.ts` -> 27 pass, 0 fail. Commit `421ca51` with all 8 lefhook gates green, 888 pass.
+
+## Grok branch in the status line slice (IF-06)
+
+- `branchLabel` in `packages/ui/src/format.ts` copies grok `location.rs`: an empty branch reads `detached`.
+- `currentBranch` in `apps/cli/src/tui/env.ts` is the boundary probe. It walks up from the session cwd to the nearest `.git`, follows a worktree `gitdir:` file, and parses `HEAD`. A bare hash returns an empty string so the label reads detached. Outside a repository it returns null.
+- `StatusBar` takes an optional `branch` and leads the row with it in the faint role. `shell-view.tsx` resolves it once per cwd with `useMemo`. The component only draws.
+- Evidence: focused `bun test apps/cli/src/tui/env.test.ts packages/ui/src/format.test.ts apps/cli/src/tui/components/glyphs.test.tsx` -> 39 pass, 0 fail. The first run caught a real bug: reading a `.git` directory as a file threw and returned null. The probe now treats that throw as a plain git directory.

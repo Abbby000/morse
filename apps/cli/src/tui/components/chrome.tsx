@@ -6,7 +6,12 @@ import {
   contextBarLabel,
   usagePercentage,
 } from "@morse/ui/context-bar";
-import { displayPath, formatTokens, truncate } from "@morse/ui/format";
+import {
+  branchLabel,
+  displayPath,
+  formatTokens,
+  truncate,
+} from "@morse/ui/format";
 import { GLYPH } from "@morse/ui/glyphs";
 import { useContentWidth } from "../content-width";
 import { homeDirectory } from "../env";
@@ -56,6 +61,7 @@ export function StatusBar({
   cwd,
   model,
   effort,
+  branch,
   contextPercent,
   contextTokens,
   contextTotal,
@@ -64,6 +70,8 @@ export function StatusBar({
   cwd: string;
   model: string;
   effort?: string | undefined;
+  /** Repository branch at the left of the row, grok location line. */
+  branch?: string | undefined;
   contextPercent: number;
   contextTokens: number;
   /** The model window. When known the label is grok's `used / total`. */
@@ -84,14 +92,25 @@ export function StatusBar({
       ? contextBarColor(usagePercentage(contextTokens, contextTotal), theme)
       : theme.color.textMuted.hex;
   const suffix = ` · ${model}${effort ? ` "${effort}"` : ""}  ${tokenLabel}`;
+  const branchText = branch === undefined ? "" : branchLabel(branch);
+  const prefixWidth = branchText === "" ? 0 : stringWidth(branchText) + 3;
   const pathWidth = Math.max(
     12,
-    Math.min(columns - 3 - stringWidth(suffix) - reservedWidth, 30),
+    Math.min(
+      columns - 3 - stringWidth(suffix) - reservedWidth - prefixWidth,
+      30,
+    ),
   );
   const path = truncateLeft(displayPath(cwd, homeDirectory()), pathWidth);
   return (
     <Box>
       <Text>
+        {branchText === "" ? null : (
+          <>
+            <Text color={theme.color.textFaint.hex}>{branchText}</Text>
+            <Text color={theme.color.textFaint.hex}>{" · "}</Text>
+          </>
+        )}
         <Text color={theme.color.textMuted.hex}>{path}</Text>
         <Text color={theme.color.textFaint.hex}>{" · "}</Text>
         <Text color={theme.color.text.hex}>{model}</Text>

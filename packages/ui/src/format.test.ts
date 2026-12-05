@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  branchLabel,
   displayPath,
   formatCount,
   formatDuration,
@@ -37,6 +38,13 @@ describe("format", () => {
     expect(formatTokenColumn(1_234_567, 6)).toBe("  1.2M");
     expect(formatTokenColumn(1_234_567, 2)).toBe("1.2M");
     expect(formatTokenColumn(42, 0)).toBe("42");
+  });
+
+  test("an empty branch reads as detached, grok location line", () => {
+    expect(branchLabel("")).toBe("detached");
+    expect(branchLabel("  ")).toBe("detached");
+    expect(branchLabel("main")).toBe("main");
+    expect(branchLabel("feat/x")).toBe("feat/x");
   });
 
   test("counts choose the right noun", () => {

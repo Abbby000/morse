@@ -13,6 +13,7 @@ import {
   transcriptWindowFor,
   type ShellTranscriptWindow,
 } from "../transcript-window";
+import { currentBranch } from "../env";
 import { slashMenu } from "../input/slash";
 import { ApprovalView } from "../components/approval";
 import { ConnectOverlayView } from "../components/connect";
@@ -112,6 +113,10 @@ function ShellView({
   menu,
   transcriptWindow,
 }: ShellViewProps): ReactNode {
+  const branch = useMemo(
+    () => currentBranch(state.session.cwd) ?? undefined,
+    [state.session.cwd],
+  );
   const stickWidth = sidebarWidth(columns);
   const sidebarGap = SIDEBAR_GAP;
   const contentWidth = Math.max(1, columns - stickWidth - sidebarGap);
@@ -199,6 +204,7 @@ function ShellView({
                     cwd={state.session.cwd}
                     model={state.session.model}
                     effort={state.session.effort}
+                    branch={branch}
                     contextPercent={state.run.contextPercent}
                     contextTokens={
                       state.run.usage.inputTokens + state.run.usage.outputTokens

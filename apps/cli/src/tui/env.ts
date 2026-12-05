@@ -1,4 +1,45 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { ThemeMode } from "@morse/ui/theme";
+
+/**
+ * The current git branch for a directory, or null outside a repository or
+ * on a detached head. Walks up from `cwd` to the nearest `.git` entry and
+ * reads its `HEAD` ref. A worktree `.git` file points at the real git dir.
+ */
+export function currentBranch(cwd: string): string | null {
+  let dir = cwd;
+  for (let depth = 0; depth < 32; depth += 1) {
+    const entry = join(dir, ".git");
+    if (existsSync(entry)) {
+      let gitDir = entry;
+      try {
+        // A `.git` file in a worktree names the real git directory. A
+        // directory throws here and is already the git directory.
+        const text = readFileSync(entry, "utf8").trim();
+        const pointed = /^gitdir:\s*(.+)$/m.exec(text)?.[1];
+        if (pointed !== undefined) {
+          gitDir = pointed.startsWith(".") ? join(dir, pointed) : pointed;
+        }
+      } catch {
+        gitDir = entry;
+      }
+      try {
+        const head = readFileSync(join(gitDir, "HEAD"), "utf8").trim();
+        const ref = /^ref:\s*refs\/heads\/(.+)$/.exec(head)?.[1];
+        if (ref !== undefined) return ref !== "" ? ref : "";
+        // A bare commit hash is a detached head inside a repository.
+        return /^[0-9a-f]{40,64}$/i.test(head) ? "" : null;
+      } catch {
+        return null;
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+  return null;
+}
 
 /** The user's home directory, for shortening paths in the chrome. */
 export function homeDirectory(): string | undefined {

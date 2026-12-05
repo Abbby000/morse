@@ -20,6 +20,7 @@ export {
   type ProgressCellKind,
 } from "./progress-bar";
 export {
+  branchLabel,
   displayPath,
   formatCount,
   formatDuration,
