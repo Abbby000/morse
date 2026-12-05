@@ -6,6 +6,7 @@ import {
   UTF8_BOM,
   describeFsError,
   detectEol,
+  hashBytes,
   looksBinary,
   restoreText,
   stripBom,
@@ -50,6 +51,23 @@ export const editTool: Tool<EditArgs> = {
       };
     }
 
+    if (ctx.worldModel !== undefined) {
+      const receipt = ctx.worldModel.receiptFor(target);
+      if (receipt === undefined) {
+        return {
+          ok: false,
+          error: `${target} has not been read yet in this session. Read it with the read tool before editing, so the edit is checked against the current content.`,
+        };
+      }
+      ctx.worldModel.observeFile(target, hashBytes(bytes));
+      if (ctx.worldModel.isReceiptStale(receipt.id) === true) {
+        return {
+          ok: false,
+          error: `${target} changed since it was last read. Read it again before editing, so no outside change is overwritten.`,
+        };
+      }
+    }
+
     const raw = bytes.toString("utf8");
     const stripped = stripBom(raw);
     const eol = detectEol(stripped.text);
@@ -90,11 +108,16 @@ export const editTool: Tool<EditArgs> = {
       replacedCount += edit.replaceAll === true ? matches : 1;
     }
 
+    const written = restoreText(body, eol, stripped.hadBom);
     try {
-      await ctx.fs.writeFile(target, restoreText(body, eol, stripped.hadBom));
+      await ctx.fs.writeFile(target, written);
     } catch (cause) {
       return { ok: false, error: describeFsError(cause, target) };
     }
+    ctx.worldModel?.observeFile(
+      target,
+      hashBytes(Buffer.from(written, "utf8")),
+    );
 
     const editWord = args.edits.length === 1 ? "edit" : "edits";
     return {

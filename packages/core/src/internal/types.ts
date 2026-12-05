@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { CapabilityRegistry } from "../capabilities";
+import type { WorldModel } from "../ontology";
 import type { SandboxPolicy } from "../sandbox";
 import type { Skill } from "../skills";
 import type { ApprovalGate } from "../ports/approval";
@@ -64,6 +65,8 @@ export type ToolContext = {
   capabilities?: CapabilityRegistry;
   /** Optional sandbox policy for file and process access. */
   sandbox?: SandboxPolicy;
+  /** Session world model; when present, edits require a fresh read receipt. */
+  worldModel?: WorldModel;
 };
 
 /** The capabilities `createAgent` requires. The host supplies all of them. */
@@ -88,6 +91,8 @@ export type Deps = {
   capabilities?: CapabilityRegistry;
   /** Optional sandbox policy applied to tools and the process runner. */
   sandbox?: SandboxPolicy;
+  /** Optional world model; when present, edits require a fresh read receipt. */
+  worldModel?: WorldModel;
   /** Builds the system instructions for a shell. */
   instructions: (shell: ShellKind) => string;
   /** Optional durable checkpoint store. */

@@ -1,5 +1,12 @@
-export const UTF8_BOM = "\uFEFF";
+import { createHash } from "node:crypto";
+
+export const UTF8_BOM = "﻿";
 export const BINARY_PROBE_BYTES = 8192;
+
+/** Stable content hash used to tell a fresh read receipt from a stale one. */
+export function hashBytes(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
 
 /** CRLF wins only when it is the dominant line ending; otherwise the file is LF. */
 export function detectEol(text: string): "\r\n" | "\n" {

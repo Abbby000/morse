@@ -4,6 +4,7 @@ import { resolveInside } from "./paths";
 import {
   BINARY_PROBE_BYTES,
   describeFsError,
+  hashBytes,
   looksBinary,
   stripBom,
 } from "./textfile";
@@ -41,6 +42,8 @@ export const readTool: Tool<ReadArgs> = {
         error: `${target} looks binary: a NUL byte appears in the first ${BINARY_PROBE_BYTES} bytes. This tool only reads text.`,
       };
     }
+
+    ctx.worldModel?.recordRead(target, hashBytes(bytes));
 
     const text = stripBom(bytes.toString("utf8")).text;
 

@@ -225,6 +225,7 @@ export function createAgent(config: AgentConfig): Agent {
       runner: deps.shell,
       capabilities: deps.capabilities,
       sandbox: deps.sandbox,
+      worldModel: deps.worldModel,
     };
     return runToolIn(deps.tools, call.name, call.args, context);
   }
