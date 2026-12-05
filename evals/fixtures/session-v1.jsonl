@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","method":"session.create","params":{"cwd":"/demo"},"id":1}
+{"jsonrpc":"2.0","method":"turn.submit","params":{"text":"hello"},"id":2}
+{"jsonrpc":"2.0","method":"approval.respond","params":{"id":"a1","allow":true},"id":3}
+{"jsonrpc":"2.0","method":"ledger.get","params":{"since":0},"id":4}
