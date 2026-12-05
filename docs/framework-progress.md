@@ -17,27 +17,26 @@ Living handoff for the Session and Execution protocols and the thin client. Last
 - `56471f6` B-01 Session Protocol interface.
 - `1dcbf2a` B-02 Execution Protocol interface.
 - `d686db5` B-03 boundary schema validation.
+- `ed2842d` B-04 version handshake and negotiation.
+- `dc53893` B-05 protocol standards ADR and this handoff document.
+- `c8d34b8` B-06 golden transcripts.
 
-All three passed the full pre-commit hook suite. `main` is the working branch as requested by the owner.
+Every commit passed the full pre-commit hook suite. `main` is the working branch as requested by the owner.
 
 ## What is not done yet
 
 In dependency order. All slice specs are under `.agents/work/slices/`.
 
-1. B-04 version handshake. Compare `protocolVersion` with SemVer rules and refuse incompatible peers.
-2. B-05 close the ADR. Either verify MCP and LSP against official specs for a chosen version, or record them as deliberately not adopted with reasons.
-3. B-04 version handshake. Compare `protocolVersion` with SemVer rules and refuse incompatible peers.
-4. B-05 close the ADR. Either verify MCP and LSP against official specs for a chosen version, or record them as deliberately not adopted with reasons.
-5. B-06 contract tests and golden transcripts. Pin the envelope so a field rename fails a test.
-6. B-07 fake surface harness. A transport-agnostic fake that speaks only the Session Protocol.
-7. B-08 benchmark harness first, with pseudo-terminal, scripted provider and measured baseline. The memory source `/proc/<pid>/status` needs a Windows adaptation on this machine.
-8. B-09 to B-14 CLI launcher, kernel process, local socket backend, thin TUI client, memory budgets, and terminal cleanup and remote auth plan.
-9. WS-C thin ontology follows WS-B. Core and code-workspace packs, constraint engine feeding the policy gate, claims and evidence, ledger-derived report.
-10. WS-D efficiency, WS-E trust and context, WS-F plan only for S3 to S8.
+1. B-05 ADR follow-up. MCP and LSP are marked UNVERIFIED. Either verify them against official specifications for a chosen version, or record them as deliberately not adopted with reasons.
+2. B-07 fake surface harness. A transport-agnostic fake that speaks only the Session Protocol.
+3. B-08 benchmark harness first, with pseudo-terminal, scripted provider and measured baseline. The memory source `/proc/<pid>/status` needs a Windows adaptation on this machine.
+4. B-09 to B-14 CLI launcher, kernel process, local socket backend, thin TUI client, memory budgets, and terminal cleanup and remote auth plan.
+5. WS-C thin ontology follows WS-B. Core and code-workspace packs, constraint engine feeding the policy gate, claims and evidence, ledger-derived report.
+6. WS-D efficiency, WS-E trust and context, WS-F plan only for S3 to S8.
 
 ## How to resume
 
-- Branch `refactor/stack-grounding`. Never work on `main`.
+- Branch `main`, as requested by the owner. `refactor/framework` is a stale pointer at `1dcbf2a`.
 - Read `.agents/work/state.md` first, then `log.md`, `verify.md`, `HANDOFF.md`, `requirements.md`, `backlog.md` and the relevant slice spec.
 - Run `bun run scripts/verify-stack.ts` at session start and before every commit.
 - Other agents have been editing `packages/ui/src/` and `apps/cli/src/tui/`. Use path-specific commits so their work is not included. Check `git status` and `git log` before committing.
@@ -53,6 +52,8 @@ In dependency order. All slice specs are under `.agents/work/slices/`.
 
 ## Evidence
 
+- `bun test packages/core/src/protocols` -> 20 pass, 0 fail, 56 assertions.
+- `bun test evals/golden-transcripts.test.ts` -> 3 pass, 0 fail, 11 assertions.
 - `bun test packages/core/src/protocols/session.test.ts` -> 4 pass, 0 fail, 32 assertions.
 - `bun test packages/core/src/protocols/execution.test.ts` -> 5 pass, 0 fail, 9 assertions.
 - `bun run check` -> no type errors across 325 files, then `check:scripts` passes.
