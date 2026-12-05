@@ -203,4 +203,10 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `packages/ui/src/todo.ts` holds the pure model: a show-done filter, empty-state messages that count done and cancelled items, and a height clamped to ten rows and fifteen percent of the view.
 - `TodoPane` draws one icon row per visible item with per-status colors. No core todo events exist yet, so the pane is not wired into the shell. It is ready for that feed.
 - Three of the four status icons are font fallbacks because the bundled Geist Mono lacks the square, check, and ballot glyphs. The circle, triangle, root sign, and multiplication sign pass `bun scripts/check-font.ts` with every glyph present.
-- Evidence: focused `bun test packages/ui/src/todo.test.ts apps/cli/src/tui/components/todo-pane.test.tsx` -> 5 pass, 0 fail.
+- Evidence: focused `bun test packages/ui/src/todo.test.ts apps/cli/src/tui/components/todo-pane.test.tsx` -> 5 pass, 0 fail. Commit `6103a03` with all 8 lefhook gates green, 907 pass.
+
+## Credit bar slice
+
+- `packages/ui/src/credit-bar.ts` holds pure builders: the bar text with its success, warning, and danger bands at 80 and 100 percent, and the usage warning with period labels, floored remaining percent, a critical flag above 95, and prepaid credit and pay-as-you-go takeover at full usage.
+- No live caller yet. The prompt has no usage feed to draw from, so the builders wait for that data the same way the todo pane waits for its feed.
+- Evidence: focused `bun test packages/ui/src/credit-bar.test.ts` -> 6 pass, 0 fail.

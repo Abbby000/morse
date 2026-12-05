@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./css": "./src/css.ts",
     "./context-bar": "./src/context-bar.ts",
+    "./credit-bar": "./src/credit-bar.ts",
     "./format": "./src/format.ts",
     "./glyphs": "./src/glyphs.ts",
     "./progress-bar": "./src/progress-bar.ts",

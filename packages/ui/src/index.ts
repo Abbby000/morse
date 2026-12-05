@@ -27,6 +27,15 @@ export {
   type TodoStatus,
 } from "./todo";
 export {
+  creditBarBand,
+  creditBarText,
+  usageWarning,
+  type CreditBand,
+  type UsagePeriod,
+  type UsageWarning,
+  type UsageWarningInput,
+} from "./credit-bar";
+export {
   branchLabel,
   displayPath,
   formatCount,
