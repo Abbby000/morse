@@ -20,6 +20,13 @@ export {
   type ProgressCellKind,
 } from "./progress-bar";
 export {
+  todoEmptyMessage,
+  todoPaneHeight,
+  visibleTodos,
+  type TodoItem,
+  type TodoStatus,
+} from "./todo";
+export {
   branchLabel,
   displayPath,
   formatCount,

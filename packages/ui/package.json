@@ -12,6 +12,7 @@
     "./text": "./src/text.ts",
     "./theme": "./src/theme.ts",
     "./tones": "./src/tones.ts",
+    "./todo": "./src/todo.ts",
     "./tools": "./src/tools/index.ts",
     "./markdown": "./src/markdown.ts"
   },

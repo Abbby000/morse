@@ -196,4 +196,11 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 
 - `shortcutsBarText` in `chrome.tsx` formats each hint segment as `keys:label` with no space after the colon and joins segments with two spaces, a bar, and two spaces. Painting stops at the first segment that would overflow the row. Segments without a known key prefix pass through unchanged.
 - The header hint line draws the formatted bar instead of the raw joined string. The underlying hint state strings are unchanged.
-- Evidence: focused `bun test apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/layout-alignment.test.tsx` -> 19 pass, 0 fail.
+- Evidence: focused `bun test apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/layout-alignment.test.tsx` -> 19 pass, 0 fail. Commit `9ae26a0` with all 8 lefhook gates green, 896 pass.
+
+## Todo pane slice
+
+- `packages/ui/src/todo.ts` holds the pure model: a show-done filter, empty-state messages that count done and cancelled items, and a height clamped to ten rows and fifteen percent of the view.
+- `TodoPane` draws one icon row per visible item with per-status colors. No core todo events exist yet, so the pane is not wired into the shell. It is ready for that feed.
+- Three of the four status icons are font fallbacks because the bundled Geist Mono lacks the square, check, and ballot glyphs. The circle, triangle, root sign, and multiplication sign pass `bun scripts/check-font.ts` with every glyph present.
+- Evidence: focused `bun test packages/ui/src/todo.test.ts apps/cli/src/tui/components/todo-pane.test.tsx` -> 5 pass, 0 fail.
