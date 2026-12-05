@@ -1,11 +1,34 @@
 ---
 name: commit-messages
-description: Rules for writing git commit messages in this repo. Use when staging, committing, amending, or drafting commit text.
+description: Rules for writing git commit messages in this repo and pushing them. Use when staging, committing, pushing, amending, or drafting commit text.
 ---
 
 # Commit messages
 
 Write commit messages in simple, understandable English. Say what changed in plain words a new contributor would get on the first read. Do not use slice codes, requirement tags or other internal shorthand in the subject or body (no `A-04:`, no `[REQ-001]`) — describe the change itself. The same plain-English rule applies to push and pull request messages.
+
+## Simple form
+
+Copy this shape. One subject line, one blank line, then a short body. Stop there.
+
+```text
+Subject in plain words that names the change
+
+Why this shape, in one or two short sentences.
+Any constraint a reviewer must know, in one short sentence.
+```
+
+- The subject reads well alone in `git log --oneline`.
+- The body says why, not what the diff already shows.
+- Two to four body sentences is enough for most commits. Use one paragraph per idea.
+- No file lists, no counts, no slice codes, no test tallies unless a gap matters.
+
+Before you commit, check the message against this list:
+
+- Could a new contributor say what changed after one read of the subject?
+- Does the body explain the reason without repeating the diff?
+- Would the message still make sense in six months with no other context?
+- Is there any tag, count, or file list? Remove it.
 
 ## Subject
 
@@ -19,6 +42,14 @@ Write commit messages in simple, understandable English. Say what changed in pla
 - Add a body when the reason, constraint, or tradeoff is not obvious from the subject.
 - Explain what changed for users or maintainers, and why the change took this shape.
 - Mention verification only when it matters to the change, such as a manual check or a known gap.
+
+## Commit and push together
+
+- When you commit in this repo, push in the same turn to `origin main`. Finished work never stays only on local `main`.
+- Fetch first. If `main` is behind, rebase onto `origin/main`, resolve conflicts, then push.
+- Push only after the pre-commit gates pass. If a gate fails, fix it, or leave the work uncommitted and say why.
+- Never force-push `main`.
+- Skip the push only when the user explicitly asked for commit only, or asked not to push.
 
 ## Split large changes
 
@@ -48,11 +79,21 @@ Bad:
 - `Update code`
 - `Fix bugs and misc stuff`
 
+Bad, cluttered:
+
+```text
+A-04 [REQ-001] huge refactor stuff (50 files, 300 tests pass)
+Changed file_a.ts, file_b.ts, file_c.ts and lots more.
+Also fixed some bugs and cleaned up everything.
+```
+
 Good:
 
 - `Add Codex and OpenCode models to composer catalog`
 - `Stream OpenCode prompt turns through event SSE`
 - `Keep Codex selection when connect key is chosen`
+- `Bound shell commands with a timeout and kill the whole tree`
+- `Restructure the repo layout and add the world model projection`
 
 Good with body:
 
