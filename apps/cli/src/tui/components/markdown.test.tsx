@@ -93,7 +93,6 @@ describe("markdown rendering", () => {
           text={"# Heading\n\nFirst paragraph\n\n- alpha\n- beta"}
           streaming
         />,
-        { columns: 100 },
       ),
     );
     const rows = out
