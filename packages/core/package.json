@@ -12,6 +12,7 @@
     "./model-selection": "./src/internal/model-selection.ts",
     "./ontology": "./src/ontology/index.ts",
     "./ports": "./src/ports/index.ts",
+    "./protocols": "./src/protocols/index.ts",
     "./providers": "./src/providers/index.ts",
     "./verify": "./src/verify/index.ts",
     "./prompt": "./src/prompt/index.ts",
