@@ -6,12 +6,26 @@ import { shellInvocation } from "./platform";
 
 const MAX_OUTPUT_CHARS = 100000;
 
+/** Commands are stopped after this long unless a policy or limit says otherwise. */
+export const DEFAULT_COMMAND_TIMEOUT_MS = 300_000;
+
+export type CommandRunnerLimits = {
+  /** Per-run timeout override in ms; 0 means no timeout. A sandbox policy limit still wins. */
+  timeoutMs?: number;
+  /** Output cap in bytes for every run from this runner. */
+  maxOutputBytes?: number;
+};
+
 /**
  * Spawns the platform shell and captures combined output. A sandbox policy
- * adds command grants, a time limit, and an output limit. The default keeps
- * the original unrestricted behavior.
+ * adds command grants, a time limit, and an output limit. Either way a run
+ * is bounded: a timeout (by default five minutes) and an output cap always
+ * apply, and stopping a run kills the whole process tree.
  */
-export function spawnCommandRunner(policy?: SandboxPolicy): CommandRunner {
+export function spawnCommandRunner(
+  policy?: SandboxPolicy,
+  limits?: CommandRunnerLimits,
+): CommandRunner {
   return {
     run(command, options) {
       const effective = options.policy ?? policy;
@@ -25,7 +39,7 @@ export function spawnCommandRunner(policy?: SandboxPolicy): CommandRunner {
         }
       }
       const { file, args } = shellInvocation(options.shell, command);
-      return runCommand(file, args, options, effective);
+      return runCommand(file, args, options, effective, limits);
     },
   };
 }
@@ -38,6 +52,7 @@ function runCommand(
     signal?: AbortSignal;
   },
   policy?: SandboxPolicy,
+  limits?: CommandRunnerLimits,
 ): Promise<ToolResult> {
   return new Promise((settle, reject) => {
     let child: ChildProcess;
@@ -45,6 +60,7 @@ function runCommand(
       child = spawn(file, shellArgs, {
         cwd: options.cwd,
         windowsHide: true,
+        detached: process.platform !== "win32",
         stdio: ["ignore", "pipe", "pipe"],
       });
     } catch (cause) {
@@ -56,9 +72,11 @@ function runCommand(
     }
 
     const maxOutput =
-      policy !== undefined && policy.maxOutputBytes > 0
-        ? policy.maxOutputBytes
-        : MAX_OUTPUT_CHARS;
+      limits?.maxOutputBytes !== undefined
+        ? limits.maxOutputBytes
+        : policy !== undefined && policy.maxOutputBytes > 0
+          ? policy.maxOutputBytes
+          : MAX_OUTPUT_CHARS;
     const chunks: Buffer[] = [];
     let bytes = 0;
     let truncated = false;
@@ -87,9 +105,22 @@ function runCommand(
         killer.on("error", () => undefined);
         return;
       }
-      child.kill("SIGTERM");
+      const killGroup = (signal: NodeJS.Signals): void => {
+        if (child.pid !== undefined) {
+          try {
+            process.kill(-child.pid, signal);
+            return;
+          } catch {
+            // The group is gone or unsupported; fall through to the child.
+          }
+        }
+        child.kill(signal);
+      };
+      killGroup("SIGTERM");
       setTimeout(() => {
-        if (!settled) child.kill("SIGKILL");
+        if (child.exitCode === null && child.signalCode === null) {
+          killGroup("SIGKILL");
+        }
       }, 2000).unref();
     };
 
@@ -100,7 +131,10 @@ function runCommand(
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
-    const timeoutMs = policy?.maxCommandMs ?? 0;
+    const timeoutMs =
+      policy !== undefined && policy.maxCommandMs > 0
+        ? policy.maxCommandMs
+        : (limits?.timeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS);
     let timer: ReturnType<typeof setTimeout> | null = null;
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
@@ -138,7 +172,8 @@ function runCommand(
       }
       const output = Buffer.concat(chunks).toString("utf8");
       const limitLabel =
-        policy !== undefined && policy.maxOutputBytes > 0
+        limits?.maxOutputBytes !== undefined ||
+        (policy !== undefined && policy.maxOutputBytes > 0)
           ? `${maxOutput} bytes`
           : `${MAX_OUTPUT_CHARS} characters`;
       settle({
