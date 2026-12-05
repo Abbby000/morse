@@ -40,6 +40,10 @@ export const GLYPH = Object.freeze({
   toolDot: "●",
   /** A quiet inline separator. */
   separator: "·",
+  /** An unordered list marker, grok pretty mode. */
+  bullet: "•",
+  /** A blockquote bar, grok pretty mode replaces `>` with this. */
+  quoteBar: "│",
   /** A truncated tail. */
   ellipsis: "…",
 } as const);
@@ -59,6 +63,8 @@ export const GLYPHS: readonly GlyphSpec[] = Object.freeze([
   { glyph: GLYPH.block, code: 0x2588, usage: "user bubble bar" },
   { glyph: GLYPH.toolDot, code: 0x25cf, usage: "tool call heading marker" },
   { glyph: GLYPH.separator, code: 0x00b7, usage: "inline separator" },
+  { glyph: GLYPH.bullet, code: 0x2022, usage: "list bullet" },
+  { glyph: GLYPH.quoteBar, code: 0x2502, usage: "blockquote bar" },
   { glyph: GLYPH.ellipsis, code: 0x2026, usage: "truncation" },
   { glyph: "╗", code: 0x2557, usage: "header wordmark" },
   { glyph: "╔", code: 0x2554, usage: "header wordmark" },

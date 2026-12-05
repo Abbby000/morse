@@ -83,7 +83,7 @@ describe("markdown rendering", () => {
     expect(rows[1]?.trim()).toBe("");
     expect(rows[2]).toBe("First paragraph");
     expect(rows[3]?.trim()).toBe("");
-    expect(rows[4]).toBe(`${GLYPH.separator} alpha`);
+    expect(rows[4]).toBe(`${GLYPH.bullet} alpha`);
   });
 
   test("streaming keeps one blank row between blocks", () => {
@@ -102,8 +102,8 @@ describe("markdown rendering", () => {
     expect(rows[1]?.trim()).toBe("");
     expect(rows[2]).toBe("First paragraph");
     expect(rows[3]?.trim()).toBe("");
-    expect(rows[4]).toBe(`${GLYPH.separator} alpha`);
-    expect(rows[5]).toBe(`${GLYPH.separator} beta`);
+    expect(rows[4]).toBe(`${GLYPH.bullet} alpha`);
+    expect(rows[5]).toBe(`${GLYPH.bullet} beta`);
   });
 
   test("streaming lines do not print raw block markers", () => {
@@ -112,10 +112,23 @@ describe("markdown rendering", () => {
       { columns: 100 },
     );
     expect(out).toContain("Title");
-    expect(out).toContain(`${GLYPH.separator} alpha`);
+    expect(out).toContain(`${GLYPH.bullet} alpha`);
     expect(out).toContain("2. beta");
     expect(out).not.toContain("# Title");
     expect(out).not.toContain("- alpha");
+  });
+
+  test("a blockquote draws the grok bar instead of the angle bracket", () => {
+    expect(plain(render("> quoted words"))).toContain(
+      `${GLYPH.quoteBar} quoted words`,
+    );
+    expect(plain(render("> quoted words"))).not.toContain("> quoted");
+    const streamed = plain(
+      renderToString(<Markdown text="> quoted words" streaming />, {
+        columns: 100,
+      }),
+    );
+    expect(streamed).toContain(`${GLYPH.quoteBar} quoted words`);
   });
 
   test("streaming keeps inline code text without raw backticks", () => {

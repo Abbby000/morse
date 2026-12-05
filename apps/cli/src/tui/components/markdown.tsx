@@ -187,7 +187,7 @@ function classifyStreamLine(
   const unordered = /^ {0,3}[-*+][ \t]+(.*)$/.exec(line);
   if (unordered !== null) {
     const contentSpans = streamingSpans(unordered[1] ?? "");
-    const spans: Span[] = [{ text: `${GLYPH.separator} ` }];
+    const spans: Span[] = [{ text: `${GLYPH.bullet} ` }];
     for (const span of contentSpans) {
       spans.push(span);
     }
@@ -205,11 +205,18 @@ function classifyStreamLine(
   }
   const quote = /^ {0,3}>[ \t]?(.*)$/.exec(line);
   if (quote !== null) {
-    return { spans: streamingSpans(quote[1] ?? ""), heading: false };
+    return {
+      spans: [
+        { text: `${GLYPH.quoteBar} ` },
+        ...streamingSpans(quote[1] ?? ""),
+      ],
+      heading: false,
+    };
   }
   if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) {
+    void columns;
     return {
-      spans: [{ text: GLYPH.rule.repeat(Math.max(1, columns)) }],
+      spans: [{ text: GLYPH.rule.repeat(3) }],
       heading: false,
     };
   }
@@ -286,7 +293,7 @@ function BlockView({ block }: { block: MarkdownBlock }): ReactNode {
           {block.items.map((item, index) => (
             <Text key={index} color={theme.color.text.hex}>
               <Text color={theme.color.textFaint.hex}>
-                {block.ordered ? `${start + index}.` : GLYPH.separator}
+                {block.ordered ? `${start + index}.` : GLYPH.bullet}
               </Text>{" "}
               <SpanText spans={item} />
             </Text>
@@ -296,20 +303,19 @@ function BlockView({ block }: { block: MarkdownBlock }): ReactNode {
     }
     case "quote":
       return (
-        <Box flexDirection="column" paddingLeft={2}>
+        <Box flexDirection="column">
           {block.lines.map((line, index) => (
             <Text key={index} color={theme.color.textMuted.hex} italic>
+              <Text color={theme.color.textFaint.hex}>
+                {`${GLYPH.quoteBar} `}
+              </Text>
               <SpanText spans={line} />
             </Text>
           ))}
         </Box>
       );
     case "rule":
-      return (
-        <Text color={theme.color.border.hex}>
-          {GLYPH.rule.repeat(Math.max(1, columns))}
-        </Text>
-      );
+      return <Text color={theme.color.border.hex}>{GLYPH.rule.repeat(3)}</Text>;
     case "table":
       return <TableView block={block} />;
     default: {
