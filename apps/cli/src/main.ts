@@ -29,6 +29,7 @@ import { repl } from "./repl";
 import { render, setReasoningVisible } from "./render";
 import { setTheme } from "./format";
 import { createRecorder, replayFile, type Recorder } from "./record";
+import { createHeadlessEmitter } from "./headless";
 import { createApprover } from "./approve";
 import { startCliHotReload } from "./hot";
 import {
@@ -179,6 +180,7 @@ if (options.dryRun) {
         session: options.session ?? null,
         maxTurns: options.maxTurns ?? null,
         promptFile: options.promptFile ?? null,
+        outputFormat: options.outputFormat ?? null,
       },
       null,
       2,
@@ -368,12 +370,21 @@ if (canUseTui) {
   const agent = buildAgent(approve).agent;
 
   if (options.task) {
-    const onEvent = recorder
-      ? (event: AgentEvent) => {
-          emit(event);
-          recorder(event);
-        }
-      : emit;
+    const headless = options.outputFormat
+      ? createHeadlessEmitter(options.outputFormat, {
+          stdout: (text) => {
+            process.stdout.write(text);
+          },
+          stderr: (text) => {
+            process.stderr.write(text);
+          },
+        })
+      : null;
+    const onEvent = (event: AgentEvent): void => {
+      if (headless) headless.handle(event);
+      else emit(event);
+      recorder?.(event);
+    };
     const controller = new AbortController();
     let interruption: number | undefined;
     const onSigint = (): void => {
@@ -391,15 +402,17 @@ if (canUseTui) {
         onEvent,
         signal: controller.signal,
       });
+      headless?.finish(result.stopReason);
       process.exitCode =
         interruption ?? (result.stopReason === "end_turn" ? 0 : 1);
     } catch (error) {
       if (interruption !== undefined) {
         process.exitCode = interruption;
+      } else if (headless) {
+        headless.fail(errorMessage(error));
+        process.exitCode = 1;
       } else {
-        process.stderr.write(
-          `error: ${error instanceof Error ? error.message : String(error)}\n`,
-        );
+        process.stderr.write(`error: ${errorMessage(error)}\n`);
         process.exitCode = 1;
       }
     } finally {

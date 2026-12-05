@@ -25,6 +25,7 @@ export function usageText(): string {
     "  --prompt-file <file>   Read the task from a file.",
     "  --dry-run             Print the resolved options and exit.",
     "  --quiet               Suppress nonessential status lines.",
+    "  --output-format <fmt> One-shot output: plain streams the answer, json prints one object.",
     "  --doctor, -d          Check auth and setup, then exit.",
     "  --no-alt-screen       Keep the TUI in terminal scrollback.",
     "  --help, -h            Print this help and exit.",

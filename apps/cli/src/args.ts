@@ -22,6 +22,7 @@ export type Options = {
   session?: string;
   promptFile?: string;
   dryRun: boolean;
+  outputFormat?: "plain" | "json";
   listTools: boolean;
   printModel: boolean;
   quiet: boolean;
@@ -52,6 +53,7 @@ export function parseArgs(argv: readonly string[]): Options {
     session: undefined,
     promptFile: undefined,
     dryRun: false,
+    outputFormat: undefined,
     listTools: false,
     printModel: false,
     quiet: false,
@@ -65,6 +67,13 @@ export function parseArgs(argv: readonly string[]): Options {
       return;
     }
     options.maxTurns = turns;
+  };
+  const setOutputFormat = (value: string): void => {
+    if (value === "plain" || value === "json") {
+      options.outputFormat = value;
+    } else {
+      options.errors.push("--output-format expects plain or json");
+    }
   };
   const setTheme = (value: string): void => {
     if (value === "dark" || value === "light" || value === "auto") {
@@ -84,6 +93,7 @@ export function parseArgs(argv: readonly string[]): Options {
     ["--cwd", (value) => (options.cwd = value)],
     ["--max-turns", setMaxTurns],
     ["--theme", setTheme],
+    ["--output-format", setOutputFormat],
   ]);
   const boolFlags = new Map<string, () => void>([
     ["--models", () => (options.showModels = true)],

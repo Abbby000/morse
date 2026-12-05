@@ -42,6 +42,7 @@ test("parseArgs reads flags, values, and the task", () => {
     session: undefined,
     promptFile: undefined,
     dryRun: false,
+    outputFormat: undefined,
     listTools: false,
     printModel: false,
     quiet: false,
@@ -215,6 +216,14 @@ test("boolean short flags combine", () => {
   const options = parseArgs(["-yr"]);
   expect(options.yes).toBe(true);
   expect(options.reasoning).toBe(true);
+});
+
+test("--output-format accepts plain and json only", () => {
+  expect(parseArgs(["--output-format", "plain"]).outputFormat).toBe("plain");
+  expect(parseArgs(["--output-format=json"]).outputFormat).toBe("json");
+  expect(parseArgs(["--output-format=yaml"]).errors).toEqual([
+    "--output-format expects plain or json",
+  ]);
 });
 
 test("a lone dash is task text, not a flag", () => {

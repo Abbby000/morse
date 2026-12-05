@@ -73,6 +73,7 @@ test("usage lists every supported flag and the interactive commands", () => {
     "--list-tools",
     "--print-model",
     "--quiet",
+    "--output-format",
   ]) {
     expect(text).toContain(flag);
   }
