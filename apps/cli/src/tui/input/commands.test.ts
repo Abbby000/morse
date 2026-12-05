@@ -58,6 +58,24 @@ test("/provider passes a connect subcommand to the canonical command", () => {
   ]);
 });
 
+test("/compact reports context use and says compaction is automatic", () => {
+  const text = lastSystemText(applyCommand(base(), "/compact"));
+  expect(text).toContain("ctx 42%");
+  expect(text).toContain("compacts automatically");
+});
+
+test("/resume without a file shows usage and emits no effect", () => {
+  const result = applyCommand(base(), "/resume");
+  expect(lastSystemText(result)).toBe("usage: /resume <file.jsonl>");
+  expect(result?.effects).toEqual([]);
+});
+
+test("/resume with a file emits a resume effect", () => {
+  expect(applyCommand(base(), "/resume session.jsonl")?.effects).toEqual([
+    { kind: "resume", file: "session.jsonl" },
+  ]);
+});
+
 test("COMMAND_HINT lists every alias and targeted help resolves them", () => {
   for (const alias of [
     "/quit",

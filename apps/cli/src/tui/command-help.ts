@@ -109,6 +109,18 @@ export const COMMANDS: readonly CommandInfo[] = [
     summary: "show keyboard shortcuts",
     subcommands: null,
   },
+  {
+    name: "/compact",
+    usage: "/compact",
+    summary: "show context use; compaction runs automatically",
+    subcommands: null,
+  },
+  {
+    name: "/resume",
+    usage: "/resume <file.jsonl>",
+    summary: "continue a recorded session",
+    subcommands: null,
+  },
 ];
 
 export function subcommands(parent: SlashParent): readonly SlashOption[] {

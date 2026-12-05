@@ -117,3 +117,13 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `bun scripts/check-font.ts` → `Every glyph the renderer draws is present`, `FONT_EXIT=0` (was 9 missing, exit 1).
 - Focused `bun test packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx apps/cli/src/tui/tui.test.tsx` → 63 pass, 0 fail.
 - Full `bun test` → 816 pass, 0 fail across 117 files, `TEST_EXIT=0`; `bun run check` → no type errors in 325 files, `CHECK_EXIT=0`; `bun run docs:check` → generated files ok, 3 pass, `DOCS_EXIT=0`.
+
+## Slash commands `/compact` and `/resume` slice evidence (IF-05)
+
+- Root cause: tracker row only said "not in command catalog"; a prior stash added catalog entries without wiring, which would have advertised commands that answer "unknown command". Rejected that as a stub.
+- `/resume <file>` now emits a `resume` effect; `use-effects.ts` reads the recording with `readRecording` and calls `agent.resume(recording.items)`, reporting the item count and any dropped calls or unknown types, matching the REPL's behavior. No file shows usage instead of a broken effect.
+- `/compact` reports `statusView(state, "context")` plus the fact that compaction is automatic at the model limit. The kernel has no manual compact API, so the command is honest rather than a silent no-op.
+- `scripts/verify-interface.ts` had hardcoded the old spinner and prompt glyphs; it now imports `GLYPH` and `SPINNER_FRAMES`, so the gate tracks the renderer instead of stale characters. Interface score 10/10, `IFACE_EXIT=0` (was 7/10 after the font slice until this fix).
+- `input.test.ts` filtered `/co` expecting one match; with `/compact` added it matches two. Updated the prefix to `/conn`, preserving the single-match arrow-key assertion.
+- `commands.test.ts`: 3 new tests (compact report, resume usage, resume effect). Focused run 10 pass, 0 fail.
+- Full `bun test` → 842 pass, 0 fail across 122 files, `TEST_EXIT=0`; `bun run check` → no type errors in 332 files; `bun run docs:check` → generated files ok, 3 pass.

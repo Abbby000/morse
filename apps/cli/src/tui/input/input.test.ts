@@ -239,12 +239,13 @@ describe("input core", () => {
     state = press(state, "", { upArrow: true });
     expect(state.slash?.selected).toBe(0);
 
-    state = typeText(state, "co");
+    state = typeText(state, "conn");
     expect(state.slash?.selected).toBe(0);
     state = press(state, "", { downArrow: true });
     expect(state.slash?.selected).toBe(0);
 
     state = typeText(state, "zz");
+    expect(state.slash).toBe(null);
     expect(state.slash).toBe(null);
     expect(typeText(typeText(base(), "/he"), " ").slash).toBe(null);
   });

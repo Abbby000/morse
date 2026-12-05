@@ -4,6 +4,7 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ApprovalCoordinator } from "../approval";
 import { takeEffects } from "../effects";
 import { selectComposerModel } from "../../model-selection";
+import { readRecording } from "../../resume";
 import { statusLine } from "../state";
 import type { AppState, Effect } from "../types";
 import type { InkTuiOptions } from "./bootstrap";
@@ -72,6 +73,37 @@ export function useEffects(input: Input): void {
           case "connectCommand":
             void runConnectCommand(effect.text);
             break;
+          case "resume":
+            void readRecording(effect.file).then(
+              (recording) => {
+                options.agent.resume(recording.items);
+                const notes: string[] = [];
+                if (recording.droppedCalls > 0) {
+                  notes.push(
+                    `${recording.droppedCalls} unfinished tool call dropped`,
+                  );
+                }
+                if (recording.unknownTypes.length > 0) {
+                  notes.push(`ignored ${recording.unknownTypes.join(", ")}`);
+                }
+                const suffix =
+                  notes.length > 0 ? ` · ${notes.join(" · ")}` : "";
+                setState((current) =>
+                  statusLine(
+                    current,
+                    `resumed ${recording.items.length} items from ${effect.file}${suffix}`,
+                  ),
+                );
+              },
+              (cause: unknown) =>
+                setState((current) =>
+                  statusLine(
+                    current,
+                    cause instanceof Error ? cause.message : String(cause),
+                  ),
+                ),
+            );
+            break;
           case "connectAddKey": {
             const bridge = options.connect;
             if (bridge === undefined) {
@@ -130,6 +162,7 @@ export function useEffects(input: Input): void {
       reloadAgent,
       run,
       runConnectCommand,
+      setState,
     ],
   );
 

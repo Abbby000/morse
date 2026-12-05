@@ -149,6 +149,7 @@ export type Effect =
       readonly command: string;
     }
   | { readonly kind: "connectCommand"; readonly text: string }
+  | { readonly kind: "resume"; readonly file: string }
   | {
       readonly kind: "connectAddKey";
       readonly provider: string;

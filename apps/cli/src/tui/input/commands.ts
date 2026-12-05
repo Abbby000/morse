@@ -42,6 +42,16 @@ export function applyCommand(
       return notice(state, helpText(argument), "warn");
     case "/keys":
       return statusLine(state, KEYS_HINT);
+    case "/compact":
+      return statusLine(
+        state,
+        `${statusView(state, "context")} - context compacts automatically at the model limit`,
+      );
+    case "/resume":
+      if (argument === "") {
+        return statusLine(state, "usage: /resume <file.jsonl>");
+      }
+      return withEffect(state, { kind: "resume", file: argument });
     case "/status":
       return statusLine(
         state,

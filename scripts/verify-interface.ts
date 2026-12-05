@@ -6,6 +6,7 @@
  *   bun scripts/verify-interface.ts
  */
 import type { AgentEvent } from "@morse/core";
+import { GLYPH, SPINNER_FRAMES } from "@morse/ui/glyphs";
 import { driveTui } from "../apps/cli/src/tui/verify-tui";
 
 const CWD = process.cwd();
@@ -177,7 +178,7 @@ function checks(screens: Screens): Check[] {
 
   const liveProgress =
     /morsing/.test(running) &&
-    /[✻✽✢✶✳◉◉]/.test(running) &&
+    new RegExp(`[${SPINNER_FRAMES.join("")}${GLYPH.active}]`).test(running) &&
     /\(\d+(?:\.\d+)?[kM]? · \d+(\.\d+)?s\)/.test(running);
 
   const summary =
@@ -199,7 +200,7 @@ function checks(screens: Screens): Check[] {
     !hasBlankRun(screens.completed);
 
   const composer = (screen: string[]): boolean =>
-    screen.some((line) => line.includes("❯"));
+    screen.some((line) => line.includes(GLYPH.prompt));
   const narrowFits =
     narrow.every((line) => line.length <= 60) &&
     composer(narrow) &&
