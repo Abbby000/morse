@@ -57,7 +57,7 @@ const SAMPLE_BLOCKS: readonly NamedTextBlock[] = [
 ];
 
 if (import.meta.main) {
-  const canary = process.env.MORSE_CANARY ?? FALLBACK_CANARY;
+  const canary = process.env["MORSE_CANARY"] ?? FALLBACK_CANARY;
   let hits: SecretCanaryHit[];
   try {
     hits = scanForSecretCanary(canary, SAMPLE_BLOCKS);

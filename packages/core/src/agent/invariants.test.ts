@@ -10,11 +10,23 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nodeFileSystem, spawnCommandRunner } from "@morse/adapters-local";
+import { z } from "zod";
+import {
+  nodeFileSystem,
+  resolveShell,
+  spawnCommandRunner,
+} from "@morse/adapters-local";
 import { checkPath, OPEN_POLICY } from "../sandbox";
+import { createWorldModel } from "../ontology";
+import { constraintPep, type ConstraintPack } from "../ontology/constraints";
+import { scriptedProvider } from "../providers/scripted";
+import { needsApproval } from "./approval";
+import { createAgent } from "./agent";
+import { MorseError } from "./errors";
 import { absolutePath } from "./types";
-import type { ToolContext } from "./types";
-import { runTool } from "../tools/index";
+import type { AccountId, ToolContext } from "./types";
+import { defineTool, runTool, TOOLS, type ToolEntry } from "../tools/index";
+import type { PolicyEnforcementPoint } from "../policy";
 
 /**
  * A-04: path-confinement invariants. Each test tries to escape the workspace
@@ -238,5 +250,411 @@ describe("sandbox policy agreement (REQ-001)", () => {
   test("an inside path still works end to end", async () => {
     const read = await runTool("read", { path: "inside.txt" }, context());
     expect(read.ok).toBe(true);
+  });
+});
+
+function scriptedAgent(
+  script: Parameters<typeof scriptedProvider>[0],
+  config: Omit<Parameters<typeof createAgent>[0], "deps" | "cwd"> & {
+    tools?: readonly ToolEntry[];
+  },
+) {
+  const { tools, ...rest } = config;
+  return createAgent({
+    cwd: root,
+    ...rest,
+    deps: {
+      model: scriptedProvider(script),
+      credentials: {
+        access: async () => ({
+          bearer: "CANARY-SECRET-123",
+          account: "acct" as AccountId,
+        }),
+        invalidate: async () => {},
+      },
+      models: {
+        list: async () => [
+          {
+            slug: "invariants",
+            displayName: "Invariants",
+            contextWindow: 128000,
+            autoCompactTokenLimit: null,
+            baseInstructions: "",
+            reasoningLevels: [],
+            priority: 1,
+            supportedInApi: true,
+          },
+        ],
+      },
+      fs: nodeFileSystem(),
+      shell: spawnCommandRunner(),
+      shellKind: "git-bash",
+      approval: { approve: async () => false },
+      tools: tools ?? TOOLS,
+      instructions: () => "test",
+    },
+  });
+}
+
+describe("invariant 2: edits need a fresh read receipt", () => {
+  test("an edit after an outside change is refused", async () => {
+    const world = createWorldModel();
+    const ctx: ToolContext = { ...context(), worldModel: world };
+    await writeFile(join(root, "receipt.txt"), "alpha\n", "utf8");
+    await runTool("read", { path: "receipt.txt" }, ctx);
+    await writeFile(join(root, "receipt.txt"), "alpha\nother\n", "utf8");
+
+    const result = await runTool(
+      "edit",
+      {
+        path: "receipt.txt",
+        edits: [{ oldString: "alpha", newString: "beta" }],
+      },
+      ctx,
+    );
+    expect(result.ok).toBe(false);
+    expect(await readFile(join(root, "receipt.txt"), "utf8")).toBe(
+      "alpha\nother\n",
+    );
+  });
+});
+
+describe("invariant 3: edit matching is exact", () => {
+  test("zero matches and many matches are both errors", async () => {
+    await writeFile(join(root, "match.txt"), "alpha\nalpha\n", "utf8");
+    const none = await runTool(
+      "edit",
+      {
+        path: "match.txt",
+        edits: [{ oldString: "missing", newString: "x" }],
+      },
+      context(),
+    );
+    expect(none.ok).toBe(false);
+    const many = await runTool(
+      "edit",
+      {
+        path: "match.txt",
+        edits: [{ oldString: "alpha", newString: "x" }],
+      },
+      context(),
+    );
+    expect(many.ok).toBe(false);
+    expect(await readFile(join(root, "match.txt"), "utf8")).toBe(
+      "alpha\nalpha\n",
+    );
+  });
+});
+
+describe("invariant 4: checkpoint before mutation, rollback after failure", () => {
+  test("a failed multi-file write restores the earlier file", async () => {
+    await writeFile(join(root, "keep.txt"), "original\n", "utf8");
+    const base = nodeFileSystem();
+    const ctx: ToolContext = {
+      ...context(),
+      fs: {
+        ...base,
+        writeFile: async (path, content) => {
+          if (path.endsWith("bad.txt")) throw new Error("disk full");
+          return base.writeFile(path, content);
+        },
+      },
+    };
+    const result = await runTool(
+      "write",
+      {
+        files: [
+          { path: "keep.txt", content: "changed\n" },
+          { path: "bad.txt", content: "never\n" },
+        ],
+      },
+      ctx,
+    );
+    expect(result.ok).toBe(false);
+    expect(await readFile(join(root, "keep.txt"), "utf8")).toBe("original\n");
+  });
+});
+
+describe("invariant 5: atomic writes keep bytes exact", () => {
+  test("CRLF survives a write and a failed write leaves no temp behind", async () => {
+    const target = join(root, "atomic.txt");
+    await nodeFileSystem().writeFile(target, "one\r\ntwo\r\n");
+    expect(await readFile(target, "utf8")).toBe("one\r\ntwo\r\n");
+
+    const dirPath = join(root, "atomic-dir");
+    await mkdir(dirPath, { recursive: true });
+    await expect(
+      nodeFileSystem().writeFile(dirPath, "boom\n"),
+    ).rejects.toThrow();
+    expect(await readFile(target, "utf8")).toBe("one\r\ntwo\r\n");
+  });
+});
+
+describe("invariant 6: runs are bounded", () => {
+  test("the token budget stops the run", async () => {
+    const agent = scriptedAgent(
+      [
+        {
+          text: "working",
+          calls: [{ id: "c1", name: "read", args: { path: "nope.txt" } }],
+          usage: { inputTokens: 100, outputTokens: 50 },
+        },
+        { text: "never" },
+      ],
+      { maxTokens: 120 },
+    );
+    const result = await agent.run("go");
+    expect(result.stopReason).toBe("token_limit");
+  });
+
+  test("repeated tool failures stop the run", async () => {
+    const agent = scriptedAgent(
+      [
+        { calls: [{ id: "c1", name: "read", args: { path: "no1.txt" } }] },
+        { calls: [{ id: "c2", name: "read", args: { path: "no2.txt" } }] },
+        { text: "never" },
+      ],
+      { maxRepeatedFailures: 1 },
+    );
+    const result = await agent.run("go");
+    expect(result.stopReason).toBe("failure_limit");
+  });
+});
+
+describe("invariant 7: shell work is bounded and gated", () => {
+  test("destructive commands need approval and long commands time out", async () => {
+    expect(needsApproval("rm -rf dist")).toBe(true);
+    expect(needsApproval("ls")).toBe(false);
+    const shell = resolveShell();
+    const command =
+      shell === "git-bash" ? "sleep 30" : "Start-Sleep -Seconds 30";
+    const result = await spawnCommandRunner(undefined, {
+      timeoutMs: 200,
+    }).run(command, { shell, cwd: root });
+    expect(result.ok).toBe(false);
+    if (!result.ok && "error" in result)
+      expect(result.error).toContain("timed out");
+  });
+});
+
+describe("invariant 8: secrets stay out of the run record", () => {
+  test("the credential never appears in emitted events", async () => {
+    const agent = scriptedAgent([{ text: "done" }], {});
+    const seen: string[] = [];
+    await agent.run("go", {
+      onEvent: (event) => {
+        seen.push(JSON.stringify(event));
+      },
+    });
+    expect(seen.join("\n")).not.toContain("CANARY-SECRET-123");
+  });
+});
+
+describe("invariant 9: cancellation stops in-flight work", () => {
+  test("aborting during a long tool call cancels the run", async () => {
+    const controller = new AbortController();
+    const slow = defineTool({
+      name: "slow",
+      description: "waits until aborted",
+      schema: z.object({}),
+      async execute(_args, ctx) {
+        await new Promise<void>((_resolve, reject) => {
+          ctx.signal.addEventListener(
+            "abort",
+            () => reject(new MorseError("cancelled", "tool aborted")),
+            { once: true },
+          );
+        });
+        return { ok: true, output: "finished" };
+      },
+    });
+    const agent = createAgent({
+      cwd: root,
+      deps: {
+        model: scriptedProvider([
+          { calls: [{ id: "c1", name: "slow", args: {} }] },
+          { text: "never" },
+        ]),
+        credentials: {
+          access: async () => ({
+            bearer: "b",
+            account: "acct" as AccountId,
+          }),
+          invalidate: async () => {},
+        },
+        models: {
+          list: async () => [
+            {
+              slug: "invariants",
+              displayName: "Invariants",
+              contextWindow: 128000,
+              autoCompactTokenLimit: null,
+              baseInstructions: "",
+              reasoningLevels: [],
+              priority: 1,
+              supportedInApi: true,
+            },
+          ],
+        },
+        fs: nodeFileSystem(),
+        shell: spawnCommandRunner(),
+        shellKind: "git-bash",
+        approval: { approve: async () => false },
+        tools: [slow],
+        instructions: () => "test",
+      },
+    });
+    const running = agent.run("go", { signal: controller.signal });
+    await Bun.sleep(50);
+    controller.abort();
+    let caught: unknown;
+    try {
+      await running;
+    } catch (error) {
+      caught = error;
+    }
+    expect((caught as MorseError).kind).toBe("cancelled");
+  });
+});
+
+describe("invariant 10: children are restored on abort", () => {
+  test("aborting a shell run rejects as cancelled", async () => {
+    const controller = new AbortController();
+    const shell = resolveShell();
+    const command =
+      shell === "git-bash" ? "sleep 30" : "Start-Sleep -Seconds 30";
+    const running = spawnCommandRunner().run(command, {
+      shell,
+      cwd: root,
+      signal: controller.signal,
+    });
+    await Bun.sleep(50);
+    controller.abort();
+    let caught: unknown;
+    try {
+      await running;
+    } catch (error) {
+      caught = error;
+    }
+    expect((caught as MorseError).kind).toBe("cancelled");
+  });
+});
+
+describe("invariant 11: completion needs evidence", () => {
+  test("a claim with no evidence stays unverified", async () => {
+    const agent = scriptedAgent([{ text: "all done, trust me" }], {});
+    const result = await agent.run("go", {
+      acceptance: [
+        { id: "goal", type: "file_goal", subject: "inside.txt", tool: "read" },
+      ],
+    });
+    expect(result.verification).not.toBe("verified");
+  });
+});
+
+describe("invariant 12: deleting a test fails the gate", () => {
+  test("this file is listed in the baseline with no more tests than it has", async () => {
+    const manifestPath = join(
+      import.meta.dir,
+      "..",
+      "..",
+      "..",
+      "..",
+      "scripts",
+      "test-integrity-baseline.json",
+    );
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
+      files: Record<string, number>;
+    };
+    const rel = "packages/core/src/agent/invariants.test.ts";
+    const baseline = manifest.files[rel];
+    expect(baseline).toBeTypeOf("number");
+    const source = await readFile(import.meta.path, "utf8");
+    const count =
+      source.replace(/\/\/.*$/gm, "").match(/\btest\(/g)?.length ?? 0;
+    expect(count).toBeGreaterThanOrEqual(baseline ?? 0);
+  });
+});
+
+describe("invariant 13: adapters cross the same policy gate", () => {
+  test("a denying policy stops a built-in tool too", async () => {
+    const denyAll: PolicyEnforcementPoint = {
+      evaluate: (input) => ({
+        actionId: input.action.id,
+        capability: input.action.capability,
+        decision: {
+          allow: false,
+          mode: input.mode,
+          reason: "not trusted",
+        },
+      }),
+    };
+    const ctx: ToolContext = { ...context(), pep: denyAll };
+    const result = await runTool(
+      "write",
+      { files: [{ path: "gated.txt", content: "x\n" }] },
+      ctx,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("denied by policy");
+    expect(existsSync(join(root, "gated.txt"))).toBe(false);
+  });
+
+  test("the same denial sourced from pack constraints, with no hand-written policy", async () => {
+    const allowBase: PolicyEnforcementPoint = {
+      evaluate: (input) => ({
+        actionId: input.action.id,
+        capability: input.action.capability,
+        decision: { allow: true, mode: input.mode, reason: "base allows" },
+      }),
+    };
+    const pack: ConstraintPack = {
+      name: "invariant-test-pack",
+      entityTypes: [
+        {
+          name: "File",
+          description: "test entity",
+          capabilities: ["write"],
+          constraints: [],
+          preconditions: [],
+        },
+      ],
+      constraints: [
+        {
+          name: "checkpoint-first",
+          kind: "requires",
+          policy: "deny",
+          capability: "write",
+          requires: "checkpoint-passed",
+        },
+      ],
+    };
+    const ctx: ToolContext = {
+      ...context(),
+      pep: constraintPep(allowBase, [pack]),
+    };
+    const denied = await runTool(
+      "write",
+      { files: [{ path: "pack-gated.txt", content: "x\n" }] },
+      ctx,
+    );
+    expect(denied.ok).toBe(false);
+    expect(existsSync(join(root, "pack-gated.txt"))).toBe(false);
+
+    const openPack: ConstraintPack = {
+      ...pack,
+      constraints: [],
+    };
+    const ctx2: ToolContext = {
+      ...context(),
+      pep: constraintPep(allowBase, [openPack]),
+    };
+    const allowed = await runTool(
+      "write",
+      { files: [{ path: "pack-open.txt", content: "x\n" }] },
+      ctx2,
+    );
+    expect(allowed.ok).toBe(true);
+    expect(existsSync(join(root, "pack-open.txt"))).toBe(true);
   });
 });

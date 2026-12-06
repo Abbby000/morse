@@ -70,16 +70,16 @@ function licenseType(value: unknown): string | null {
     return trimmed === "" ? null : trimmed;
   }
   if (value !== null && typeof value === "object" && "type" in value) {
-    const type = (value as { type: unknown }).type;
+    const type = value.type;
     return licenseType(type);
   }
   return null;
 }
 
 function normalizeLicense(pkg: Record<string, unknown>): string | null {
-  const fromLicense = licenseType(pkg.license);
+  const fromLicense = licenseType(pkg["license"]);
   if (fromLicense !== null) return fromLicense;
-  const licenses = pkg.licenses;
+  const licenses = pkg["licenses"];
   if (typeof licenses === "string") return licenseType(licenses);
   if (Array.isArray(licenses)) {
     const parts = licenses
@@ -120,8 +120,8 @@ export function scanInstalledPackages(rootDir: string): PackageLicenseRecord[] {
     const pkg: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(parsed)) pkg[key] = value;
     const name =
-      typeof pkg.name === "string" && pkg.name.trim() !== ""
-        ? pkg.name
+      typeof pkg["name"] === "string" && pkg["name"].trim() !== ""
+        ? pkg["name"]
         : fallbackName;
     packages.push({ name, license: normalizeLicense(pkg) });
   };

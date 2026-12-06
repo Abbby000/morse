@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Decision-pointer gate: every repo path named in `docs/decisions.tsv`
+ * Decision-pointer gate: every repo path named in `docs/canonical/decisions.tsv`
  * must still exist in the tree. Rows are history, so a moved file gets
  * its pointer repaired to the new location; a local temp path is a
  * violation because it resolves on exactly one machine.
@@ -47,7 +47,8 @@ export function checkDecisionsText(
   const violations: string[] = [];
   const lines = text.split("\n");
   for (let i = 1; i < lines.length; i++) {
-    for (const path of extractRepoPaths(lines[i]!)) {
+    const line = lines[i] ?? "";
+    for (const path of extractRepoPaths(line)) {
       if (ABSOLUTE_LOCAL.test(path)) {
         violations.push(`line ${i + 1}: local temp pointer ${path}`);
       } else if (!exists(path)) {
@@ -60,7 +61,10 @@ export function checkDecisionsText(
 
 if (import.meta.main) {
   const rootDir = process.cwd();
-  const text = readFileSync(join(rootDir, "docs", "decisions.tsv"), "utf8");
+  const text = readFileSync(
+    join(rootDir, "docs", "canonical", "decisions.tsv"),
+    "utf8",
+  );
   const violations = checkDecisionsText(text, (path) =>
     existsSync(join(rootDir, path)),
   );

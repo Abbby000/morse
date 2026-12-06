@@ -96,19 +96,38 @@ export function buildManifest(ref: string, rootDir: string): TestManifest {
   }
   const sorted: Record<string, number> = {};
   for (const path of [...files.keys()].sort()) {
-    sorted[path] = files.get(path)!;
+    const count = files.get(path);
+    if (count !== undefined) sorted[path] = count;
   }
   return { generatedFrom: ref, files: sorted };
 }
 
 export function readManifest(rootDir: string): TestManifest {
   const text = readFileSync(join(rootDir, MANIFEST_NAME), "utf8");
-  return JSON.parse(text) as TestManifest;
+  const parsed: unknown = JSON.parse(text);
+  if (parsed === null || typeof parsed !== "object") {
+    throw new Error(`${MANIFEST_NAME} is not a JSON object`);
+  }
+  const files: Record<string, number> = {};
+  let generatedFrom = "";
+  for (const [key, value] of Object.entries(parsed)) {
+    const entry: unknown = value;
+    if (key === "generatedFrom" && typeof entry === "string") {
+      generatedFrom = entry;
+    }
+    if (key === "files" && entry !== null && typeof entry === "object") {
+      for (const [path, count] of Object.entries(entry)) {
+        const entryCount: unknown = count;
+        if (typeof entryCount === "number") files[path] = entryCount;
+      }
+    }
+  }
+  return { generatedFrom, files };
 }
 
 if (import.meta.main) {
   const rootDir = process.cwd();
-  const manifestPath = join(rootDir, MANIFEST_NAME);
+  const manifestPath = join(import.meta.dir, MANIFEST_NAME);
   if (process.argv.includes("--write")) {
     const manifest = buildManifest("ba909fb", rootDir);
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -119,12 +138,12 @@ if (import.meta.main) {
   }
   if (!existsSync(manifestPath)) {
     console.error(
-      `missing ${MANIFEST_NAME}; run: bun check-test-integrity.ts --write`,
+      `missing ${MANIFEST_NAME}; run: bun scripts/check-test-integrity.ts --write`,
     );
     process.exit(1);
   }
   const violations = checkTestIntegrity(
-    readManifest(rootDir),
+    readManifest(import.meta.dir),
     scanCurrentTests(rootDir),
   );
   if (violations.length > 0) {

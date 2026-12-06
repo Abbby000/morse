@@ -20,9 +20,9 @@ describe("collectManifestPaths", () => {
   });
 
   test("collects plain string entries in arrays", () => {
-    expect(collectManifestPaths({ paths: ["docs/decisions.tsv"] })).toEqual([
-      "docs/decisions.tsv",
-    ]);
+    expect(
+      collectManifestPaths({ paths: ["docs/canonical/decisions.tsv"] }),
+    ).toEqual(["docs/canonical/decisions.tsv"]);
   });
 });
 
