@@ -14,7 +14,7 @@ export function ApprovalView({
   return (
     <Box flexDirection="column" marginTop={1}>
       <Text bold color={theme.color.warning.hex}>
-        ! permission required
+        Allow command?
       </Text>
       <Text color={theme.color.textMuted.hex}>
         $ {approval.request.command}

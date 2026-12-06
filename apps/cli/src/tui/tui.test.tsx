@@ -504,13 +504,13 @@ describe("driven TUI", () => {
         cwd: "/repo",
       });
       await driver.waitForFrame([
-        "permission required",
+        "Allow command?",
         "bun test",
         "remember this command",
         "stop this tool call",
         "1-3 pick",
       ]);
-      expect(driver.frame()).toContain("permission required");
+      expect(driver.frame()).toContain("Allow command?");
       expect(driver.frame()).toContain("bun test");
       expect(driver.frame()).toContain("remember this command");
       expect(driver.frame()).toContain("stop this tool call");
@@ -529,7 +529,7 @@ describe("driven TUI", () => {
         command: "bun test src",
         cwd: "/repo",
       });
-      await driver.waitForFrame("permission required");
+      await driver.waitForFrame("Allow command?");
       await driver.send("a");
       expect(await first).toBe(true);
 

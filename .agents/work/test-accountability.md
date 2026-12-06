@@ -232,4 +232,9 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 ## Running rail wave slice
 
 - A running tool call animates its rail with a traveling shade wave, one shade step per frame and per row. Settled calls keep the solid phase color.
-- Evidence: focused `bun test apps/cli/src/tui/visual-polish.test.tsx apps/cli/src/tui/components` -> 64 pass, 0 fail. `bun scripts/verify-interface.ts` -> 10/10.
+- Evidence: focused `bun test apps/cli/src/tui/visual-polish.test.tsx apps/cli/src/tui/components` -> 64 pass, 0 fail. `bun scripts/verify-interface.ts` -> 10/10. Commit `ec66004` with all 8 lefhook gates green, 979 pass.
+
+## Approval heading slice
+
+- The approval prompt heading reads as a plain allow question instead of a warning banner. The command, choices, and hint stay unchanged.
+- Evidence: focused `bun test apps/cli/src/tui/approval.test.ts apps/cli/src/tui/logo.test.ts apps/cli/src/tui/components` -> 63 pass, 0 fail. `bun scripts/verify-interface.ts` -> 10/10.

@@ -43,7 +43,7 @@ describe("monolith logo", () => {
         command: "bun test",
         cwd: "/repo",
       });
-      await driver.waitForFrame(["permission required", "1-3 pick"]);
+      await driver.waitForFrame(["Allow command?", "1-3 pick"]);
       const screen = driver.screen();
       expect(screen).toContain(LOGO[0]);
       expect(screen).toContain("stop this tool call");
