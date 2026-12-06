@@ -7,7 +7,8 @@
     "forbiddenLockfiles": ["package-lock.json", "yarn.lock", "pnpm-lock.yaml"]
   },
   "packages": {
-    "typescript": "7.0.2",
+    "typescript": "6.0.2",
+    "@typescript/native": "7.0.2",
     "ink": "8.0.0",
     "react": "19.3.1"
   },
