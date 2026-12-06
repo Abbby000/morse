@@ -364,6 +364,7 @@ if (canUseTui) {
   const approve = createApprover({
     yes: options.yes,
     allowedPatterns,
+    interactive: stdin.isTTY === true,
     ask: (prompt) => ensureReader().question(prompt),
   });
 

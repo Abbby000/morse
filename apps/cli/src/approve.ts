@@ -147,10 +147,23 @@ export function createApprover(options: {
   /** The patterns the session already agreed to. */
   allowedPatterns: Set<string>;
   ask: (prompt: string) => Promise<string>;
+  /** False when no human can answer, so piped input never acts as consent. */
+  interactive?: boolean;
 }): Approver {
+  let warned = false;
   return async (request) => {
     if (options.yes) return true;
     if (matchesAny(request.command, options.allowedPatterns)) return true;
+
+    if (options.interactive === false) {
+      if (!warned) {
+        warned = true;
+        process.stderr.write(
+          "warning: stdin is not a terminal, so commands that need approval are denied. Pass --yes to allow them.\n",
+        );
+      }
+      return false;
+    }
 
     const pattern = commandPattern(request.command);
     let answer: string;

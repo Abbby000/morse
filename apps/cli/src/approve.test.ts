@@ -113,6 +113,33 @@ test("a failed prompt denies the command", async () => {
   expect(await approve({ command: "bun test", cwd: "/" })).toBe(false);
 });
 
+test("a non-interactive approver denies without asking and warns once", async () => {
+  let asked = 0;
+  const original = process.stderr.write.bind(process.stderr);
+  let warned = "";
+  process.stderr.write = ((chunk: string) => {
+    warned += chunk;
+    return true;
+  }) as typeof process.stderr.write;
+  try {
+    const approve = createApprover({
+      yes: false,
+      interactive: false,
+      allowedPatterns: new Set<string>(),
+      ask: async () => {
+        asked += 1;
+        return "y";
+      },
+    });
+    expect(await approve({ command: "bun test", cwd: "/" })).toBe(false);
+    expect(await approve({ command: "bun run build", cwd: "/" })).toBe(false);
+  } finally {
+    process.stderr.write = original;
+  }
+  expect(asked).toBe(0);
+  expect(warned.match(/not a terminal/g)?.length).toBe(1);
+});
+
 test("yes approves everything without asking", async () => {
   const approve = createApprover({
     yes: true,
