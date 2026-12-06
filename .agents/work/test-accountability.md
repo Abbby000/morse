@@ -222,3 +222,9 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `TimelineRail` draws the chevrons and ticks in the sidebar at the content edge. It reads the completed turn count and the viewport offset from state. The component only draws.
 - The chevrons use the filled triangle fallbacks because the bundled Geist Mono lacks the outline triangles. `bun scripts/check-font.ts` passes with every glyph present.
 - Evidence: focused `bun test packages/ui/src/timeline.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/layout-alignment.test.tsx apps/cli/src/tui/terminal/sidebar-width.test.ts` -> 18 pass, 0 fail.
+
+## Tool entry rail slice
+
+- Every row of a tool call draws a heavy vertical rail in the phase color before the heading dot, the detail lines, the diff row, and the hidden-lines notice. The rail is static for now, colored by phase.
+- The interface audit patterns updated to the current elapsed and context label layouts. `bun scripts/verify-interface.ts` -> 10/10. `bun scripts/check-font.ts` passes with the rail glyph present.
+- Evidence: focused `bun test apps/cli/src/tui/components` plus the glyph registry -> 64 pass, 0 fail.

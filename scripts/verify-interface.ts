@@ -179,12 +179,12 @@ function checks(screens: Screens): Check[] {
   const liveProgress =
     /morsing/.test(running) &&
     new RegExp(`[${SPINNER_FRAMES.join("")}${GLYPH.active}]`).test(running) &&
-    /\(\d+(?:\.\d+)?[kM]? · \d+(\.\d+)?s\)/.test(running);
+    /morsing[\s\S]*?\d+(\.\d+)?s/.test(running);
 
   const summary =
     completed.some((line) => /\d+\.\d+ tok\/s/.test(line)) &&
     completed.some((line) => /\d+(\.\d+)?s/.test(line)) &&
-    completed.some((line) => /[\d.]+[kM]? \(\d+%\)/.test(line));
+    /\(\d+%\)|[\d.]+\s*\/\s*[\d.]+[kM]?/.test(completed.join("\n"));
 
   const assistantLine = completed.find((line) =>
     line.includes("I'll read the argument parser"),

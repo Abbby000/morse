@@ -52,29 +52,36 @@ export function ToolCallView({ call }: { call: ToolCallState }) {
   const details = toolDetails(call);
   const hidden = hiddenDetailLines(call, details.length);
 
+  const rail = <Text color={dotColor}>{`${GLYPH.entryRail} `}</Text>;
+
   return (
     <Box flexDirection="column" marginTop={TOOL_CALL_GAP}>
       <Text color={color}>
+        {rail}
         <Text color={dotColor}>{GLYPH.toolDot} </Text>
-        {`{${truncate(heading.text, columns - 4)}}`}
+        {`{${truncate(heading.text, columns - 6)}}`}
       </Text>
       {details.map((line, index) =>
         line.kind === "diff" ? (
-          <DiffRow
-            key={index}
-            oldText={line.oldText ?? ""}
-            newText={line.newText ?? ""}
-            columns={columns}
-          />
+          <Box key={index} flexDirection="row">
+            {rail}
+            <DiffRow
+              oldText={line.oldText ?? ""}
+              newText={line.newText ?? ""}
+              columns={columns}
+            />
+          </Box>
         ) : (
           <Text key={index} color={theme.color[toneRole(line.tone)].hex}>
-            {`    ${truncate(line.text, room)}`}
+            {rail}
+            {`   ${truncate(line.text, room)}`}
           </Text>
         ),
       )}
       {hidden > 0 ? (
         <Text color={theme.color.textFaint.hex}>
-          {`    ${GLYPH.ellipsis} ${hidden} more line${hidden === 1 ? "" : "s"}`}
+          {rail}
+          {`   ${GLYPH.ellipsis} ${hidden} more line${hidden === 1 ? "" : "s"}`}
         </Text>
       ) : null}
     </Box>
