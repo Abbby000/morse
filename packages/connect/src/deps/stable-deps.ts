@@ -1,4 +1,4 @@
-import type { RemoteDeps } from "./types";
+import type { RemoteDeps } from "../types";
 
 export function stableConnectDeps(manager: {
   remoteDeps(): RemoteDeps | undefined;

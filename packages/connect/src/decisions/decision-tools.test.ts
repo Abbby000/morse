@@ -12,7 +12,7 @@ import {
   type ToolResult,
 } from "@morse/core";
 import { z } from "zod";
-import { createConnectManager } from "./manager";
+import { createConnectManager } from "../connections/manager";
 import {
   createDecisionTools,
   trackDecisionSession,

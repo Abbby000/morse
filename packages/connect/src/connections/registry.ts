@@ -4,8 +4,8 @@ import {
   isConnectProviderId,
   providerIdOf,
   type ConnectProviderId,
-} from "./domain";
-import type { ProviderDefinition } from "./protocols/types";
+} from "../domain";
+import type { ProviderDefinition } from "../protocols/types";
 
 const DEFINITIONS: readonly ProviderDefinition[] = [
   {

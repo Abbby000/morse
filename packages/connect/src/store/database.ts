@@ -17,9 +17,9 @@ import type {
   DecisionScope,
   DiscoveredModel,
 } from "../domain";
-import { MIGRATIONS } from "../migrations";
-import type { SealedSecret } from "../crypto";
-import { formatDecisionContext } from "../decision-context";
+import { MIGRATIONS } from "./migrations";
+import type { SealedSecret } from "../connections/crypto";
+import { formatDecisionContext } from "../decisions/decision-context";
 import type { DecisionRecall, DecisionStore } from "../types";
 import {
   actionLinksTable,
@@ -175,7 +175,7 @@ export class ConnectStore {
         })
         .where(eq(keysTable.id, existing.id))
         .run();
-      return this.keyById(existing.id) as KeyRow;
+      return this.keyById(existing.id) as KeyRow; // typed-ok: the updated row was just written by this call
     }
     this.db
       .insert(keysTable)
@@ -192,7 +192,7 @@ export class ConnectStore {
         disabled: false,
       })
       .run();
-    return this.keyById(input.id) as KeyRow;
+    return this.keyById(input.id) as KeyRow; // typed-ok: the inserted row was just written by this call
   }
 
   markKeyUsed(id: string, now: number): void {
@@ -229,7 +229,7 @@ export class ConnectStore {
       providerId === undefined
         ? query.all()
         : query.where(eq(modelsTable.providerId, providerId)).all()
-    ) as readonly ModelRow[];
+    ) as readonly ModelRow[]; // typed-ok: drizzle returns rows typed by the table schema
   }
 
   modelByRef(ref: string): ModelRow | undefined {
@@ -313,7 +313,7 @@ export class ConnectStore {
         updatedAt: 0,
       })
       .run();
-    return this.db.select().from(stateTable).all()[0] as StateRow;
+    return this.db.select().from(stateTable).all()[0] as StateRow; // typed-ok: the singleton state row exists after the insert above
   }
 
   setState(patch: StatePatch, now: number): StateRow {

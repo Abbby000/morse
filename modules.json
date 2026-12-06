@@ -146,7 +146,13 @@
     },
     {
       "directory": "packages/connect/src/store",
-      "files": ["database.ts", "mappers.ts", "schema.ts", "index.ts"],
+      "files": [
+        "database.ts",
+        "mappers.ts",
+        "migrations.ts",
+        "schema.ts",
+        "index.ts"
+      ],
       "rule": "Connect owns connection persistence. Schema, database, and mappers stay behind the store index."
     },
     {

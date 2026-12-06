@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TurnRequest } from "@morse/core";
-import { connectDeps, createConnectManager } from "./index";
+import { connectDeps, createConnectManager } from "../index";
 
 function startOpenAiFake(): {
   url: string;

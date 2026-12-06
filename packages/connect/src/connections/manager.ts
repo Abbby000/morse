@@ -11,8 +11,8 @@ import type {
   TurnRequest,
   TurnOutput,
 } from "@morse/core";
-import { createStableProvider } from "./model-adapter";
-import type { StableProvider } from "./model-adapter";
+import { createStableProvider } from "../model-adapter";
+import type { StableProvider } from "../model-adapter";
 import {
   fingerprint,
   loadMasterKey,
@@ -28,9 +28,9 @@ import {
   providerIdOf,
   toModelInfo,
   type DiscoveredModel,
-} from "./domain";
-import { adapterFor } from "./protocols";
-import type { ProviderDefinition } from "./protocols/types";
+} from "../domain";
+import { adapterFor } from "../protocols";
+import type { ProviderDefinition } from "../protocols/types";
 import {
   definitionById,
   definitions,
@@ -38,7 +38,7 @@ import {
   resolveProvider,
   type ProviderView,
 } from "./registry";
-import { ConnectStore, type KeyRow, type ModelRow } from "./store";
+import { ConnectStore, type KeyRow, type ModelRow } from "../store";
 import type {
   AgentSelection,
   ConnectCredentialRef,
@@ -49,7 +49,7 @@ import type {
   ConnectModelView,
   ConnectView,
   RemoteDeps,
-} from "./types";
+} from "../types";
 
 const COOLDOWN_MS = 5 * 60_000;
 
@@ -540,7 +540,7 @@ class ConnectManagerImpl implements ConnectManager {
     const keyId = keyIdOf(key.id);
     return {
       bearer: secret,
-      account: accountIdOf(keyId) as AccountId,
+      account: accountIdOf(keyId) as AccountId, // typed-ok: accountIdOf returns the branded account id for this key
       providerId: parsed.providerId,
       keyId,
     };

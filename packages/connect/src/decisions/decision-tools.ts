@@ -13,8 +13,8 @@ import {
   DECISION_SCOPE_KINDS,
   DECISION_STATUSES,
   type DecisionScopeKind,
-} from "./domain";
-import type { DecisionStore } from "./types";
+} from "../domain";
+import type { DecisionStore } from "../types";
 
 const ScopeKindSchema = z.enum(DECISION_SCOPE_KINDS);
 const StatusSchema = z.enum(DECISION_STATUSES);
@@ -338,19 +338,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function pathsForTool(name: string, args: unknown, cwd: string): string[] {
   if (!isRecord(args)) return [];
   if (name === "read" || name === "edit") {
-    return typeof args.path === "string" && args.path.length > 0
-      ? [pathIn(cwd, args.path)]
+    return typeof args["path"] === "string" && args["path"].length > 0
+      ? [pathIn(cwd, args["path"])]
       : [];
   }
   if (name === "list") {
-    return typeof args.path === "string" && args.path.length > 0
-      ? [pathIn(cwd, args.path)]
+    return typeof args["path"] === "string" && args["path"].length > 0
+      ? [pathIn(cwd, args["path"])]
       : [];
   }
-  if (name === "write" && Array.isArray(args.files)) {
-    return args.files.flatMap((file) =>
-      isRecord(file) && typeof file.path === "string" && file.path.length > 0
-        ? [pathIn(cwd, file.path)]
+  if (name === "write" && Array.isArray(args["files"])) {
+    return args["files"].flatMap((file) =>
+      isRecord(file) &&
+      typeof file["path"] === "string" &&
+      file["path"].length > 0
+        ? [pathIn(cwd, file["path"])]
         : [],
     );
   }

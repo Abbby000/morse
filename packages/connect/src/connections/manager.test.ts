@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KeyId, TurnRequest } from "@morse/core";
-import { createConnectManager } from "./index";
-import type { RemoteDeps } from "./types";
+import { createConnectManager } from "../index";
+import type { RemoteDeps } from "../types";
 
 type SeenRequest = {
   readonly path: string;
@@ -418,10 +418,10 @@ test("opencode falls back to the local server when the free API is quota limited
       calls: [{ id: "call_1", name: "read", args: { path: "a.ts" } }],
     }),
   );
-  const previousUrl = process.env.OPENCODE_SERVER_URL;
-  const previousPassword = process.env.OPENCODE_SERVICE_PASSWORD;
-  process.env.OPENCODE_SERVER_URL = local.url;
-  process.env.OPENCODE_SERVICE_PASSWORD = servicePassword;
+  const previousUrl = process.env["OPENCODE_SERVER_URL"];
+  const previousPassword = process.env["OPENCODE_SERVICE_PASSWORD"];
+  process.env["OPENCODE_SERVER_URL"] = local.url;
+  process.env["OPENCODE_SERVICE_PASSWORD"] = servicePassword;
   let manager: ReturnType<typeof createConnectManager> | undefined;
 
   try {
@@ -481,11 +481,11 @@ test("opencode falls back to the local server when the free API is quota limited
     manager?.close();
     cloud.stop();
     local.stop();
-    if (previousUrl === undefined) delete process.env.OPENCODE_SERVER_URL;
-    else process.env.OPENCODE_SERVER_URL = previousUrl;
+    if (previousUrl === undefined) delete process.env["OPENCODE_SERVER_URL"];
+    else process.env["OPENCODE_SERVER_URL"] = previousUrl;
     if (previousPassword === undefined)
-      delete process.env.OPENCODE_SERVICE_PASSWORD;
-    else process.env.OPENCODE_SERVICE_PASSWORD = previousPassword;
+      delete process.env["OPENCODE_SERVICE_PASSWORD"];
+    else process.env["OPENCODE_SERVICE_PASSWORD"] = previousPassword;
   }
 });
 

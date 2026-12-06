@@ -1,22 +1,22 @@
-export { createConnectManager } from "./manager";
+export { createConnectManager } from "./connections/manager";
 export { createStableProvider } from "./model-adapter";
 export type {
   StableProvider,
   StableProviderOptions,
   StableRoute,
 } from "./model-adapter";
-export { connectDeps } from "./host-deps";
-export { stableConnectDeps } from "./stable-deps";
+export { connectDeps } from "./deps/host-deps";
+export { stableConnectDeps } from "./deps/stable-deps";
 export {
   createDecisionTools,
   trackDecisionSession,
   withDecisionContext,
-} from "./decision-tools";
+} from "./decisions/decision-tools";
 export type {
   DecisionContextOptions,
   DecisionToolOptions,
-} from "./decision-tools";
-export { DECISION_CONTEXT_LIMIT } from "./decision-context";
+} from "./decisions/decision-tools";
+export { DECISION_CONTEXT_LIMIT } from "./decisions/decision-context";
 export type {
   AgentActionInput,
   AgentSelection,

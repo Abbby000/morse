@@ -1,5 +1,5 @@
-import type { DecisionEdgeKind, DecisionQuery } from "./domain";
-import type { DecisionRecall } from "./types";
+import type { DecisionEdgeKind, DecisionQuery } from "../domain";
+import type { DecisionRecall } from "../types";
 
 export const DECISION_CONTEXT_LIMIT = 20;
 

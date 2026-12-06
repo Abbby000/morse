@@ -60,7 +60,7 @@ function serverBaseUrl(provider: ProviderDefinition): string {
   const override = provider.baseUrl.trim();
   if (override !== "") return override.replace(/\/$/, "");
 
-  const configured = process.env.OPENCODE_SERVER_URL?.trim();
+  const configured = process.env["OPENCODE_SERVER_URL"]?.trim();
   if (configured !== undefined && configured !== "") {
     return configured.replace(/\/$/, "");
   }
@@ -86,11 +86,11 @@ function serverBaseUrl(provider: ProviderDefinition): string {
 }
 
 function serviceConfigPath(): string {
-  const configuredDir = process.env.OPENCODE_CONFIG_DIR?.trim();
+  const configuredDir = process.env["OPENCODE_CONFIG_DIR"]?.trim();
   if (configuredDir !== undefined && configuredDir !== "") {
     return join(configuredDir, "service.json");
   }
-  const configHome = process.env.XDG_CONFIG_HOME?.trim();
+  const configHome = process.env["XDG_CONFIG_HOME"]?.trim();
   if (configHome !== undefined && configHome !== "") {
     return join(configHome, "opencode", "service.json");
   }
@@ -101,7 +101,7 @@ function servicePassword(provider: ProviderDefinition, secret: string): string {
   const supplied = secret.trim();
   if (supplied !== "" && supplied !== provider.defaultSecret) return supplied;
 
-  const configured = process.env.OPENCODE_SERVICE_PASSWORD?.trim();
+  const configured = process.env["OPENCODE_SERVICE_PASSWORD"]?.trim();
   if (configured !== undefined && configured !== "") return configured;
 
   try {
@@ -444,7 +444,7 @@ async function streamPromptTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
     let failed: MorseError | undefined;
     const events = (async () => {
       for await (const frame of parseEventSse(
-        eventResponse.body as ReadableStream<Uint8Array>,
+        eventResponse.body as ReadableStream<Uint8Array>, // typed-ok: the event stream response carries a body by construction
       )) {
         linked.reset();
         const event = decodeEvent(frame.data);
