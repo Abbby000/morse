@@ -43,7 +43,7 @@ test("every documented script path exists", () => {
 });
 
 test("decision rows are tab separated strings", () => {
-  const rows = readFileSync(join(root, "docs/decisions.tsv"), "utf8")
+  const rows = readFileSync(join(root, "docs/canonical/decisions.tsv"), "utf8")
     .split(/\r?\n/)
     .filter((line) => line.trim() !== "" && !line.startsWith("ts\t"));
   const bad = rows.filter(
@@ -53,7 +53,10 @@ test("decision rows are tab separated strings", () => {
 });
 
 test("generated status names the gate scripts", () => {
-  const status = readFileSync(join(root, "docs/generated-status.md"), "utf8");
+  const status = readFileSync(
+    join(root, "docs/generated/generated-status.md"),
+    "utf8",
+  );
   expect(status).toContain("Generated repository status");
   expect(status).toContain("bun run docs:generate");
   expect(status).toContain("bun run check:scripts");

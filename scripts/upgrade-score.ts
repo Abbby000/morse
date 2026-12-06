@@ -23,20 +23,38 @@ const categories: readonly Category[] = [
 ];
 
 const root = resolve(import.meta.dir, "..");
-const scorePath = resolve(root, "docs/upgrade-scorecard.tsv");
-const docPath = resolve(root, "docs/upgrade-scorecard.md");
+const scorePath = resolve(root, "docs/generated/upgrade-scorecard.tsv");
+const docPath = resolve(root, "docs/generated/upgrade-scorecard.md");
+
+const statuses: readonly Status[] = ["baseline", "done", "open"];
+
+function isCategory(value: string): value is Category {
+  return categories.some((category) => category === value);
+}
+
+function isStatus(value: string): value is Status {
+  return statuses.some((status) => status === value);
+}
 
 function parse(lines: readonly string[]): Patch[] {
   return lines
     .filter((line) => line.trim() !== "" && !line.startsWith("#"))
     .map((line) => {
       const [id, category, title, evidence, status] = line.split("\t");
+      const categoryText = category?.trim() ?? "";
+      const statusText = status?.trim() ?? "";
+      if (!isCategory(categoryText)) {
+        throw new Error(`unknown scorecard category ${categoryText}`);
+      }
+      if (!isStatus(statusText)) {
+        throw new Error(`unknown scorecard status ${statusText}`);
+      }
       return {
         id: id?.trim() ?? "",
-        category: category?.trim() as Category,
+        category: categoryText,
         title: title?.trim() ?? "",
         evidence: evidence?.trim() ?? "",
-        status: status?.trim() as Status,
+        status: statusText,
       };
     });
 }
@@ -130,9 +148,10 @@ function renderIndex(patches: readonly Patch[]): string {
   const lines: string[] = [
     "# Upgrade scorecard",
     "",
-    "The target is 30 evidenced patches in each of five areas. `scripts/upgrade-score.ts` is the single source of truth; edit `docs/upgrade-scorecard.tsv`, then rerun it with `--write`.",
+    "The target is 30 evidenced patches in each of five areas.",
+    "Edit `docs/generated/upgrade-scorecard.tsv`. Then rerun `scripts/upgrade-score.ts` with `--write`.",
     "",
-    "A row marked `done` must point at a file that exists. A `::symbol` suffix must appear in that file. The score is `2.1 + 2.4 * done / 150`, so 150 evidenced patches reach 4.5. The number is arithmetic over evidence, not a subjective review.",
+    "A row marked `done` must point at a file that exists. A `::symbol` suffix must appear in that file. The score is `2.1 + 2.4 * done / 150`. At 150 evidenced patches the score reaches 4.5. The number counts evidence. It is not a subjective review.",
     "",
     "## Categories",
     "",
@@ -140,7 +159,7 @@ function renderIndex(patches: readonly Patch[]): string {
   for (const category of categories) {
     const { done, base } = countsFor(patches, category);
     lines.push(
-      `- [${category}](scorecard/${category}.md): ${done} new, ${base} baseline`,
+      `- [${category}](scorecard/${category}.md). ${done} new, ${base} baseline`,
     );
   }
   lines.push("");
@@ -182,11 +201,11 @@ function main(): void {
   const score = 2.1 + (2.4 * done) / 150;
 
   if (process.argv.includes("--write")) {
-    mkdirSync(resolve(root, "docs/scorecard"), { recursive: true });
+    mkdirSync(resolve(root, "docs/generated/scorecard"), { recursive: true });
     writeFileSync(docPath, renderIndex(patches));
     console.log(`wrote ${docPath}`);
     for (const category of categories) {
-      const path = resolve(root, `docs/scorecard/${category}.md`);
+      const path = resolve(root, `docs/generated/scorecard/${category}.md`);
       writeFileSync(path, renderCategory(category, patches));
       console.log(`wrote ${path}`);
     }

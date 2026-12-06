@@ -45,8 +45,8 @@ type ModuleManifest = {
 const root = resolve(import.meta.dir, "..");
 const architecturePath = join(root, "architecture.json");
 const boundaryPath = join(root, "scripts/boundary-rules.generated.ts");
-const statusPath = join(root, "docs/generated-status.md");
-const moduleDocPath = join(root, "docs/generated-modules.md");
+const statusPath = join(root, "docs/generated/generated-status.md");
+const moduleDocPath = join(root, "docs/generated/generated-modules.md");
 const packagePath = join(root, "package.json");
 const modulesPath = join(root, "modules.json");
 
@@ -171,10 +171,10 @@ function fail(message: string): never {
 function main(): void {
   const architecture = JSON.parse(
     readFileSync(architecturePath, "utf8"),
-  ) as Architecture;
+  ) as Architecture; // typed-ok: repo manifest parsed at the boundary and version checked below
   const modules = JSON.parse(
     readFileSync(modulesPath, "utf8"),
-  ) as ModuleManifest;
+  ) as ModuleManifest; // typed-ok: repo manifest parsed at the boundary and version checked below
   if (architecture.version !== 1) fail("unsupported architecture version");
   if (modules.version !== 1) fail("unsupported module manifest version");
   const names = new Set<string>();
