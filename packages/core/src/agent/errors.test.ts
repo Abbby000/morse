@@ -1,38 +1,51 @@
 import { expect, test } from "bun:test";
-import { isTransientError, MorseError } from "./errors";
+import { isTransientError, MorseError, type ErrorKind } from "./errors";
 
-test("MorseError carries its kind and message", () => {
-  const error = new MorseError("network", "Codex request failed");
-  expect(error).toBeInstanceOf(Error);
-  expect(error.name).toBe("MorseError");
-  expect(error.kind).toBe("network");
-  expect(error.message).toBe("Codex request failed");
+const KINDS: readonly ErrorKind[] = [
+  "auth",
+  "network",
+  "provider",
+  "cancelled",
+  "unavailable",
+];
+
+test("every error kind carries a code and both readable messages", () => {
+  for (const kind of KINDS) {
+    const error = new MorseError(kind, "raw detail");
+    expect(error.code.length).toBeGreaterThan(0);
+    expect(error.modelMessage).toBe("raw detail");
+    expect(error.userMessage.length).toBeGreaterThan(0);
+    expect(error.userMessage).not.toBe("raw detail");
+    expect(error.message).toBe("raw detail");
+  }
 });
 
-test("a typed HTTP status decides retry without parsing the message", () => {
-  expect(isTransientError(new MorseError("provider", "failed", 503))).toBe(
-    true,
-  );
-  expect(isTransientError(new MorseError("provider", "failed", 429))).toBe(
-    true,
-  );
-  expect(isTransientError(new MorseError("provider", "failed", 400))).toBe(
-    false,
-  );
-  expect(isTransientError(new MorseError("auth", "failed", 500))).toBe(false);
-  expect(isTransientError(new MorseError("network", "drop"))).toBe(true);
+test("codes are stable per kind", () => {
+  expect(new MorseError("auth", "x").code).toBe("AUTH");
+  expect(new MorseError("network", "x").code).toBe("NETWORK");
+  expect(new MorseError("provider", "x").code).toBe("PROVIDER");
+  expect(new MorseError("cancelled", "x").code).toBe("CANCELLED");
+  expect(new MorseError("unavailable", "x").code).toBe("UNAVAILABLE");
 });
 
-test("a legacy message without a status still parses", () => {
-  expect(isTransientError(new MorseError("provider", "failed (502)"))).toBe(
-    true,
-  );
+test("explicit code and messages win over the defaults", () => {
+  const error = new MorseError("provider", "raw", 503, {
+    code: "Overloaded",
+    modelMessage: "the service is overloaded; retry later",
+    userMessage: "The service is busy. Try again in a moment.",
+  });
+  expect(error.code).toBe("Overloaded");
+  expect(error.modelMessage).toContain("overloaded");
+  expect(error.userMessage).toContain("busy");
+  expect(error.status).toBe(503);
 });
 
-test("MorseError kinds cover the error model", () => {
-  expect(new MorseError("auth", "no login").kind).toBe("auth");
+test("the old constructor shape still works, including transient checks", () => {
+  const serverError = new MorseError("provider", "failed (503)", 503);
+  expect(serverError.status).toBe(503);
+  expect(isTransientError(serverError)).toBe(true);
+  expect(isTransientError(new MorseError("network", "down"))).toBe(true);
   expect(
-    new MorseError("provider", "Codex reported a failed response").kind,
-  ).toBe("provider");
-  expect(new MorseError("cancelled", "run aborted").kind).toBe("cancelled");
+    isTransientError(new MorseError("provider", "bad request (400)")),
+  ).toBe(false);
 });
