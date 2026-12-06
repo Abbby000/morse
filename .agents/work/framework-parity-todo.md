@@ -147,3 +147,55 @@ surface uses ADR version 1.0.0.
   MCP 2026-07-28 and LSP 3.18; recommendation is adopt-later as adapter
   inputs (MCP stdio client first, LSP narrow read-only bridge), neither
   as the base session protocol. ADR update itself stays a later slice.
+- 2026-12-06: injection suite PASS (parent re-run: 17 pass, 0 fail;
+  13 delivered cases, 4 blocked cases recorded with exact missing
+  ontology exports). First two commits landed hook-green: `1e8a0ae`
+  (this todo) and `7de4532` (decision pointers). The other agent landed
+  their typed-errors slice as `8bb7166` in the same window.
+- 2026-12-06: remaining five commits ready but blocked: the other agent
+  tightened `tsconfig.json` in their uncommitted tree (+4 lines), which
+  fails the type gate tree-wide (70+ errors, none in this session's
+  files). Retry the five path-limited commits (manifest sync, secret
+  canary, injection suite, both drafts) plus push as soon as their
+  migration lands and `bun run check` is green again. Local `main`:
+  ahead 5, behind 7 at that point; no force-push, no rebase over dirty
+  work.
+- 2026-12-06: blocker narrowed further. The other agent rebased and
+  synced `main`; three commits were pushed (`733e454`, `c7c8ca9`,
+  `c69e0fe`). Type gate is green again (388 files). The remaining hook
+  blocker is their in-flight stack slice: `package.json` (staged and
+  unstaged edits) aliases `typescript` to `@typescript/typescript6@^6`
+  and adds `@typescript/native` at 7.0.2, while the committed stack
+  manifest still expects `typescript` 7.0.2, so the stack verifier
+  fails. Their manifest update lands with that slice; do not edit the
+  manifest or reinstall over them. Also queued: the B-14 draft, the
+  ledger design draft, the license checker, and the 36-file
+  `docs/Architecture/` tree (docs check green).
+- 2026-12-06: the other agent rebased and synced `main`; the three
+  landed commits were pushed (`733e454` todo, `c7c8ca9` decision
+  pointers, `c69e0fe` their typed errors; push exit 0). B-14 draft PASS
+  and parent spot-verified (12 exit paths audited; REPL second-Ctrl+C
+  `process.exit(130)` bypass found). D-01/D-02 design PASS and
+  spot-verified (slices point at a nonexistent journal path; compaction
+  usage needs a `purpose` field; no injectable clock exists). License
+  checker PASS and parent-verified (E-05, 5 tests, `licenses: ok`;
+  first-party packages excepted by exact name; stale `@morse/cli`
+  junction noted). Both type gates green again while the other agent's
+  plan/pep types land in their tree; retrying the queued commits.
+- 2026-12-06: Architecture tree extended per owner request: async +
+  steer tool calling design, ontology-vs-traditional rationale, the
+  separate `05-clients/` folder (CLI/web/desktop, transport/security,
+  rendering, conformance), session links clarified (links can start
+  and watch sessions and route user tasks to main or any session;
+  links fetch data between peers), and subagents clarified (a new
+  session started under the main session, customized by the parent,
+  reporting directly back; thin by reusing session creation, links,
+  async handles, the policy gate, and the ledger). Docs check green.
+- 2026-12-06: repo cleanup audit written
+  (`.agents/work/repo-cleanup-audit.md`): every root file classified;
+  no stale root files to remove — root checkers are the landed
+  convention (six pairs, three ours queued, three the other agent's),
+  and moving them would break recorded slice acceptance commands.
+  Commits remain blocked only by the other agent's in-flight stack
+  slice (typescript alias vs committed manifest). Queue is ready to
+  run path-limited plus push the moment the stack verifier passes.
