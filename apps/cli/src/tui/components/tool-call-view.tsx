@@ -1,4 +1,4 @@
-import { Box, Text } from "ink";
+import { Box, Text, useAnimation } from "ink";
 import { toneRole, truncate } from "@morse/ui";
 import { GLYPH } from "@morse/ui/glyphs";
 import { useContentWidth } from "../terminal/content-width";
@@ -9,6 +9,19 @@ import { DiffRow } from "./tool-diff";
 
 /** Blank rows between consecutive tool calls. */
 const TOOL_CALL_GAP = 1;
+
+const RAIL_WAVE_INTERVAL_MS = 120;
+
+/** Shade slot for one rail cell in the running wave. Pure so tests can pin it. */
+export function railShadeIndex(
+  frame: number,
+  row: number,
+  shadeCount: number,
+): number {
+  if (shadeCount <= 0) return 0;
+  const offset = (frame + row) % shadeCount;
+  return offset < 0 ? offset + shadeCount : offset;
+}
 
 /**
  * How many output lines were dropped by the detail limit. Read, list, edit
@@ -51,20 +64,42 @@ export function ToolCallView({ call }: { call: ToolCallState }) {
   const room = Math.max(12, columns - 6);
   const details = toolDetails(call);
   const hidden = hiddenDetailLines(call, details.length);
-
-  const rail = <Text color={dotColor}>{`${GLYPH.entryRail} `}</Text>;
+  const running = call.phase === "running";
+  const { frame } = useAnimation({
+    interval: RAIL_WAVE_INTERVAL_MS,
+    isActive: running,
+  });
+  const shades = [
+    theme.color.accent.hex,
+    theme.color.text.hex,
+    theme.color.textMuted.hex,
+    theme.color.textFaint.hex,
+    theme.color.textMuted.hex,
+    theme.color.text.hex,
+  ];
+  const railFor = (row: number) => (
+    <Text
+      color={
+        running
+          ? (shades[railShadeIndex(frame, row, shades.length)] ?? dotColor)
+          : dotColor
+      }
+    >
+      {`${GLYPH.entryRail} `}
+    </Text>
+  );
 
   return (
     <Box flexDirection="column" marginTop={TOOL_CALL_GAP}>
       <Text color={color}>
-        {rail}
+        {railFor(0)}
         <Text color={dotColor}>{GLYPH.toolDot} </Text>
         {`{${truncate(heading.text, columns - 6)}}`}
       </Text>
       {details.map((line, index) =>
         line.kind === "diff" ? (
           <Box key={index} flexDirection="row">
-            {rail}
+            {railFor(index + 1)}
             <DiffRow
               oldText={line.oldText ?? ""}
               newText={line.newText ?? ""}
@@ -73,14 +108,14 @@ export function ToolCallView({ call }: { call: ToolCallState }) {
           </Box>
         ) : (
           <Text key={index} color={theme.color[toneRole(line.tone)].hex}>
-            {rail}
+            {railFor(index + 1)}
             {`   ${truncate(line.text, room)}`}
           </Text>
         ),
       )}
       {hidden > 0 ? (
         <Text color={theme.color.textFaint.hex}>
-          {rail}
+          {railFor(details.length + 1)}
           {`   ${GLYPH.ellipsis} ${hidden} more line${hidden === 1 ? "" : "s"}`}
         </Text>
       ) : null}

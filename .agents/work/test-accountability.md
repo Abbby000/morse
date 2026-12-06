@@ -228,3 +228,8 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - Every row of a tool call draws a heavy vertical rail in the phase color before the heading dot, the detail lines, the diff row, and the hidden-lines notice. The rail is static for now, colored by phase.
 - The interface audit patterns updated to the current elapsed and context label layouts. `bun scripts/verify-interface.ts` -> 10/10. `bun scripts/check-font.ts` passes with the rail glyph present.
 - Evidence: focused `bun test apps/cli/src/tui/components` plus the glyph registry -> 64 pass, 0 fail.
+
+## Running rail wave slice
+
+- A running tool call animates its rail with a traveling shade wave, one shade step per frame and per row. Settled calls keep the solid phase color.
+- Evidence: focused `bun test apps/cli/src/tui/visual-polish.test.tsx apps/cli/src/tui/components` -> 64 pass, 0 fail. `bun scripts/verify-interface.ts` -> 10/10.

@@ -10,7 +10,7 @@ import { ThemeProvider } from "./theme";
 import type { ToolCallState } from "./types";
 import { Composer, cursorVisible } from "./components/composer";
 import { shimmerOffset } from "./components/phase";
-import { ToolCallView } from "./components/tool-call-view";
+import { railShadeIndex, ToolCallView } from "./components/tool-call-view";
 
 process.env["FORCE_COLOR"] = "3";
 const { driveTui } = await import("./test-harness/verify-tui");
@@ -35,6 +35,15 @@ describe("visual polish", () => {
     expect(shimmerOffset(7, 7)).toBe(0);
     expect(shimmerOffset(-1, 7)).toBe(6);
     expect(shimmerOffset(3, 0)).toBe(0);
+  });
+
+  test("the running rail wave advances one shade per frame and row", () => {
+    expect(railShadeIndex(0, 0, 6)).toBe(0);
+    expect(railShadeIndex(1, 0, 6)).toBe(1);
+    expect(railShadeIndex(0, 2, 6)).toBe(2);
+    expect(railShadeIndex(7, 0, 6)).toBe(1);
+    expect(railShadeIndex(-1, 0, 6)).toBe(5);
+    expect(railShadeIndex(3, 0, 0)).toBe(0);
   });
 
   test("the cursor alternates on even frames and hides when locked", () => {
