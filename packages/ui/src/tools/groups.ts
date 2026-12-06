@@ -1,6 +1,6 @@
-import { truncate } from "../format";
-import { GLYPH } from "../glyphs";
-import type { Tone } from "../tones";
+import { truncate } from "../layout/format";
+import { GLYPH } from "../theme/glyphs";
+import type { Tone } from "../theme/tones";
 import { callFileName } from "./summary";
 import {
   classifyTool,
@@ -62,7 +62,9 @@ function headlinePart(
   const running = calls.some((call) => call.phase === "running");
   let target: string;
   if (single && (kind === "edit" || kind === "write")) {
-    target = callFileName(calls[0]!) ?? `1 ${spec.noun[0]}`;
+    const first = calls[0];
+    target =
+      (first !== undefined ? callFileName(first) : null) ?? `1 ${spec.noun[0]}`;
   } else if (single && (kind === "execute" || kind === "other")) {
     target = `a ${spec.noun[0]}`;
   } else {

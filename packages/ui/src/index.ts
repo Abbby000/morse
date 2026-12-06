@@ -1,4 +1,4 @@
-export { CSS_PREFIX, cssVariables } from "./css";
+export { CSS_PREFIX, cssVariables } from "./theme/css";
 export {
   blendContextColor,
   contextBarColor,
@@ -10,7 +10,7 @@ export {
   fmtPct5,
   usagePercentage,
   type ColorBreakpoint,
-} from "./context-bar";
+} from "./layout/context-bar";
 export {
   progressBarCells,
   progressBarText,
@@ -18,14 +18,14 @@ export {
   PROGRESS_PARTIALS,
   type ProgressCell,
   type ProgressCellKind,
-} from "./progress-bar";
+} from "./layout/progress-bar";
 export {
   todoEmptyMessage,
   todoPaneHeight,
   visibleTodos,
   type TodoItem,
   type TodoStatus,
-} from "./todo";
+} from "./layout/todo";
 export {
   creditBarBand,
   creditBarText,
@@ -34,7 +34,7 @@ export {
   type UsagePeriod,
   type UsageWarning,
   type UsageWarningInput,
-} from "./credit-bar";
+} from "./layout/credit-bar";
 export {
   computeRail,
   railWidth,
@@ -43,8 +43,8 @@ export {
   MIN_TERMINAL_WIDTH,
   MIN_TURNS,
   type RailViewport,
-  type TimelineRail as TimelineRailGeometry,
-} from "./timeline";
+  type TimelineRail as TimelineRailGeometry, // typed-ok: re-export alias under its public name
+} from "./layout/timeline";
 export {
   branchLabel,
   displayPath,
@@ -55,7 +55,7 @@ export {
   formatTurnTokens,
   truncate,
   truncateToWidth,
-} from "./format";
+} from "./layout/format";
 export {
   GLYPH,
   GLYPHS,
@@ -64,7 +64,7 @@ export {
   isSingleCellGlyph,
   type GlyphSpec,
   type SpinnerFrame,
-} from "./glyphs";
+} from "./theme/glyphs";
 export {
   inline,
   parseMarkdown,
@@ -72,7 +72,7 @@ export {
   type MarkdownBlock,
   type MarkdownParseOptions,
   type TableAlign,
-} from "./text";
+} from "./layout/text";
 export {
   ANSI,
   DARK,
@@ -90,7 +90,7 @@ export {
   type ThemeColor,
   type ThemeMode,
   type ThemeRole,
-} from "./theme";
+} from "./theme/theme";
 export {
   TONE_ROLE,
   lineText,
@@ -100,5 +100,5 @@ export {
   type Line,
   type Span,
   type Tone,
-} from "./tones";
+} from "./theme/tones";
 export * from "./tools";

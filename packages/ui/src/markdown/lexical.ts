@@ -1,4 +1,4 @@
-import type { Span } from "../tones";
+import type { Span } from "../theme/tones";
 import type { TableAlign } from "./types";
 
 // ASCII punctuation that can be backslash-escaped (CommonMark).

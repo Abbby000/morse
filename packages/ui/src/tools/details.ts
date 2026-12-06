@@ -1,4 +1,4 @@
-import type { Tone } from "../tones";
+import type { Tone } from "../theme/tones";
 import type { ToolCallView, ToolResultView } from "./types";
 
 export type DetailLine = {

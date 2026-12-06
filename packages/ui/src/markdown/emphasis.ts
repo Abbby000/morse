@@ -1,4 +1,4 @@
-import type { Span } from "../tones";
+import type { Span } from "../theme/tones";
 
 export type EmphasisKind = "bold" | "italic" | "strikethrough";
 

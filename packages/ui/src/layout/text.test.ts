@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { inline, parseMarkdown } from "./text";
-import { lineText } from "./tones";
+import { lineText } from "../theme/tones";
 
 describe("markdown blocks", () => {
   test("headings keep their level", () => {

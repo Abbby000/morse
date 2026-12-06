@@ -10,7 +10,7 @@ import {
   fmtPct5,
   usagePercentage,
 } from "./context-bar";
-import { DARK } from "./theme";
+import { DARK } from "../theme/theme";
 
 describe("context bar (grok context_bar.rs)", () => {
   test("fmtContextTokens matches the grok ladder", () => {

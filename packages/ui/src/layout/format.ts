@@ -1,6 +1,6 @@
 /** Small, renderer-neutral formatters. No DOM, no terminal, no React. */
 
-import { glyphWidth } from "./glyphs";
+import { glyphWidth } from "../theme/glyphs";
 
 /** A duration a person reads at a glance. */
 export function formatDuration(ms: number): string {

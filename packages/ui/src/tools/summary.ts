@@ -1,4 +1,4 @@
-import { truncate } from "../format";
+import { truncate } from "../layout/format";
 import type { ToolCallView } from "./types";
 
 /** The one argument a person reads for a tool call. */

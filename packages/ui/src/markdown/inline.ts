@@ -1,4 +1,4 @@
-import type { Line, Span } from "../tones";
+import type { Line, Span } from "../theme/tones";
 import { applyEmphasis, matchEmphasis } from "./emphasis";
 import {
   applyLink,

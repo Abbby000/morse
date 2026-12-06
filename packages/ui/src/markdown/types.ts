@@ -1,4 +1,4 @@
-import type { Line } from "../tones";
+import type { Line } from "../theme/tones";
 
 export type TableAlign = "left" | "center" | "right" | null;
 

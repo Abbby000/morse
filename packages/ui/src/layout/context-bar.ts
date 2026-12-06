@@ -8,7 +8,7 @@
  */
 
 import { progressBarText } from "./progress-bar";
-import type { Theme } from "./theme";
+import type { Theme } from "../theme/theme";
 
 /**
  * A token count as a compact string of at most four characters.

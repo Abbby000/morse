@@ -19,7 +19,7 @@ import {
   toolResultLines,
   type ToolCallView,
 } from "./tools";
-import { GLYPH } from "./glyphs";
+import { GLYPH } from "./theme/glyphs";
 
 function call(
   name: string,

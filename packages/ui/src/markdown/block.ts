@@ -1,4 +1,4 @@
-import type { Line } from "../tones";
+import type { Line } from "../theme/tones";
 import { parseInline } from "./inline";
 import { extractRefDefs } from "./references";
 import {
