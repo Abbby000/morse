@@ -112,15 +112,16 @@ export async function runToolIn(
   }
   const capability = toolCapabilityId(tool.name);
   if (
-    capability !== null &&
     ctx.capabilities !== undefined &&
-    ctx.capabilities.ids().includes(capability) &&
-    !ctx.capabilities.allows(capability)
+    (capability === null || !ctx.capabilities.allows(capability))
   ) {
     return {
       ok: false,
       unavailable: "unavailable",
-      error: `tool "${tool.name}" needs capability ${capability}`,
+      error:
+        capability === null
+          ? `tool "${tool.name}" has no capability grant`
+          : `tool "${tool.name}" needs capability ${capability}`,
     };
   }
 

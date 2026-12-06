@@ -52,6 +52,78 @@ test("a denied tool capability produces an unavailable result", async () => {
   expect(result).toMatchObject({ ok: false, unavailable: "unavailable" });
 });
 
+test("a present but empty registry denies every tool without running it", async () => {
+  let ran = 0;
+  const spy = defineTool({
+    name: "read",
+    description: "read a file",
+    schema: z.object({ path: z.string() }),
+    execute: async () => {
+      ran += 1;
+      return { ok: true, output: "ran" };
+    },
+  });
+  const capabilities = createCapabilityRegistry([]);
+  const result = await runToolIn(
+    [spy],
+    "read",
+    { path: "a.ts" },
+    { ...context(), capabilities },
+  );
+  expect(result).toMatchObject({ ok: false, unavailable: "unavailable" });
+  expect(ran).toBe(0);
+});
+
+test("a registry that grants another tool does not let this one run", async () => {
+  const other = toolCapabilityId("write");
+  if (other === null) throw new Error("bad test id");
+  const capabilities = createCapabilityRegistry([
+    {
+      capability: { id: other, scope: "fs", description: "write files" },
+      allowed: true,
+    },
+  ]);
+  const result = await runToolIn(
+    [tool],
+    "read",
+    { path: "a.ts" },
+    { ...context(), capabilities },
+  );
+  expect(result).toMatchObject({ ok: false, unavailable: "unavailable" });
+});
+
+test("a tool with no capability id is denied when a registry is present", async () => {
+  let ran = 0;
+  const odd = defineTool({
+    name: "RecordDecision",
+    description: "record a decision",
+    schema: z.object({}),
+    execute: async () => {
+      ran += 1;
+      return { ok: true, output: "ran" };
+    },
+  });
+  const granted = toolCapabilityId("read");
+  if (granted === null) throw new Error("bad test id");
+  const capabilities = createCapabilityRegistry([
+    {
+      capability: { id: granted, scope: "fs", description: "read files" },
+      allowed: true,
+    },
+  ]);
+  const result = await runToolIn(
+    [odd],
+    "RecordDecision",
+    {},
+    {
+      ...context(),
+      capabilities,
+    },
+  );
+  expect(result).toMatchObject({ ok: false, unavailable: "unavailable" });
+  expect(ran).toBe(0);
+});
+
 test("a tool runs when capability grants are absent", async () => {
   const result = await runToolIn([tool], "read", { path: "a.ts" }, context());
   expect(result).toEqual({ ok: true, output: "ran" });

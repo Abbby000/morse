@@ -1399,6 +1399,15 @@ test("a context_limit stop reports the stop reason and non-empty text", async ()
   }
 });
 
+test("creation rejects a maxTurns that is not a positive integer", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-limit-turns-"));
+  for (const maxTurns of [0, -3, 2.5, Number.NaN]) {
+    expect(() => scriptedAgent(workspace, [], { maxTurns })).toThrow(
+      "maxTurns must be a positive integer",
+    );
+  }
+});
+
 test("a run stops when its token budget is spent", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-limit-tokens-"));
   const agent = scriptedAgent(

@@ -77,6 +77,12 @@ export function createAgent(config: AgentConfig): Agent {
   const cwd: AbsolutePath = absolutePath(config.cwd ?? process.cwd());
   const shell: ShellKind = deps.shellKind;
   const maxTurns = config.maxTurns ?? DEFAULT_MAX_TURNS;
+  if (
+    config.maxTurns !== undefined &&
+    (!Number.isSafeInteger(config.maxTurns) || config.maxTurns < 1)
+  ) {
+    throw new MorseError("provider", "maxTurns must be a positive integer");
+  }
   if (config.maxCostUsd !== undefined && config.tokenCost === undefined) {
     throw new MorseError(
       "provider",

@@ -15,6 +15,11 @@ export type AbsolutePath = string & { readonly __absolute: unique symbol };
 
 export function absolutePath(value: string): AbsolutePath {
   if (value.trim() === "") throw new Error("path must not be empty");
+  const absolute =
+    value.startsWith("/") ||
+    value.startsWith("\\") ||
+    /^[A-Za-z]:[\\/]/.test(value);
+  if (!absolute) throw new Error(`path must be absolute: ${value}`);
   return value as AbsolutePath;
 }
 
