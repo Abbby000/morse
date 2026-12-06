@@ -1,0 +1,190 @@
+import { expect, test } from "bun:test";
+import {
+  commentViolations,
+  neatViolations,
+  structureViolations,
+  typedViolations,
+} from "./check-hygiene";
+
+const prod = "packages/core/src/agent/agent.ts";
+const testFile = "packages/core/src/agent/agent.test.ts";
+
+test("production code rejects bare any, casts, and ts directives", () => {
+  const source = [
+    "const a: any = 1;",
+    "const b = value as any;",
+    "const c = value as unknown as Thing;",
+    "// @ts-ignore -- probe",
+    "const d: Thing[] = [];",
+  ].join("\n");
+  const messages = typedViolations(source, prod).map((v) => v.message);
+  expect(messages.some((m) => m.includes("bare `any`"))).toBe(true);
+  expect(messages.some((m) => m.includes("`as any`"))).toBe(true);
+  expect(messages.some((m) => m.includes("double cast"))).toBe(true);
+  expect(messages.some((m) => m.includes("@ts-ignore"))).toBe(true);
+  expect(messages.length).toBe(4);
+});
+
+test("tests may cast with as any but never bare any or directives", () => {
+  const source = [
+    "const b = value as any;",
+    "const a: any = 1;",
+    "// @ts-nocheck",
+  ].join("\n");
+  const messages = typedViolations(source, testFile).map((v) => v.message);
+  expect(messages.some((m) => m.includes("`as any`"))).toBe(false);
+  expect(messages.some((m) => m.includes("bare `any`"))).toBe(true);
+  expect(messages.some((m) => m.includes("@ts-nocheck"))).toBe(true);
+});
+
+test("strings and comment prose never false-positive the typed scan", () => {
+  const source = [
+    'const label = "total: any string parses";',
+    "// The parser is pure and total: any string parses.",
+    "const note = `value as any cost`;",
+    "export const parse = (input: string): string => input;",
+  ].join("\n");
+  expect(typedViolations(source, prod)).toEqual([]);
+  expect(commentViolations(source, prod)).toEqual([]);
+});
+
+test("template expressions are code, literal text is not", () => {
+  const source = "const s = `${value as any}`;";
+  expect(typedViolations(source, prod)).toHaveLength(1);
+  expect(typedViolations("const s = `plain text`;", prod)).toEqual([]);
+});
+
+test("a type-parameter constraint may say extends any[]", () => {
+  const source = "type Row<P extends any[]> = P extends any[] ? P : never;";
+  expect(typedViolations(source, prod)).toEqual([]);
+  expect(typedViolations("const rows: any[] = [];", prod)).toHaveLength(1);
+});
+
+test("record and generic any are caught", () => {
+  const source = [
+    "type M = Record<string, any>;",
+    "type F = Map<any, string>;",
+  ].join("\n");
+  expect(typedViolations(source, prod)).toHaveLength(2);
+});
+
+test("generic as casts fail in prod; as const, aliases, and the hatch pass", () => {
+  const source = [
+    "const a = value as ModelInfo;",
+    "const b = value as const;",
+    'import { thing as renamed } from "./thing";',
+    "export { a as result };",
+    "import {",
+    "  alpha as beta,",
+    '} from "./mod";',
+    "const c = raw as Config; // typed-ok: validated by parseConfig above",
+  ].join("\n");
+  const violations = typedViolations(source, prod);
+  expect(violations.map((v) => v.line)).toEqual([1]);
+  expect(violations[0]?.message).toContain("unvalidated `as` cast");
+  expect(typedViolations("const a = value as ModelInfo;", testFile)).toEqual(
+    [],
+  );
+});
+
+test("non-null assertions fail in prod; negation and !== pass", () => {
+  const source = [
+    "const a = maybe!;",
+    "if (!ready) return finish();",
+    "const same = left !== right;",
+    "values[i]!;",
+    "const b = other!; // typed-ok: guarded by the check above",
+  ].join("\n");
+  const violations = typedViolations(source, prod);
+  expect(violations.map((v) => v.line)).toEqual([1, 4]);
+  expect(violations[0]?.message).toContain("non-null assertion");
+  expect(typedViolations("const a = maybe!;", testFile)).toEqual([]);
+});
+
+test("console, debugger, silent catch, and unowned TODO fail in prod source", () => {
+  const source = [
+    'console.log("hi");',
+    "debugger;",
+    "try { work(); } catch {}",
+    "try { work(); } catch { /* safe: best effort only */ }",
+    "// TODO: clean this up later",
+    "// TODO(agent): split by responsibility",
+  ].join("\n");
+  const violations = neatViolations(source, prod);
+  expect(violations.map((v) => v.line)).toEqual([1, 2, 3, 5]);
+  expect(violations.every((v) => v.rule === "neat")).toBe(true);
+  expect(neatViolations('console.log("hi");', "scripts/probe.ts")).toEqual([]);
+  expect(neatViolations(source, testFile).map((v) => v.line)).toEqual([5]);
+});
+
+test("file names must be kebab-case", () => {
+  const manifest = [
+    { directory: "packages/core/src/agent", files: ["agent.ts"] },
+  ];
+  const code = "export const x = 1;\n";
+  const messages = structureViolations(
+    "packages/core/src/agent/BadName.ts",
+    code,
+    manifest,
+  ).map((v) => v.message);
+  expect(messages.join(" ")).toContain("not kebab-case");
+  expect(
+    structureViolations("packages/core/src/agent/good-name.ts", code, []),
+  ).toEqual([]);
+});
+
+test("ai attribution, self-reference, banners, and emoji fail in comments", () => {
+  const source = [
+    "// ----------------------------------------",
+    "// Generated by ChatGPT - do not edit",
+    "// As an AI language model I would add a helper here",
+    "// done 🎉",
+    "// Advance the cursor one step.",
+  ].join("\n");
+  const violations = commentViolations(source, prod);
+  expect(violations.map((v) => v.line)).toEqual([1, 2, 3, 4]);
+  expect(violations.every((v) => v.rule === "ai-comment")).toBe(true);
+});
+
+test("ordinary why-comments pass", () => {
+  const source = [
+    "/** Advance the cursor. Closes any construct left open at EOF. */",
+    "// A test may import its own package by name.",
+  ].join("\n");
+  expect(commentViolations(source, prod)).toEqual([]);
+});
+
+test("structure rejects generic names, strays, empty files, unlisted files", () => {
+  const manifest = [
+    { directory: "packages/core/src/agent", files: ["agent.ts", "index.ts"] },
+  ];
+  const code = "export const x = 1;\n";
+  const rules = (path: string, source = code) =>
+    structureViolations(path, source, manifest).map((v) => v.message);
+  expect(rules("packages/core/src/agent/utils.ts").join(" ")).toContain(
+    "generic file name",
+  );
+  expect(rules("packages/core/src/agent/agent copy.ts").join(" ")).toContain(
+    "copy/backup",
+  );
+  expect(rules("stray.ts").join(" ")).toContain("outside a package");
+  expect(
+    rules("packages/core/src/agent/ghost.ts", "// nothing yet\n").join(" "),
+  ).toContain("empty or comment-only");
+  expect(rules("packages/core/src/agent/plan.ts").join(" ")).toContain(
+    "not listed in modules.json",
+  );
+  expect(
+    structureViolations("scripts/check-hygiene.ts", code, manifest),
+  ).toEqual([]);
+  expect(
+    structureViolations("packages/core/src/agent/agent.ts", code, manifest),
+  ).toEqual([]);
+  expect(
+    structureViolations(
+      "packages/core/src/agent/agent.test.ts",
+      code,
+      manifest,
+    ),
+  ).toEqual([]);
+});
