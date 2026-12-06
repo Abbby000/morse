@@ -1,0 +1,149 @@
+# Framework parity todo
+
+Goal: bring the morse agent framework to parity with the design docs, one
+verifiable slice at a time, committing and pushing each slice on its own.
+
+Parity means, together:
+
+- `docs/framework-foundation.md` paths 1–6 completed in order (WS-H hygiene,
+  WS-A execution foundation/P0, WS-B protocol remainder, WS-C thin ontology,
+  WS-D efficiency + WS-E trust, F-01 plan-only for S3–S8).
+- `.agents/work/parity-tracker.md` open rows closed with evidence:
+  ontology/world-model constraints, compatibility adapters, protocol
+  envelope v1, full 10-step PEP sequence, status branch/cost, plan display.
+- P0 exit held: invariant suite (A-13) green, fault injection (A-12) green,
+  rollback (A-07) green, eval smoke stable for five runs. No row is done
+  without a command output recorded.
+
+## Concurrency protocol (another agent shares this tree)
+
+- No worktrees. One shared checkout on `main`. Never stash, revert, reset,
+  or format the other agent's files.
+- Before editing and before committing: `git status --short`, `git log`,
+  `git fetch origin`. Stage only paths this session owns.
+- Paths owned by the other agent (snapshot 2026-12-06, recheck each time):
+  `packages/core/src/agent/*`, `packages/core/src/tools/*`,
+  `packages/core/src/providers/*`, `apps/cli/src/approve*`,
+  `apps/cli/src/tui/*`, `packages/ui/src/*`, `scripts/upgrade-score.ts`,
+  `scripts/verify-interface.ts`, `docs/*` edits, untracked README/skill files.
+  In flight there: typed-error work, capability gate, rogue-adapter test.
+- Commit in plain English per `.agents/skills/commit-messages/SKILL.md`
+  (no slice codes in the subject), then push to `origin main` in the same
+  turn. Never force-push. If `main` is behind and the tree carries the
+  other agent's uncommitted work, do not rebase over it: commit only own
+  paths, try the push, and record the divergence instead of forcing sync.
+- Never `--no-verify`. If a gate fails on the other agent's area, record it
+  and pick a disjoint slice.
+
+## Todo in order
+
+### 1. Finish WS-A — execution foundation (P0)
+
+- [ ] A-06 exact/anchored edit, zero-or-many matches is an error.
+      Gate: edit tests.
+- [ ] A-07 checkpoint before every mutation, one-command rollback.
+      Gate: checkpoint tests.
+- [ ] A-09 turn/token/cost/repeated-failure limits each trip.
+      Gate: agent loop tests.
+- [ ] A-11 abort during provider call and tool call stops work.
+      Gate: agent loop tests.
+- [ ] A-12 fault-injection suite green (malformed calls, dropped streams,
+      killed writes). Harness exists at `evals/fault-injection.ts`.
+- [ ] A-14 mutations on one entity serialized. Gate: journal tests.
+- [ ] A-15 typed errors with model- and user-readable messages.
+      (Other agent in flight; take over only after they land or stall.)
+- [ ] A-16 rogue adapter denied at the policy gate.
+      (Other agent in flight; `rogue-adapter.test.ts` present untracked.)
+- [ ] A-17 structured plan validated before execution. Gate: plan tests.
+- [ ] A-13 invariant violation suite green + five-run eval smoke stable.
+      This closes P0 (REQ-092–REQ-095). File exists at
+      `packages/core/src/agent/invariants.test.ts`; exit not yet recorded.
+
+### 2. Finish WS-B — protocol and process model
+
+- [ ] B-12 TUI thin client landed as its own commit (implemented, focused
+      gate green per `state.md`; no commit on `main` yet).
+- [ ] B-13 client memory/render budgets landed (`scripts/check-perf-budgets.ts`
+      exists; commit pending B-12).
+- [ ] B-14 terminal restored on every exit + written remote-auth plan
+      (`docs/security-plan.md` absent; plan only, no remote surface).
+- [ ] B-05 follow-up: verify MCP/LSP against official specs for a chosen
+      version, or record deliberate non-adoption in the ADR.
+
+### 3. WS-C — thin ontology on the same gate (after A-13)
+
+- [ ] C-01 core ontology pack, C-02 code-workspace pack, C-08 pack gate.
+- [ ] C-03 constraint engine feeding the PEP; untrusted tools denied
+      until annotated.
+- [ ] C-04 invariant suite passes unchanged with ontology-sourced constraints.
+- [ ] C-05 scoped, expiring allow-always approvals written to the ledger.
+- [ ] C-06 ledger-derived report with unverified section.
+- [ ] C-07 session replay from ledger verifies.
+
+### 4. WS-D efficiency + WS-E trust (dogfooding gates)
+
+- [ ] D-03 tool output capped before it reaches the model.
+- [ ] D-04 lazy capability catalog.
+- [ ] D-05 deterministic compaction keeping goal/plan/entities/claims.
+- [ ] D-01 token attribution and D-02 latency attribution in the ledger.
+- [ ] D-06 model routing shadow mode with global off switch.
+- [ ] D-07 ontology on/off comparison, five runs, kill criteria recorded.
+- [ ] E-01 trust labels on projected context (`tool-data`/`external`
+      cannot act as instructions; world-model projection exists).
+- [ ] E-02 provenance on claims and observations.
+- [ ] E-03 prompt-injection suite (`evals/injection.test.ts` absent).
+- [ ] E-04 secret canary absent from model context and logs.
+- [ ] E-05 license and data-handling decisions recorded.
+
+### 5. WS-H hygiene leftovers
+
+- [ ] H-02, H-03, H-04, H-15, H-17 (H-01 and H-16 done). Recheck each
+      against HEAD before starting; backlog status column is stale.
+
+### 6. Plan only
+
+- [ ] F-01 `docs/surface-backend-plan.md` for S3–S8. No application code.
+      Remote surfaces stay blocked by D-12 until Wave 1 and Wave 2 pass.
+
+### Decisions to record when their slice comes up
+
+D-11, D-12, D-13, D-16, D-19 block framework claims; D-08–D-24 readings in
+`.agents/work/doc-issues.md`. Protocol version policy before a second
+surface uses ADR version 1.0.0.
+
+## Progress log
+
+- 2026-12-06: goal and this todo created. Baseline: local `main` ahead 1
+  (other agent), behind 2 (`4113f0b`, `b3fd20c`); large dirty tree owned by
+  the other agent per the snapshot above.
+- 2026-12-06: first own slice is the stale-pointer repair in
+  `docs/decisions.tsv` plus a root pointer checker and test. Disjoint from
+  the other agent (typed errors, capability gate, rogue adapter, CLI/TUI/UI
+  work). Checker, focused tests, type check, boundaries, docs check, and
+  stack gate all pass. Commits are path-limited; push waits on syncing with
+  `origin/main` without rebasing over the other agent's uncommitted work.
+- 2026-12-06: both commits attempted and blocked by the pre-commit hook,
+  never bypassed. Blockers, all outside this session's files: connect TUI
+  tests timing out under parallel load; the other agent's in-flight plan
+  test failing type check (`plan` not yet in `RunOptions`); the manifest
+  test waiting on its worker. Retry when type check is green on the tree,
+  the manifest checker exists, and load has subsided. Local `main` was
+  ahead 2, behind 3 at that point; no force-push, no rebase over dirty
+  work.
+- 2026-12-06: swarm of five subagents launched on disjoint slices
+  (manifest sync, secret canary, injection suite, MCP/LSP verification,
+  surface plan draft). Workers create files only; commits stay with the
+  parent, path-limited per slice.
+- 2026-12-06: swarm results verified by the parent re-running the gates:
+  manifest sync PASS (4 tests, checker ok, 28 real paths exist; bare
+  filenames in modules.json stay covered by the modules script); secret
+  canary PASS (3 tests, CLI ok, leak probe exits 1; CLI scans in-process
+  sample blocks only, limits stated in its header); surface plan draft
+  PASS (6 tranche rows S3–S8, each with wave gate and conformance suite).
+  Injection suite still running at that point. Type gate green again
+  (377 files) after the other agent's plan types landed in their tree.
+- 2026-12-06: MCP/LSP verification PASS (parent-checked draft,
+  `.agents/work/mcp-lsp-followup-draft.md`): official specs fetched for
+  MCP 2026-07-28 and LSP 3.18; recommendation is adopt-later as adapter
+  inputs (MCP stdio client first, LSP narrow read-only bridge), neither
+  as the base session protocol. ADR update itself stays a later slice.
