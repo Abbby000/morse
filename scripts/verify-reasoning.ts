@@ -37,11 +37,19 @@ const first = await requestTurn({ ...base, history });
 console.log("--- turn 1 ---");
 console.log("text:", JSON.stringify(first.text));
 console.log("continuation items:", first.continuation.length);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 for (const item of first.continuation) {
-  const record = item as Record<string, unknown>;
+  if (!isRecord(item)) {
+    console.log("  item:", typeof item);
+    continue;
+  }
+  const record = item;
   console.log(
     "  item type:",
-    record.type,
+    record["type"],
     "keys:",
     Object.keys(record).join(","),
   );
