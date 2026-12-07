@@ -170,7 +170,7 @@ surface uses ADR version 1.0.0.
   fails. Their manifest update lands with that slice; do not edit the
   manifest or reinstall over them. Also queued: the B-14 draft, the
   ledger design draft, the license checker, and the 36-file
-  `docs/Architecture/` tree (docs check green).
+  `docs/canonical/architecture/` tree (docs check green).
 - 2026-12-06: the other agent rebased and synced `main`; the three
   landed commits were pushed (`733e454` todo, `c7c8ca9` decision
   pointers, `c69e0fe` their typed errors; push exit 0). B-14 draft PASS

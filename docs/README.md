@@ -13,6 +13,7 @@ These files describe the current code and design.
 - [Headless server runtime](canonical/server-runtime.md) owns routes and runtime behavior.
 - [Session protocol framing](canonical/adr/0001-session-protocol.md) owns the session protocol decision.
 - `canonical/decisions.tsv` owns the append-only decision trail. The test in `scripts/docs.test.ts` checks each row shape.
+- [Architecture breakdown](canonical/architecture/README.md) splits the framework into parts that can be built one slice at a time.
 
 ## Generated
 

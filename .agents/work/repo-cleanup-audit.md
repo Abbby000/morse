@@ -48,7 +48,7 @@ untracked with an unknown owner; left untouched.
 
 Manifest sync, secret canary, license checker, injection suite, the
 MCP/LSP draft, the surface-plan draft, the B-14 draft, the ledger
-design draft, the 45-file `docs/Architecture/` tree, and this audit
+design draft, the 45-file `docs/canonical/architecture/` tree, and this audit
 plus the parity todo itself. Each passes its focused gates (37 checker
 tests green in one sweep; docs check green; types green at 388 files).
 They land as path-limited modular commits plus push as soon as the
