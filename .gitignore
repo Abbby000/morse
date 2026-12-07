@@ -5,3 +5,6 @@ dist/
 .env
 .DS_Store
 Thumbs.db
+.eslintcache
+# Agent audit run logs: regenerable evidence, not source.
+.agents/work/audits/*.log
