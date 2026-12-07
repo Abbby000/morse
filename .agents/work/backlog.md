@@ -1,0 +1,95 @@
+# Backlog (Phase 2)
+
+Goal -> Workstream -> Epic -> Task -> Slice. Existing work is carried over, never restarted. Slice count: 69. Carried over: 10.
+
+## Tree
+
+- **WS-H**
+  - Install and verification baseline
+    - H-01 Obtain decision and repair the incomplete install (task: implement and verify H-01)
+  - Committed defect ratification
+    - H-02 Fix the non-existent toolDetailLimit import (task: implement and verify H-02)
+    - H-03 Regenerate stale generated docs (task: implement and verify H-03)
+  - Stack reconciliation
+    - H-04 Add dated corrections to the stack facts ledger (task: implement and verify H-04)
+  - Out-of-scope ratification
+    - H-05 Ratify the scripted provider with a parity test (task: implement and verify H-05)
+    - H-06 Ratify the claim and evidence ledger (task: implement and verify H-06)
+    - H-07 Ratify completion gating in the agent loop (task: implement and verify H-07)
+    - H-08 Ratify the eval harness with a variance report (task: implement and verify H-08)
+    - H-09 Ratify the world model foundation (task: implement and verify H-09)
+    - H-10 Ratify TUI signal handling (task: implement and verify H-10)
+    - H-11 Ratify TUI layout changes with an interface gate (task: implement and verify H-11)
+    - H-12 Ratify type-ahead input (task: implement and verify H-12)
+    - H-13 Ratify code-block highlighting (task: implement and verify H-13)
+    - H-14 Ratify hooks and CI wiring with a decision record (task: implement and verify H-14)
+  - Hygiene
+    - H-15 Repair stale decision pointers (task: implement and verify H-15)
+    - H-16 Add a test-integrity gate (task: implement and verify H-16)
+    - H-17 Add manifest and documentation sync check (task: implement and verify H-17)
+- **WS-A**
+  - Policy and runtime foundation
+    - A-01 Define one policy enforcement point interface (task: implement and verify A-01)
+    - A-02 Build the runtime confinement module (task: implement and verify A-02)
+  - Reliability baseline
+    - A-03 Move core tool filesystem callers to the runtime (task: implement and verify A-03)
+    - A-04 Add path traversal and symlink invariant tests (task: implement and verify A-04)
+    - A-05 Enforce fresh ReadReceipt before edit (task: implement and verify A-05)
+    - A-06 Enforce exact or anchored edit matching (task: implement and verify A-06)
+    - A-07 Prove checkpoint before mutation and rollback (task: implement and verify A-07)
+    - A-08 Prove atomic write invariants (task: implement and verify A-08)
+    - A-09 Add turn, token, cost and failure loop limits (task: implement and verify A-09)
+    - A-10 Add shell timeout, caps, process-group kill (task: implement and verify A-10)
+    - A-11 Add cancellation propagation (task: implement and verify A-11)
+    - A-12 Add a fault-injection harness (task: implement and verify A-12)
+    - A-13 Add the invariant violation suite (task: implement and verify A-13)
+    - A-14 Serialize mutations per entity (task: implement and verify A-14)
+    - A-15 Add a typed error taxonomy (task: implement and verify A-15)
+    - A-16 Add a rogue adapter test (task: implement and verify A-16)
+    - A-17 Validate structured plans before execution (task: implement and verify A-17)
+- **WS-B**
+  - Protocol extraction
+    - B-01 Define the Session Protocol interface (task: implement and verify B-01)
+    - B-02 Define the Execution Protocol interface (task: implement and verify B-02)
+    - B-03 Add schema validation at the boundary (task: implement and verify B-03)
+    - B-04 Add version handshake and negotiation (task: implement and verify B-04)
+    - B-05 Write the protocol standards ADR (task: implement and verify B-05)
+    - B-06 Add protocol contract tests and golden transcripts (task: implement and verify B-06)
+    - B-07 Build the fake surface harness (task: implement and verify B-07)
+  - Process model
+    - B-08 Build the benchmark harness first (task: implement and verify B-08)
+    - B-09 Build the CLI launcher (task: implement and verify B-09)
+    - B-10 Run the kernel as a long-lived process (task: implement and verify B-10)
+    - B-11 Add the local socket backend (task: implement and verify B-11)
+    - B-12 Make the TUI a thin client (task: implement and verify B-12)
+    - B-13 Enforce client memory and render budgets (task: implement and verify B-13)
+    - B-14 Add terminal cleanup and remote auth plan (task: implement and verify B-14)
+- **WS-C**
+  - Thin ontology
+    - C-01 Define the core ontology pack (task: implement and verify C-01)
+    - C-02 Define the code-workspace pack (task: implement and verify C-02)
+    - C-03 Build the constraint engine feeding the PEP (task: implement and verify C-03)
+    - C-04 Reproduce invariant tests from ontology-sourced constraints (task: implement and verify C-04)
+    - C-05 Add scoped allow-always approvals with expiry (task: implement and verify C-05)
+    - C-06 Add the ledger-derived report with an unverified section (task: implement and verify C-06)
+    - C-07 Add replay verification for a ledger (task: implement and verify C-07)
+    - C-08 Add pack quality gate (task: implement and verify C-08)
+- **WS-D**
+  - Efficiency
+    - D-01 Attribute tokens in the ledger (task: implement and verify D-01)
+    - D-02 Attribute latency in the ledger (task: implement and verify D-02)
+    - D-03 Cap and expand tool output (task: implement and verify D-03)
+    - D-04 Make the capability catalog lazy (task: implement and verify D-04)
+    - D-05 Make compaction deterministic with retention checks (task: implement and verify D-05)
+    - D-06 Add routing shadow mode and off switch (task: implement and verify D-06)
+    - D-07 Compare ontology on and off with five runs (task: implement and verify D-07)
+- **WS-E**
+  - Trust and context
+    - E-01 Add trust labels to projected context (task: implement and verify E-01)
+    - E-02 Add provenance to claims and observations (task: implement and verify E-02)
+    - E-03 Build the injection suite (task: implement and verify E-03)
+    - E-04 Add a secret canary test (task: implement and verify E-04)
+    - E-05 Add a license and data-handling check (task: implement and verify E-05)
+- **REQ-053,REQ-054,REQ-055,REQ-056,REQ-057,REQ-058,REQ-059**
+  - B-14
+    - F-01 Plan later surfaces and backends S3-S8 (task: implement and verify F-01)

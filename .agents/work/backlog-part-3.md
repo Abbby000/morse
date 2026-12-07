@@ -1,0 +1,188 @@
+# Backlog (Phase 2, continued)
+
+Continued from `backlog.md`.
+
+## Traceability matrix
+
+### Requirements to slices
+
+| REQ-001 | A-02, A-03, A-04, A-13 |
+| REQ-002 | H-09, A-01, A-05, A-13, C-03 |
+| REQ-003 | A-06, A-13, B-03 |
+| REQ-004 | H-05, H-07, A-07, A-12, A-13 |
+| REQ-005 | A-02, A-08, A-13 |
+| REQ-006 | A-09, A-13 |
+| REQ-007 | A-02, A-10, A-13, A-15 |
+| REQ-008 | A-13, E-01, E-03, E-04 |
+| REQ-009 | A-11, A-12, A-13 |
+| REQ-010 | H-10, A-13, B-14 |
+| REQ-011 | H-06, H-07, A-13, C-06 |
+| REQ-012 | H-16, A-13 |
+| REQ-013 | A-01, A-13, A-16, B-02, C-03, C-04, D-05 |
+| REQ-014 | C-01, C-02, C-04 |
+| REQ-015 | H-08 |
+| REQ-016 | A-01, A-02, A-03, A-15, A-16, D-03, D-04 |
+| REQ-017 | A-10 |
+| REQ-018 | E-01, E-02, E-03 |
+| REQ-019 | A-01, A-16, C-03 |
+| REQ-020 | E-04 |
+| REQ-021 | A-04, A-10 |
+| REQ-022 | B-14 |
+| REQ-023 | H-06, C-06 |
+| REQ-024 | H-09, A-05, E-02 |
+| REQ-025 | C-03 |
+| REQ-026 | D-05 |
+| REQ-027 | A-14 |
+| REQ-028 | H-08, A-12 |
+| REQ-029 | D-01, D-02, D-04 |
+| REQ-030 | A-09 |
+| REQ-031 | D-06 |
+| REQ-032 | B-01, B-04 |
+| REQ-033 | H-05 |
+| REQ-034 | B-01, B-02, B-07 |
+| REQ-035 | C-01, C-02, C-08 |
+| REQ-036 | H-03, H-17 |
+| REQ-037 | H-14, H-16 |
+| REQ-038 | E-05 |
+| REQ-039 | C-05 |
+| REQ-040 | H-11, H-13 |
+| REQ-041 | A-13 |
+| REQ-042 | C-04 |
+| REQ-043 | C-06 |
+| REQ-044 | D-05 |
+| REQ-045 | A-17 |
+| REQ-046 | B-12 |
+| REQ-047 | F-01 |
+| REQ-048 | E-03 |
+| REQ-049 | F-01 |
+| REQ-050 | D-07 |
+| REQ-051 | B-01, B-02, B-03, B-04, B-06, B-07 |
+| REQ-052 | B-12 |
+| REQ-053 | F-01 |
+| REQ-054 | F-01 |
+| REQ-055 | F-01 |
+| REQ-056 | F-01 |
+| REQ-057 | F-01 |
+| REQ-058 | F-01 |
+| REQ-059 | F-01 |
+| REQ-060 | B-08 |
+| REQ-061 | B-13 |
+| REQ-062 | B-11 |
+| REQ-063 | D-05 |
+| REQ-064 | D-07 |
+| REQ-065 | D-03 |
+| REQ-066 | B-08 |
+| REQ-067 | B-08 |
+| REQ-068 | B-13 |
+| REQ-069 | B-13 |
+| REQ-070 | B-13 |
+| REQ-071 | B-13 |
+| REQ-072 | B-05, B-06, B-08, B-14, C-07, D-01, D-02 |
+| REQ-073 | A-16 |
+| REQ-074 | B-06 |
+| REQ-075 | A-13 |
+| REQ-076 | A-15 |
+| REQ-077 | C-07 |
+| REQ-078 | B-14 |
+| REQ-079 | B-12 |
+| REQ-080 | H-17 |
+| REQ-081 | C-08 |
+| REQ-082 | H-17 |
+| REQ-083 | B-09, B-10 |
+| REQ-084 | B-09, B-11 |
+| REQ-085 | B-10, B-11 |
+| REQ-086 | B-12 |
+| REQ-087 | H-12, B-12 |
+| REQ-088 | B-12, B-13 |
+| REQ-089 | B-12 |
+| REQ-090 | B-12 |
+| REQ-091 | B-13 |
+| REQ-092 | A-13 |
+| REQ-093 | A-12 |
+| REQ-094 | A-07 |
+| REQ-095 | D-05 |
+| REQ-096 | C-07 |
+| REQ-097 | H-08 |
+| REQ-098 | B-14 |
+| REQ-099 | H-17 |
+| REQ-100 | H-01 |
+| REQ-101 | H-02 |
+| REQ-102 | H-03 |
+| REQ-103 | H-01, H-14 |
+| REQ-104 | H-17 |
+| REQ-105 | H-15, H-17 |
+| REQ-106 | H-04, H-17 |
+
+### Slices to requirements
+
+| H-01 | REQ-100,REQ-103 |
+| H-02 | REQ-101 |
+| H-03 | REQ-102,REQ-036 |
+| H-04 | REQ-106 |
+| H-05 | REQ-033,REQ-004 |
+| H-06 | REQ-011,REQ-023 |
+| H-07 | REQ-011,REQ-004 |
+| H-08 | REQ-015,REQ-028,REQ-097 |
+| H-09 | REQ-024,REQ-002 |
+| H-10 | REQ-010 |
+| H-11 | REQ-040 |
+| H-12 | REQ-087 |
+| H-13 | REQ-040 |
+| H-14 | REQ-037,REQ-103 |
+| H-15 | REQ-105 |
+| H-16 | REQ-012,REQ-037 |
+| H-17 | REQ-036,REQ-080,REQ-082,REQ-099,REQ-104,REQ-105,REQ-106 |
+| A-01 | REQ-002,REQ-013,REQ-016,REQ-019 |
+| A-02 | REQ-001,REQ-005,REQ-007,REQ-016 |
+| A-03 | REQ-001,REQ-016 |
+| A-04 | REQ-001,REQ-021 |
+| A-05 | REQ-002,REQ-024 |
+| A-06 | REQ-003 |
+| A-07 | REQ-004,REQ-094 |
+| A-08 | REQ-005 |
+| A-09 | REQ-006,REQ-030 |
+| A-10 | REQ-007,REQ-017,REQ-021 |
+| A-11 | REQ-009 |
+| A-12 | REQ-004,REQ-009,REQ-028,REQ-093 |
+| A-13 | REQ-001,REQ-002,REQ-003,REQ-004,REQ-005,REQ-006,REQ-007,REQ-008,REQ-009,REQ-010,REQ-011,REQ-012,REQ-013,REQ-041,REQ-075,REQ-092 |
+| A-14 | REQ-027 |
+| A-15 | REQ-007,REQ-016,REQ-076 |
+| A-16 | REQ-013,REQ-016,REQ-019,REQ-073 |
+| B-01 | REQ-032,REQ-034,REQ-051 |
+| B-02 | REQ-013,REQ-034,REQ-051 |
+| B-03 | REQ-051,REQ-003 |
+| B-04 | REQ-032,REQ-051 |
+| B-05 | REQ-072 |
+| B-06 | REQ-051,REQ-072,REQ-074 |
+| B-07 | REQ-034,REQ-051 |
+| B-08 | REQ-060,REQ-066,REQ-067,REQ-072 |
+| B-09 | REQ-083,REQ-084 |
+| B-10 | REQ-083,REQ-085 |
+| B-11 | REQ-062,REQ-084,REQ-085 |
+| B-12 | REQ-046,REQ-052,REQ-079,REQ-086,REQ-087,REQ-088,REQ-089,REQ-090 |
+| B-13 | REQ-061,REQ-068,REQ-069,REQ-070,REQ-071,REQ-088,REQ-091 |
+| B-14 | REQ-010,REQ-022,REQ-072,REQ-078,REQ-098 |
+| C-01 | REQ-014,REQ-035 |
+| C-02 | REQ-014,REQ-035 |
+| C-03 | REQ-002,REQ-013,REQ-019,REQ-025 |
+| C-04 | REQ-013,REQ-014,REQ-042 |
+| C-05 | REQ-039 |
+| C-06 | REQ-011,REQ-023,REQ-043 |
+| C-07 | REQ-072,REQ-077,REQ-096 |
+| C-08 | REQ-035,REQ-081 |
+| D-01 | REQ-072,REQ-029 |
+| D-02 | REQ-072,REQ-029 |
+| D-03 | REQ-065,REQ-016 |
+| D-04 | REQ-016,REQ-029 |
+| D-05 | REQ-013,REQ-026,REQ-044,REQ-063,REQ-095 |
+| D-06 | REQ-031 |
+| E-01 | REQ-018,REQ-008 |
+| E-02 | REQ-024,REQ-018 |
+| E-03 | REQ-008,REQ-018,REQ-048 |
+| E-04 | REQ-008,REQ-020 |
+| E-05 | REQ-038 |
+| F-01 | .agents/work/followups.md; docs/surface-backend-plan.md,REQ-047,REQ-049,REQ-053,REQ-054,REQ-055,REQ-056,REQ-057,REQ-058,REQ-059 |
+| A-17 | REQ-045 |
+| D-07 | REQ-050,REQ-064 |
+
+Unmapped requirements: none.
