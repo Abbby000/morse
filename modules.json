@@ -38,6 +38,7 @@
         "types.ts",
         "world-model.ts",
         "projection.ts",
+        "sanitize.ts",
         "constraints.ts",
         "index.ts"
       ],
@@ -64,6 +65,8 @@
     {
       "directory": "packages/core/src/protocols",
       "files": [
+        "async-tool.ts",
+        "socket-frames.ts",
         "execution.ts",
         "handshake.ts",
         "local-backend.ts",
@@ -85,7 +88,7 @@
     },
     {
       "directory": "packages/core/src/verify",
-      "files": ["types.ts", "verify.ts", "report.ts", "index.ts"],
+      "files": ["types.ts", "verify.ts", "report.ts", "replay.ts", "index.ts"],
       "rule": "Core owns claim and evidence records for run verification."
     },
     {
@@ -102,6 +105,7 @@
         "request.ts",
         "runtime.ts",
         "stable-json.ts",
+        "subagent-spec.ts",
         "types.ts"
       ],
       "rule": "Core owns the agent engine and its shared helpers."
