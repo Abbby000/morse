@@ -46,7 +46,7 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 | `bun run size`               | `bun scripts/check-size.ts --all`                                   |
 | `bun run stack:verify`       | `bun run scripts/verify-stack.ts`                                   |
 | `bun run static`             | `bun scripts/check-static.ts`                                       |
-| `bun run test`               | `bun test`                                                          |
+| `bun run test`               | `bun test --timeout 20000`                                          |
 | `bun run test-accompaniment` | `bun scripts/check-test-accompaniment.ts`                           |
 | `bun run verify-connect`     | `bun scripts/verify-connect.ts`                                     |
 | `bun run verify-opencode`    | `bun scripts/verify-opencode.ts`                                    |

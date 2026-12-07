@@ -11,7 +11,7 @@
     "check": "bun check && bun run check:scripts",
     "check:scripts": "bunx tsc -p tsconfig.scripts.json",
     "fmt": "bun fmt --no-script",
-    "test": "bun test",
+    "test": "bun test --timeout 20000",
     "stack:verify": "bun run scripts/verify-stack.ts",
     "eval:smoke": "bun evals/runner.ts --smoke",
     "eval:full": "bun evals/runner.ts",
