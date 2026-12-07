@@ -6,32 +6,32 @@ Packages never import scripts.
 
 ## Start here
 
-| Task                    | Read first                                                      |
-| ----------------------- | --------------------------------------------------------------- |
-| Generated docs          | `generate.ts`                                                   |
-| Boundaries              | `check-boundaries.ts`, `boundary-rules.generated.ts`            |
-| Module layout           | `check-modules.ts`                                              |
-| File size gate          | `check-size.ts`                                                 |
-| Hygiene gate (staged)   | `check-hygiene.ts`                                              |
-| Lint ratchet            | `check-lint.ts`, `eslint-baseline.json`, `oxlint-baseline.json` |
-| Import cycles           | `check-cycles.ts`, `cycle-baseline.json`                        |
-| Dead code (knip)        | `check-deadcode.ts`, `knip-baseline.json`                       |
-| Secret patterns         | `check-secrets.ts`                                              |
-| Baseline helpers        | `baseline.ts`                                                   |
-| All static gates        | `check-static.ts` (`bun run static`)                            |
-| Changed-file listing    | `changed-files.ts`                                              |
-| Diff size budget        | `check-diff-size.ts`                                            |
-| Test accompaniment      | `check-test-accompaniment.ts`                                   |
-| Public-surface snapshot | `check-api-snapshot.ts`, `api-snapshot.json`                    |
-| Burn-down record        | `check-burndown.ts`, `burndown.json`                            |
-| Hook presence           | `check-hooks.ts`                                                |
-| Module scaffolder       | `new-module.ts`                                                 |
-| Font and glyph gate     | `check-font.ts`                                                 |
-| Perf budgets            | `check-perf-budgets.ts`                                         |
-| Doc path and shape test | `docs.test.ts`                                                  |
-| Upgrade scorecard       | `upgrade-score.ts`                                              |
-| Server smoke test       | `smoke-server.ts`                                               |
-| Stack facts             | `verify-stack.ts`, `verify-stack-lib.ts`                        |
+| Task                    | Read first                                           |
+| ----------------------- | ---------------------------------------------------- |
+| Generated docs          | `generate.ts`                                        |
+| Boundaries              | `check-boundaries.ts`, `boundary-rules.generated.ts` |
+| Module layout           | `check-modules.ts`                                   |
+| File size gate          | `check-size.ts`                                      |
+| Hygiene gate (staged)   | `check-hygiene.ts`                                   |
+| Lint ratchet            | `check-lint.ts`, `oxlint-baseline.json`              |
+| Import cycles           | `check-cycles.ts`, `cycle-baseline.json`             |
+| Dead code (knip)        | `check-deadcode.ts`, `knip-baseline.json`            |
+| Secret patterns         | `check-secrets.ts`                                   |
+| Baseline helpers        | `baseline.ts`                                        |
+| All static gates        | `check-static.ts` (`bun run static`)                 |
+| Changed-file listing    | `changed-files.ts`                                   |
+| Diff size budget        | `check-diff-size.ts`                                 |
+| Test accompaniment      | `check-test-accompaniment.ts`                        |
+| Public-surface snapshot | `check-api-snapshot.ts`, `api-snapshot.json`         |
+| Burn-down record        | `check-burndown.ts`, `burndown.json`                 |
+| Hook presence           | `check-hooks.ts`                                     |
+| Module scaffolder       | `new-module.ts`                                      |
+| Font and glyph gate     | `check-font.ts`                                      |
+| Perf budgets            | `check-perf-budgets.ts`                              |
+| Doc path and shape test | `docs.test.ts`                                       |
+| Upgrade scorecard       | `upgrade-score.ts`                                   |
+| Server smoke test       | `smoke-server.ts`                                    |
+| Stack facts             | `verify-stack.ts`, `verify-stack-lib.ts`             |
 
 Live probes sit in files that start with `verify-`.
 Some probes need a Codex login or a provider key.
