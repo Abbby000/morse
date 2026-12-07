@@ -58,7 +58,7 @@ export function createTokenSource(
       );
     }
     try {
-      return JSON.parse(text) as AuthFile;
+      return JSON.parse(text) as AuthFile; // typed-ok: fields re-checked at each use below
     } catch {
       throw new MorseError(
         "auth",
@@ -70,10 +70,10 @@ export function createTokenSource(
   function accountIdOf(file: AuthFile): AccountId {
     const direct = file.tokens?.account_id;
     if (typeof direct === "string" && direct.length > 0)
-      return direct as AccountId;
+      return direct as AccountId; // typed-ok: branded id after the non-empty string check
     const claim = jwtClaim(file.tokens?.id_token ?? "", "chatgpt_account_id");
     if (typeof claim === "string" && claim.length > 0)
-      return claim as AccountId;
+      return claim as AccountId; // typed-ok: branded id after the non-empty string check
     throw new MorseError(
       "auth",
       `Codex auth file has no account id. Run "codex login" once.`,
@@ -153,7 +153,22 @@ export function createTokenSource(
       expires_in?: number;
     };
     try {
-      body = (await response.json()) as typeof body;
+      const parsed: unknown = await response.json();
+      if (!isRecord(parsed)) throw new Error("response was not a JSON object");
+      body = {
+        access_token:
+          typeof parsed["access_token"] === "string"
+            ? parsed["access_token"]
+            : undefined,
+        refresh_token:
+          typeof parsed["refresh_token"] === "string"
+            ? parsed["refresh_token"]
+            : undefined,
+        expires_in:
+          typeof parsed["expires_in"] === "number"
+            ? parsed["expires_in"]
+            : undefined,
+      };
     } catch (cause) {
       throw new MorseError(
         "auth",
@@ -210,20 +225,25 @@ export function createTokenSource(
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
   const parts = token.split(".");
   if (parts.length < 2 || !parts[1]) return null;
   try {
-    return JSON.parse(
+    const parsed: unknown = JSON.parse(
       Buffer.from(parts[1], "base64url").toString("utf8"),
-    ) as Record<string, unknown>;
+    );
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
 
 export function jwtExpiry(token: string): number | null {
-  const exp = decodeJwtPayload(token)?.exp;
+  const exp = decodeJwtPayload(token)?.["exp"];
   return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
@@ -231,8 +251,8 @@ function jwtClaim(token: string, name: string): unknown {
   const payload = decodeJwtPayload(token);
   if (!payload) return undefined;
   const auth = payload["https://api.openai.com/auth"];
-  if (auth && typeof auth === "object") {
-    return (auth as Record<string, unknown>)[name];
+  if (isRecord(auth)) {
+    return auth[name];
   }
   return payload[name];
 }

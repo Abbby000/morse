@@ -112,7 +112,7 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
       resetStall();
       const event = decodeEvent(frame.data);
       if (!event) continue;
-      switch (event.type) {
+      switch (event["type"]) {
         case "response.output_text.delta": {
           const delta = readString(event, "delta");
           text += delta;
@@ -125,8 +125,10 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
           break;
         }
         case "response.output_item.done": {
-          const item = event.item as WireItem;
-          const kind = typeof item.type === "string" ? item.type : "";
+          const rawItem = event["item"];
+          if (!isRecord(rawItem)) break;
+          const item: WireItem = rawItem;
+          const kind = typeof item["type"] === "string" ? item["type"] : "";
           if (kind === "function_call") {
             calls.push(toToolCall(item));
           } else if (kind === "reasoning") {
@@ -140,10 +142,10 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
           break;
         }
         case "response.completed":
-          usage = readUsage(event.response);
+          usage = readUsage(event["response"]);
           break;
         case "response.failed":
-          throw new MorseError("provider", readFailure(event.response));
+          throw new MorseError("provider", readFailure(event["response"]));
         default:
           break;
       }
@@ -160,11 +162,15 @@ export async function requestTurn(request: TurnRequest): Promise<TurnOutput> {
   return { text, calls, continuation, usage };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function decodeEvent(data: string): Record<string, unknown> | null {
   try {
-    const parsed = JSON.parse(data) as unknown;
-    if (!parsed || typeof parsed !== "object") return null;
-    return parsed as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(data);
+    if (!isRecord(parsed)) return null;
+    return parsed;
   } catch {
     return null;
   }
@@ -176,25 +182,22 @@ function readString(record: Record<string, unknown>, key: string): string {
 }
 
 function readUsage(response: unknown): Usage {
-  if (!response || typeof response !== "object")
-    return { inputTokens: 0, outputTokens: 0 };
-  const usage = (response as Record<string, unknown>).usage;
-  if (!usage || typeof usage !== "object")
-    return { inputTokens: 0, outputTokens: 0 };
-  const record = usage as Record<string, unknown>;
+  if (!isRecord(response)) return { inputTokens: 0, outputTokens: 0 };
+  const usage = response["usage"];
+  if (!isRecord(usage)) return { inputTokens: 0, outputTokens: 0 };
+  const record = usage;
   const input =
-    typeof record.input_tokens === "number" ? record.input_tokens : 0;
+    typeof record["input_tokens"] === "number" ? record["input_tokens"] : 0;
   const output =
-    typeof record.output_tokens === "number" ? record.output_tokens : 0;
+    typeof record["output_tokens"] === "number" ? record["output_tokens"] : 0;
   return { inputTokens: input, outputTokens: output };
 }
 
 function readFailure(response: unknown): string {
-  if (!response || typeof response !== "object")
-    return "Codex reported a failed response";
-  const error = (response as Record<string, unknown>).error;
-  if (error && typeof error === "object") {
-    const message = (error as Record<string, unknown>).message;
+  if (!isRecord(response)) return "Codex reported a failed response";
+  const error = response["error"];
+  if (isRecord(error)) {
+    const message = error["message"];
     if (typeof message === "string")
       return `Codex reported a failed response: ${message}`;
   }
@@ -202,12 +205,12 @@ function readFailure(response: unknown): string {
 }
 
 function messageText(item: WireItem): string {
-  const content = item.content;
+  const content = item["content"];
   if (!Array.isArray(content)) return "";
   let text = "";
   for (const part of content) {
-    if (part && typeof part === "object") {
-      const value = (part as Record<string, unknown>).text;
+    if (isRecord(part)) {
+      const value = part["text"];
       if (typeof value === "string") text += value;
     }
   }
@@ -216,19 +219,20 @@ function messageText(item: WireItem): string {
 
 function toToolCall(item: WireItem): ToolCall {
   const id =
-    typeof item.call_id === "string"
-      ? item.call_id
-      : typeof item.id === "string"
-        ? item.id
+    typeof item["call_id"] === "string"
+      ? item["call_id"]
+      : typeof item["id"] === "string"
+        ? item["id"]
         : "";
-  const name = typeof item.name === "string" ? item.name : "";
-  const rawArgs = typeof item.arguments === "string" ? item.arguments : "{}";
+  const name = typeof item["name"] === "string" ? item["name"] : "";
+  const rawArgs =
+    typeof item["arguments"] === "string" ? item["arguments"] : "{}";
   try {
-    const parsed = JSON.parse(rawArgs) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    const parsed: unknown = JSON.parse(rawArgs);
+    if (!isRecord(parsed)) {
       return { id, name, argsError: "arguments were not a JSON object" };
     }
-    return { id, name, args: parsed as Record<string, unknown> };
+    return { id, name, args: parsed };
   } catch (error) {
     return {
       id,
@@ -278,7 +282,7 @@ export function encodeHistory(history: readonly HistoryItem[]): WireItem[] {
       continue;
     }
     for (const part of item.continuation ?? []) {
-      items.push(part as WireItem);
+      if (isRecord(part)) items.push(part);
     }
     items.push({
       type: "message",
