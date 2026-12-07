@@ -80,6 +80,14 @@ export function MorseTui({
   });
   useTerminalInput(setState);
 
+  const initialPrompt = options.initialPrompt;
+  const launchedInitial = useRef(false);
+  useEffect(() => {
+    if (initialPrompt === undefined || launchedInitial.current) return;
+    launchedInitial.current = true;
+    void run(initialPrompt);
+  }, [initialPrompt, run]);
+
   useEffect(
     () => installTerminationSignals(process, () => terminateTui(abort, exit)),
     [exit],

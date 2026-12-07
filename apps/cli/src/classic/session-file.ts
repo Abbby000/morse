@@ -20,7 +20,7 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return null;
   }
-  return value as Record<string, unknown>;
+  return value as Record<string, unknown>; // typed-ok: value passed the object guard above
 }
 
 /** Parses one JSON event per line. Both replay and resume use this reader. */
@@ -49,7 +49,7 @@ export function parseEventLines(
     if (typeof event["type"] !== "string") {
       fail(source, line, "missing an event type");
     }
-    events.push({ event: event as unknown as AgentEvent, line });
+    events.push({ event: event as unknown as AgentEvent, line }); // typed-ok: the reader checks the event type before this cast
   }
   return events;
 }

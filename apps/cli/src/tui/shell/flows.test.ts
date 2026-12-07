@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ConnectBridge, ConnectView } from "../../connect";
+import type { ConnectBridge, ConnectView } from "../../connect/bridge";
 import { driveTui } from "../test-harness/verify-tui";
 
 const MODEL = {

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import type { ModelSummary } from "@morse/core/model-selection";
 import { listModels } from "@morse/adapters-codex";
-import type { ConnectBridge, ConnectModelView } from "./connect";
+import type { ConnectBridge, ConnectModelView } from "../connect/bridge";
 
 export const CODEX_MODEL_PREFIX = "codex/";
 export const OPENCODE_MODEL_PREFIX = "opencode/";

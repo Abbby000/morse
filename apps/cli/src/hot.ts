@@ -1,6 +1,6 @@
 import { watch } from "node:fs";
 import { join } from "node:path";
-import { session } from "./session";
+import { session } from "./classic/session";
 
 /** How each swappable module is installed. */
 type Module = Record<string, unknown>;
@@ -8,13 +8,13 @@ type Apply = (module: Module) => boolean;
 
 const APPLY: Record<string, Apply> = {
   "format.ts": (module) => {
-    const install = module["installStyle"] as (() => void) | undefined;
+    const install = module["installStyle"] as (() => void) | undefined; // typed-ok: repo-owned hot reload modules export this installer shape
     if (!install) return false;
     install();
     return true;
   },
   "render.ts": (module) => {
-    const next = module["render"] as typeof session.render | undefined;
+    const next = module["render"] as typeof session.render | undefined; // typed-ok: repo-owned hot reload modules export this render shape
     if (!next) return false;
     session.render = next;
     return true;
@@ -25,7 +25,7 @@ const APPLY: Record<string, Apply> = {
 async function installModule(name: string, version: number): Promise<boolean> {
   const apply = APPLY[name];
   if (!apply) return false;
-  const module = (await import(`./${name}?v=${version}`)) as Module;
+  const module = (await import(`./classic/${name}?v=${version}`)) as Module; // typed-ok: dynamic import results are treated as plain module records
   return apply(module);
 }
 

@@ -2,7 +2,7 @@ import type {
   ConnectModelView,
   ConnectProviderView,
   ConnectView,
-} from "./connect";
+} from "./connect/bridge";
 
 export const CONNECT_HELP =
   "/connect wizard · login chatgpt [secret] · add <provider> [key] · status · providers · keys · key <id> · remove <id> · refresh [provider] · models [provider] · use <provider/model|codex> · effort <low|medium|high|none> · export <id> · import <json> · help";
@@ -50,8 +50,8 @@ export function parseConnectCommand(raw: string): ConnectCommand {
       const provider = args[0];
       if (provider === undefined) return { kind: "open" };
       if (args.length === 1) return { kind: "open", provider };
-      const secret = args[1] as string;
-      if (secret.trim() === "") return usage();
+      const secret = args[1];
+      if (secret === undefined || secret.trim() === "") return usage();
       return {
         kind: "open",
         provider,

@@ -3,7 +3,7 @@ import type {
   ConnectBridge,
   ConnectProviderView,
   ConnectView,
-} from "../connect";
+} from "../connect/bridge";
 import { driveTui } from "./test-harness/verify-tui";
 
 const PROVIDERS: readonly ConnectProviderView[] = [

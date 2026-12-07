@@ -31,7 +31,7 @@ export function usageText(): string {
     "  --help, -h            Print this help and exit.",
     "  --version, -V         Print the version and exit.",
     "",
-    "Run morse without a task to open an interactive session.",
+    "Run morse in a terminal to open an interactive session; a task runs once inside it.",
     "In the TUI, type /help for the slash commands.",
   ].join("\n");
 }

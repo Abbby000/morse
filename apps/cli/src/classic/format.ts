@@ -11,7 +11,7 @@ import {
   type ThemeRole,
 } from "@morse/ui";
 import { colorEnabled, style } from "./session";
-import { themeFromEnv } from "./tui/env";
+import { themeFromEnv } from "../tui/env";
 
 /** The classic renderer's theme. `--theme` and `MORSE_THEME` both reach it. */
 let theme: Theme = resolveTheme(themeFromEnv(), {

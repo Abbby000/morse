@@ -89,6 +89,8 @@ export function ToolCallView({ call }: { call: ToolCallState }) {
     </Text>
   );
 
+  const rail = <Text color={dotColor}>{`${GLYPH.entryRail} `}</Text>;
+
   return (
     <Box flexDirection="column" marginTop={TOOL_CALL_GAP}>
       <Text color={color}>

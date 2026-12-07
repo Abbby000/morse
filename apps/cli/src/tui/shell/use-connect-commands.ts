@@ -2,8 +2,8 @@ import type {
   ConnectBridge,
   ConnectProviderView,
   ConnectView,
-} from "../../connect";
-import { codexSlugOf, loadComposerModels } from "../../model-catalog";
+} from "../../connect/bridge";
+import { codexSlugOf, loadComposerModels } from "../../models/model-catalog";
 import {
   CONNECT_HELP,
   formatConnectKeys,
@@ -375,7 +375,7 @@ export function useConnectCommands(
             return;
           }
           try {
-            const view = await bridge.importCredentialRef(parsed as never);
+            const view = await bridge.importCredentialRef(parsed as never); // typed-ok: parsed is the credential ref JSON checked above
             setState((current) =>
               applyConnectSelection(current, view, options),
             );

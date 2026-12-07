@@ -25,11 +25,12 @@ import { parseArgs } from "./args";
 import { loadCliSkills, selectCliSkills } from "./skills";
 import { usageText } from "./usage";
 import { versionText } from "./version";
-import { repl } from "./repl";
-import { render, setReasoningVisible } from "./render";
-import { setTheme } from "./format";
-import { createRecorder, replayFile, type Recorder } from "./record";
+import { repl } from "./classic/repl";
+import { render, setReasoningVisible } from "./classic/render";
+import { setTheme } from "./classic/format";
+import { createRecorder, replayFile, type Recorder } from "./classic/record";
 import { createHeadlessEmitter } from "./headless";
+import { launchDecision } from "./launch";
 import { createApprover } from "./approve";
 import { startCliHotReload } from "./hot";
 import {
@@ -37,10 +38,10 @@ import {
   createReloadableAgent,
   type ReloadableAgent,
 } from "./agents";
-import { loadComposerModels } from "./model-catalog";
-import { composerModelSlug } from "./model-selection";
+import { loadComposerModels } from "./models/model-catalog";
+import { composerModelSlug } from "./models/model-selection";
 import { createFileSessionStore } from "@morse/adapters-local";
-import { session } from "./session";
+import { session } from "./classic/session";
 import { startTui, type StartTuiOptions } from "./tui/app";
 import {
   defaultAuthFilePath,
@@ -276,7 +277,7 @@ function buildAgent(
   return reloadable;
 }
 
-const sessionState = { reader: null as Interface | null };
+const sessionState: { reader: Interface | null } = { reader: null };
 
 function ensureReader(): Interface {
   sessionState.reader ??= createInterface({ input: stdin, output: stdout });
@@ -314,14 +315,13 @@ const decisionSession = trackDecisionSession(
   sessionStore,
 );
 
-const canUseTui =
-  !options.classic &&
-  !options.task &&
-  stdout.isTTY === true &&
-  stdin.isTTY === true;
+const launch = launchDecision(options, {
+  stdin: stdin.isTTY === true,
+  stdout: stdout.isTTY === true,
+});
 const allowedPatterns = new Set<string>();
 
-if (canUseTui) {
+if (launch.useTui) {
   try {
     const composerModels = await loadComposerModels(connect);
     const approvalBridge: {
@@ -341,6 +341,7 @@ if (canUseTui) {
     const reloadable = buildAgent(tuiApprove);
     await startTui({
       agent: reloadable.agent,
+      initialPrompt: launch.initialPrompt,
       model: selectedModel() ?? "default",
       effort: selectedEffort(),
       cwd,

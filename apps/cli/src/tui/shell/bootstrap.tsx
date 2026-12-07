@@ -1,7 +1,7 @@
 import type { Agent, AgentEvent, ApprovalRequest } from "@morse/core";
 import { render } from "ink";
 import { resolveTheme } from "@morse/ui/theme";
-import type { ConnectBridge } from "../../connect";
+import type { ConnectBridge } from "../../connect/bridge";
 import { formatRenderSummary, summarizeRenderTimes } from "../state/debug";
 import {
   debugRenderEnabled,
@@ -18,6 +18,8 @@ type Recorder = ((event: AgentEvent) => void) | null | undefined;
 
 export type InkTuiOptions = TuiConfig & {
   readonly agent: Agent;
+  /** A prompt from the command line, submitted once when the shell mounts. */
+  readonly initialPrompt?: string;
   readonly recorder?: Recorder;
   readonly approvalBridge?: {
     request?: (request: ApprovalRequest) => Promise<boolean>;

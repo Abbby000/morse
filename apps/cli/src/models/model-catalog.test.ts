@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ConnectModelView, ConnectView } from "./connect";
+import type { ConnectModelView, ConnectView } from "../connect/bridge";
 import {
   codexRef,
   loadComposerModels,

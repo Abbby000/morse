@@ -8,7 +8,11 @@ import type {
   ApprovalRequest,
   RunOptions,
 } from "@morse/core";
-import type { AgentSelection, ConnectBridge, ConnectView } from "../../connect";
+import type {
+  AgentSelection,
+  ConnectBridge,
+  ConnectView,
+} from "../../connect/bridge";
 import { createScreen, type Screen } from "../terminal/screen";
 import { MorseTui } from "../shell";
 import type { TuiConfig } from "../state/state";
@@ -226,10 +230,10 @@ export async function driveTui(
         });
       }
       if (hooks.fail !== undefined) throw hooks.fail;
-      return { stopReason: "end_turn" } as never;
+      return { stopReason: "end_turn" } as never; // typed-ok: harness fake agent ends the turn for the driver
     },
     reset: () => undefined,
-  } as never;
+  } as never; // typed-ok: harness fake agent mirrors the shape the TUI consumes
 
   const instance = render(
     <MorseTui

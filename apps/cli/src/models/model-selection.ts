@@ -1,4 +1,4 @@
-import type { ConnectBridge, ConnectView } from "./connect";
+import type { ConnectBridge, ConnectView } from "../connect/bridge";
 import { codexSlugOf, OPENCODE_MODEL_PREFIX } from "./model-catalog";
 
 export type ComposerSelectionBridge = Pick<

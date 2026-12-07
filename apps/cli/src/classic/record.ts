@@ -19,7 +19,7 @@ export function createRecorder(path: string, append: boolean): Recorder {
   const record = ((event: AgentEvent) => {
     if (failure !== undefined) return;
     stream.write(`${JSON.stringify(event)}\n`);
-  }) as Recorder;
+  }) as Recorder; // typed-ok: close is attached below before the recorder escapes
   record.close = () =>
     new Promise<void>((resolve, reject) => {
       if (failure !== undefined) {

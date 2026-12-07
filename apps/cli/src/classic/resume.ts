@@ -33,8 +33,9 @@ function parseCheckpoint(text: string, source: string): Recording | null {
   }
   const record = asRecord(parsed);
   if (record === null || record["version"] !== 1) return null;
-  if (!Array.isArray(record["history"])) return null;
-  const history = record["history"] as unknown[];
+  const historyValue = record["history"];
+  if (!Array.isArray(historyValue)) return null;
+  const history: readonly unknown[] = historyValue;
   const items: HistoryItem[] = [];
   for (const item of history) {
     const entry = asRecord(item);
@@ -57,11 +58,13 @@ function parseCheckpoint(text: string, source: string): Recording | null {
     if (typeof messageText !== "string") continue;
     if (role === "assistant") {
       const continuation = Array.isArray(entry["continuation"])
-        ? (entry["continuation"] as readonly unknown[])
+        ? entry["continuation"]
         : undefined;
       items.push({ role, text: messageText, continuation });
+    } else if (role === "user") {
+      items.push({ role, text: messageText });
     } else {
-      items.push({ role, text: messageText } as HistoryItem);
+      items.push({ role, text: messageText });
     }
   }
   let userMessages = 0;
@@ -132,7 +135,8 @@ export function parseRecording(text: string, source = "recording"): Recording {
 
   for (const recorded of parseEventLines(text, source)) {
     const line = recorded.line;
-    const event = recorded.event as unknown as Record<string, unknown>;
+    const event =
+      asRecord(recorded.event) ?? fail(source, line, "not a JSON object");
     const type = event["type"];
     if (typeof type !== "string") fail(source, line, "missing an event type");
 

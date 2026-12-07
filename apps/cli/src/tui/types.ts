@@ -10,7 +10,7 @@ import type {
   ConnectModelView,
   ConnectProviderView,
   ConnectView,
-} from "../connect";
+} from "../connect/bridge";
 import type { SlashParent } from "./command-help";
 
 export type RunPhase =

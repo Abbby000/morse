@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { session } from "./session";
+import { session } from "./classic/session";
 import { reloadModule } from "./hot";
 
 test("reloading the renderer swaps it without losing the run state", async () => {
@@ -23,7 +23,7 @@ test("reloading the renderer swaps it without losing the run state", async () =>
 });
 
 test("reloading the style keeps the same slot object", async () => {
-  const style = (await import("./session")).style;
+  const style = (await import("./classic/session")).style;
   const before = style.dim;
   const reloaded = await reloadModule("format.ts", () => {});
   expect(reloaded).toBe(true);
