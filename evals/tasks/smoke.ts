@@ -20,6 +20,23 @@ export const smokeTasks: readonly EvalTask[] = [
     check: (result) => result.verification === "verified",
   },
   {
+    id: "code-workspace-read",
+    prompt: "read eval.ts under the code-workspace pack",
+    script: [
+      { calls: [{ id: "c3", name: "read", args: { path: "eval.ts" } }] },
+      { text: "done" },
+    ],
+    acceptance: [
+      {
+        id: "read-pack",
+        type: "file_read",
+        subject: "eval.ts",
+        tool: "read",
+      },
+    ],
+    check: (result) => result.verification === "verified",
+  },
+  {
     id: "failed-read-is-refuted",
     prompt: "read missing.ts",
     script: [

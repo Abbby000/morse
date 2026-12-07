@@ -42,10 +42,11 @@ test("runEvals records a thrown task as a failure and keeps going", async () => 
   expect(suite.results[1]?.pass).toBe(true);
 });
 
-test("smoke set has three deterministic tasks", () => {
+test("smoke set has four deterministic tasks", () => {
   expect(smokeTasks.map((item) => item.id)).toEqual([
     "plain-answer",
     "read-evidence",
+    "code-workspace-read",
     "failed-read-is-refuted",
   ]);
 });
