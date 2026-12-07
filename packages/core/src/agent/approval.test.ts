@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { needsApproval, splitSegments } from "./approval";
+import {
+  approvalPattern,
+  createScopedApprovals,
+  needsApproval,
+  splitSegments,
+} from "./approval";
 
 test("read-only commands run without asking", () => {
   expect(needsApproval("ls -la")).toBe(false);
@@ -134,4 +139,41 @@ test("a single ampersand separates commands", () => {
 test("a path-qualified command is not trusted by name alone", () => {
   expect(needsApproval("./ls")).toBe(true);
   expect(needsApproval("dist/cat file")).toBe(true);
+});
+
+test("approvalPattern takes the first segment's first two tokens", () => {
+  expect(approvalPattern("bun test src/x.test.ts")).toBe("bun test");
+  expect(approvalPattern("git status --short")).toBe("git status");
+  expect(approvalPattern("ls")).toBe("ls");
+  expect(approvalPattern("")).toBe("");
+});
+
+test("a scoped grant allows same-pattern variants until it expires", () => {
+  let now = 1000;
+  const approvals = createScopedApprovals({ now: () => now });
+  approvals.grant("bun test", 500);
+
+  expect(approvals.allows("bun test src/x.test.ts")).toBe(true);
+  expect(approvals.allows("bun run build")).toBe(false);
+
+  now = 1499;
+  expect(approvals.allows("bun test")).toBe(true);
+
+  now = 1500;
+  expect(approvals.allows("bun test")).toBe(false);
+});
+
+test("grants are recorded in the ledger with their expiry", () => {
+  let now = 2000;
+  const approvals = createScopedApprovals({ now: () => now });
+  const grant = approvals.grant("git status", 250);
+  expect(grant).toEqual({
+    pattern: "git status",
+    grantedAt: 2000,
+    expiresAt: 2250,
+  });
+  expect(approvals.ledger()).toEqual([grant]);
+
+  now = 3000;
+  expect(approvals.ledger()).toEqual([]);
 });

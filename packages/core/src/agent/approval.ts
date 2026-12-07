@@ -139,11 +139,11 @@ function scan(command: string): Scan {
   };
 
   for (let index = 0; index < command.length; index += 1) {
-    const char = command[index]!;
+    const char = command.charAt(index);
 
     if (quote) {
       if (quote === '"' && char === "\\" && index + 1 < command.length) {
-        current += char + command[index + 1]!;
+        current += char + command.charAt(index + 1);
         index += 1;
         continue;
       }
@@ -166,7 +166,7 @@ function scan(command: string): Scan {
         unterminated = true;
         break;
       }
-      current += char + command[index + 1]!;
+      current += char + command.charAt(index + 1);
       index += 1;
       continue;
     }
@@ -207,7 +207,7 @@ function commandOf(segment: string): Command | null {
   let index = 0;
 
   for (;;) {
-    while (index < tokens.length && ENV_ASSIGNMENT.test(tokens[index]!))
+    while (index < tokens.length && ENV_ASSIGNMENT.test(tokens[index] ?? ""))
       index += 1;
 
     const token = tokens[index];
@@ -225,7 +225,9 @@ function commandOf(segment: string): Command | null {
     index += 1;
     // A wrapper's own flags belong to the wrapper. A flag that takes a value
     // leaves its value as the next word, which then asks instead of guessing.
-    while (index < tokens.length && tokens[index]!.startsWith("-")) index += 1;
+    while (index < tokens.length && (tokens[index] ?? "").startsWith("-")) {
+      index += 1;
+    }
   }
 }
 
@@ -270,3 +272,69 @@ const MUTATING_FLAGS: Record<string, FlagCheck> = {
     token.startsWith("--output=") ||
     shortFlag("o")(token),
 };
+
+export type ScopedApprovalGrant = {
+  pattern: string;
+  grantedAt: number;
+  expiresAt: number;
+};
+
+export type ScopedApprovals = {
+  grant(pattern: string, ttlMs: number): ScopedApprovalGrant;
+  allows(command: string, at?: number): boolean;
+  prune(): void;
+  ledger(): ScopedApprovalGrant[];
+};
+
+/** The scope pattern for a command. The first segment, first two tokens. */
+export function approvalPattern(command: string): string {
+  const segment = splitSegments(command)[0];
+  if (segment === undefined) return "";
+  return tokenize(segment).slice(0, 2).join(" ");
+}
+
+/**
+ * Scoped allow-always approvals with expiry.
+ *
+ * A grant allows a command when the grant pattern equals the command pattern
+ * and the current time is before the grant expiry. Expired grants are removed
+ * on read. The ledger is the current grant records, and an audit trail for
+ * those grants.
+ */
+export function createScopedApprovals(options?: {
+  now?: () => number;
+}): ScopedApprovals {
+  const now = options?.now ?? Date.now;
+  let grants: ScopedApprovalGrant[] = [];
+
+  const pruneExpired = (at: number) => {
+    grants = grants.filter((grant) => at < grant.expiresAt);
+  };
+
+  return {
+    grant(pattern, ttlMs) {
+      const grantedAt = now();
+      const record: ScopedApprovalGrant = {
+        pattern,
+        grantedAt,
+        expiresAt: grantedAt + ttlMs,
+      };
+      grants.push(record);
+      return { ...record };
+    },
+    allows(command, at) {
+      const current = at ?? now();
+      pruneExpired(current);
+      const pattern = approvalPattern(command);
+      if (pattern === "") return false;
+      return grants.some((grant) => grant.pattern === pattern);
+    },
+    prune() {
+      pruneExpired(now());
+    },
+    ledger() {
+      pruneExpired(now());
+      return grants.map((grant) => ({ ...grant }));
+    },
+  };
+}

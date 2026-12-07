@@ -10,11 +10,11 @@
 
 Only these three facts are given. Everything else in this repo is **UNKNOWN until discovered**.
 
-| Fact | Value | Status |
-|---|---|---|
-| Language | TypeScript | DECLARED (owner) |
-| Runtime and package manager | Bun | DECLARED (owner) |
-| Terminal UI | Ink (React for the terminal) | DECLARED (owner) |
+| Fact                        | Value                        | Status           |
+| --------------------------- | ---------------------------- | ---------------- |
+| Language                    | TypeScript                   | DECLARED (owner) |
+| Runtime and package manager | Bun                          | DECLARED (owner) |
+| Terminal UI                 | Ink (React for the terminal) | DECLARED (owner) |
 
 Not declared, therefore not to be assumed: exact versions of Bun, TypeScript, Ink and React; test runner; linter; formatter; bundler or build step; module format; how workspaces are configured; how the TUI is launched; CI provider; hook runner details; any other library.
 
@@ -26,13 +26,13 @@ The earlier design documents (`ARCHITECTURE.md`, hardening plan, risk register, 
 
 Every stack-related statement an agent relies on must carry one of these statuses.
 
-| Status | Meaning | The agent may |
-|---|---|---|
-| **DECLARED** | Stated by the owner | Rely on it, and still verify it exists in the repo |
-| **VERIFIED** | Confirmed by reading a file or running a command, with evidence recorded | Build on it |
-| **INFERRED** | Concluded from indirect signs (for example, a lockfile name) | Use it only to plan, never to write code that depends on it |
-| **ASSUMED** | Came from memory or habit | **Forbidden.** Convert to VERIFIED through discovery or a probe, or mark UNKNOWN |
-| **UNKNOWN** | Not yet established | Ask, discover, or probe. Never guess |
+| Status       | Meaning                                                                  | The agent may                                                                    |
+| ------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| **DECLARED** | Stated by the owner                                                      | Rely on it, and still verify it exists in the repo                               |
+| **VERIFIED** | Confirmed by reading a file or running a command, with evidence recorded | Build on it                                                                      |
+| **INFERRED** | Concluded from indirect signs (for example, a lockfile name)             | Use it only to plan, never to write code that depends on it                      |
+| **ASSUMED**  | Came from memory or habit                                                | **Forbidden.** Convert to VERIFIED through discovery or a probe, or mark UNKNOWN |
+| **UNKNOWN**  | Not yet established                                                      | Ask, discover, or probe. Never guess                                             |
 
 Rule: **code may depend only on DECLARED or VERIFIED facts.**
 
@@ -40,12 +40,12 @@ Rule: **code may depend only on DECLARED or VERIFIED facts.**
 
 ## 3. The four artifacts
 
-| Artifact | Role | Who updates it |
-|---|---|---|
-| `.agents/stack.manifest.json` | Machine-checkable assertions about the stack (versions, flags, scripts, forbidden packages) | Agent proposes, owner approves via a decision record |
-| `.agents/stack.facts.md` | Evidence ledger: each fact, its status, source (file:line or command output), date | Agent, after every discovery or probe |
-| `scripts/verify-stack.ts` | Enforcement: compares the manifest with reality; fails on mismatch | Rarely; treated as core tooling |
-| `.agents/work/probes/` | Throwaway experiments that settle uncertain behavior | Agent; disposable, but results go into the facts ledger |
+| Artifact                      | Role                                                                                        | Who updates it                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `.agents/stack.manifest.json` | Machine-checkable assertions about the stack (versions, flags, scripts, forbidden packages) | Agent proposes, owner approves via a decision record    |
+| `.agents/stack.facts.md`      | Evidence ledger: each fact, its status, source (file:line or command output), date          | Agent, after every discovery or probe                   |
+| `scripts/verify-stack.ts`     | Enforcement: compares the manifest with reality; fails on mismatch                          | Rarely; treated as core tooling                         |
+| `.agents/work/probes/`        | Throwaway experiments that settle uncertain behavior                                        | Agent; disposable, but results go into the facts ledger |
 
 ---
 
@@ -206,22 +206,23 @@ Notes: `requiredScripts` lists scripts that must exist in the root `package.json
 ```markdown
 # Stack Facts
 
-| ID | Fact | Status | Evidence (file:line or command + output) | Verified on | Re-verify when |
-|---|---|---|---|---|---|
-| F-001 | Runtime is Bun <version> | VERIFIED | `bun --version` -> ... | YYYY-MM-DD | Bun upgrade |
-| F-002 | Tests run with <runner> | VERIFIED | package.json:<line> `"test": "..."` | YYYY-MM-DD | package.json change |
-| F-003 | Ink <version> accepts React <version> | VERIFIED | verify-stack peers check | YYYY-MM-DD | lockfile change |
+| ID    | Fact                                  | Status   | Evidence (file:line or command + output) | Verified on | Re-verify when      |
+| ----- | ------------------------------------- | -------- | ---------------------------------------- | ----------- | ------------------- |
+| F-001 | Runtime is Bun <version>              | VERIFIED | `bun --version` -> ...                   | YYYY-MM-DD  | Bun upgrade         |
+| F-002 | Tests run with <runner>               | VERIFIED | package.json:<line> `"test": "..."`      | YYYY-MM-DD  | package.json change |
+| F-003 | Ink <version> accepts React <version> | VERIFIED | verify-stack peers check                 | YYYY-MM-DD  | lockfile change     |
 
 ## Open unknowns
-| ID | Question | Why it matters | Probe or question planned |
-|---|---|---|---|
+
+| ID  | Question | Why it matters | Probe or question planned |
+| --- | -------- | -------------- | ------------------------- |
 ```
 
 ---
 
 ## 9. Enforcement: `scripts/verify-stack.ts`
 
-The script ships alongside this document as `verify-stack.ts` (copy it to `scripts/verify-stack.ts`). It checks:
+The canonical script is `scripts/verify-stack.ts` (see `verify-stack.md` in this folder for the pointer left when the duplicate copy was removed). It checks:
 
 1. The running Bun version against the manifest range.
 2. The lockfile exists and no foreign lockfile is present.
@@ -314,6 +315,7 @@ STANDING RULES (for every later phase and slice)
 
 ```markdown
 ## Tech stack rules
+
 - The stack is TypeScript, Bun and Ink. Everything else is unknown until verified.
 - Before using any API, library, flag or command, find it in this repo or in the
   installed package (node_modules types or source). If you cannot, write a probe.

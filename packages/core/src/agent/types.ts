@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import type { CapabilityRegistry } from "../capabilities";
 import type { WorldModel } from "../ontology";
+import type { PolicyEnforcementPoint } from "../policy";
+import type { PolicyDecision } from "../protocols";
 import type { SandboxPolicy } from "../sandbox";
 import type { Skill } from "../skills";
 import type { ApprovalGate } from "../ports/approval";
@@ -10,6 +12,7 @@ import type { ModelCatalog, ModelProvider } from "../ports/model";
 import type { CommandRunner, ShellKind } from "../ports/runner";
 import type { SessionStore } from "../ports/session";
 import type { ToolEntry } from "../tools/index";
+import type { OutputStore } from "../tools/output-cap";
 
 export type AbsolutePath = string & { readonly __absolute: unique symbol };
 
@@ -20,7 +23,7 @@ export function absolutePath(value: string): AbsolutePath {
     value.startsWith("\\") ||
     /^[A-Za-z]:[\\/]/.test(value);
   if (!absolute) throw new Error(`path must be absolute: ${value}`);
-  return value as AbsolutePath;
+  return value as AbsolutePath; // typed-ok: branded path after the absolute checks above
 }
 
 export type AccountId = string & { readonly __account: unique symbol };
@@ -78,6 +81,20 @@ export type ToolContext = {
   sandbox?: SandboxPolicy;
   /** Session world model; when present, edits require a fresh read receipt. */
   worldModel?: WorldModel;
+  /** Policy gate evaluated before every tool run. Absent means no gate. */
+  pep?: PolicyEnforcementPoint;
+  /** Mode every action is evaluated in. Defaults to `apply`. */
+  policyMode?: PolicyDecision["mode"];
+  /**
+   * Store holding the full text behind capped tool results. Absent means
+   * dispatch leaves successful outputs uncapped.
+   */
+  outputStore?: OutputStore;
+  /**
+   * Char budget for successful output when outputStore is present.
+   * Defaults to DEFAULT_MAX_TOOL_OUTPUT_CHARS in tools/output-cap.
+   */
+  maxToolOutputChars?: number;
 };
 
 /** The capabilities `createAgent` requires. The host supplies all of them. */
@@ -104,6 +121,10 @@ export type Deps = {
   sandbox?: SandboxPolicy;
   /** Optional world model; when present, edits require a fresh read receipt. */
   worldModel?: WorldModel;
+  /** Optional policy gate; when present, every tool call must be allowed by it. */
+  pep?: PolicyEnforcementPoint;
+  /** Mode actions are evaluated in. Defaults to `apply`. */
+  policyMode?: PolicyDecision["mode"];
   /** Builds the system instructions for a shell. */
   instructions: (shell: ShellKind) => string;
   /** Optional durable checkpoint store. */
@@ -133,6 +154,11 @@ export type AgentEvent =
       stopReason: StopReason;
       usage: Usage;
       durationMs: number;
+      /**
+       * Latency split for the run window. `modelMs` is time inside provider
+       * calls. `frameworkMs` is the remainder of `durationMs`.
+       */
+      latency?: { modelMs: number; frameworkMs: number };
       model: string;
       contextPercent: number;
       costUsd?: number;
@@ -153,6 +179,8 @@ export type RunOptions = {
   onEvent?: (event: AgentEvent) => void;
   signal?: AbortSignal;
   acceptance?: readonly AcceptanceCriterion[];
+  /** Optional structured plan, validated before the first turn. */
+  plan?: unknown;
 };
 
 export type RunResult = {
@@ -181,6 +209,8 @@ export type AgentConfig = {
   tokenCost?: { inputUsdPerToken: number; outputUsdPerToken: number };
   /** Stop the run after this many tool failures in a row. */
   maxRepeatedFailures?: number;
+  /** Clock for run duration and latency attribution. Defaults to `Date.now`. */
+  now?: () => number;
   deps: Deps;
 };
 

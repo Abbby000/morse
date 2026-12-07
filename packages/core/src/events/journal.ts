@@ -19,6 +19,11 @@ export type Attempt = {
   discard(): void;
 };
 
+export type SerializedMutation<T> = {
+  readonly sequence: number;
+  readonly value: T;
+};
+
 export type RunJournal = {
   userMessage(text: string): void;
   runStart(): void;
@@ -29,6 +34,17 @@ export type RunJournal = {
   toolResult(call: ToolCallInfo, result: ToolResult): void;
   runComplete(detail: RunCompleteDetail): void;
   attempt(): Attempt;
+  /**
+   * Runs `task` serialized per entity: mutations to one entity execute in
+   * call order and carry a rising sequence number for that entity.
+   * Mutations to different entities never wait for each other.
+   */
+  mutation<T>(
+    entity: string,
+    task: () => Promise<T>,
+  ): Promise<SerializedMutation<T>>;
+  /** The last sequence handed out for `entity`, or 0 if none yet. */
+  sequence(entity: string): number;
 };
 
 type AttemptState =
@@ -43,6 +59,8 @@ export function createRunJournal(sink: EventSink | undefined): RunJournal {
   const emit = (event: AgentEvent): void => {
     sink?.(event);
   };
+  const queues = new Map<string, Promise<unknown>>();
+  const sequences = new Map<string, number>();
 
   return {
     userMessage(text) {
@@ -68,6 +86,23 @@ export function createRunJournal(sink: EventSink | undefined): RunJournal {
     },
     runComplete(detail) {
       emit({ type: "run_complete", ...detail });
+    },
+    mutation(entity, task) {
+      const sequence = (sequences.get(entity) ?? 0) + 1;
+      sequences.set(entity, sequence);
+      const previous = queues.get(entity) ?? Promise.resolve();
+      const run = previous
+        .catch(() => undefined)
+        .then(task)
+        .then((value) => ({ sequence, value }));
+      queues.set(
+        entity,
+        run.catch(() => undefined),
+      );
+      return run;
+    },
+    sequence(entity) {
+      return sequences.get(entity) ?? 0;
     },
     attempt() {
       let state: AttemptState = { kind: "open", streamed: false };

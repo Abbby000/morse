@@ -13,7 +13,7 @@ export function createCapabilityRegistry(
 ): CapabilityRegistry {
   const grants = new Map<CapabilityId, CapabilityGrant>();
   const add = (grant: CapabilityGrant): void => {
-    const id = capabilityId(grant.capability.id as string);
+    const id = capabilityId(grant.capability.id);
     if (id === null) {
       throw new Error(`invalid capability id "${grant.capability.id}"`);
     }

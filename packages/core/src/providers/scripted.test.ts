@@ -61,6 +61,26 @@ describe("scriptedProvider", () => {
     expect(provider.outputs()).toEqual([]);
   });
 
+  test("a failTimes turn rejects in place, then serves the same step", async () => {
+    const failure = new Error("transient stream failure");
+    const provider = scriptedProvider([
+      { failTimes: 1, failure, text: "ok" },
+      { text: "next" },
+    ]);
+    await expect(provider.streamTurn(request())).rejects.toThrow(failure);
+    expect(provider.remaining()).toBe(2);
+    expect((await provider.streamTurn(request())).text).toBe("ok");
+    expect(provider.remaining()).toBe(1);
+    expect((await provider.streamTurn(request())).text).toBe("next");
+  });
+
+  test("assertServed fails while steps remain and passes when drained", async () => {
+    const provider = scriptedProvider([{ text: "only" }]);
+    expect(() => provider.assertServed()).toThrow(/1.*unserved/);
+    await provider.streamTurn(request());
+    provider.assertServed();
+  });
+
   test("throws when the script is exhausted", async () => {
     const provider = scriptedProvider([]);
     await expect(provider.streamTurn(request())).rejects.toThrow(

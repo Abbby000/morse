@@ -14,6 +14,7 @@ import {
   planCompaction,
 } from "../context/compaction";
 import { MorseError } from "./errors";
+import { validatePlan } from "./plan";
 import { projectWorldModel } from "../ontology/projection";
 import {
   createRunJournal,
@@ -198,7 +199,7 @@ export function createAgent(config: AgentConfig): Agent {
     signal: AbortSignal,
     onDelta: (delta: ProviderDelta) => void,
   ): Promise<TurnOutput> {
-    const current = model as ModelInfo;
+    const current = model as ModelInfo; // typed-ok: model selection completed before the run loop
     return deps.model.streamTurn({
       history,
       model: { slug: current.slug },
@@ -220,7 +221,7 @@ export function createAgent(config: AgentConfig): Agent {
 
   function turn(signal: AbortSignal, journal: RunJournal): Promise<TurnOutput> {
     return requestWithRetry({
-      source: tokens as CredentialSource,
+      source: tokens as CredentialSource, // typed-ok: token source selected before the run loop
       signal,
       attempt: journal.attempt,
       request: (credential, onDelta) =>
@@ -229,7 +230,7 @@ export function createAgent(config: AgentConfig): Agent {
   }
 
   function contextPercent(): number {
-    const budget = contextBudget(model as ModelInfo);
+    const budget = contextBudget(model as ModelInfo); // typed-ok: model selection completed before the run loop
     if (budget <= 0) return 0;
     const used = Math.max(tracker.lastInputTokens(), estimateTokens(history));
     return Math.min(100, Math.round((used / budget) * 100));
@@ -238,7 +239,8 @@ export function createAgent(config: AgentConfig): Agent {
   /** The last thing the model said, so a stopped run still has an answer. */
   function lastAssistantText(): string {
     for (let index = history.length - 1; index >= 0; index -= 1) {
-      const item = history[index]!;
+      const item = history[index];
+      if (item === undefined) continue;
       if (
         !("kind" in item) &&
         item.role === "assistant" &&
@@ -267,6 +269,8 @@ export function createAgent(config: AgentConfig): Agent {
       capabilities: deps.capabilities,
       sandbox: deps.sandbox,
       worldModel: deps.worldModel,
+      pep: deps.pep,
+      policyMode: deps.policyMode,
     };
     return runToolIn(deps.tools, call.name, call.args, context);
   }
@@ -281,11 +285,11 @@ export function createAgent(config: AgentConfig): Agent {
     onUsage: (usage: Usage) => void,
   ): Promise<string | null> {
     if (items.length === 0) return null;
-    const current = model as ModelInfo;
+    const current = model as ModelInfo; // typed-ok: model selection completed before the run loop
     const silentJournal = createRunJournal(undefined);
     try {
       const output = await requestWithRetry({
-        source: tokens as CredentialSource,
+        source: tokens as CredentialSource, // typed-ok: token source selected before the run loop
         signal,
         attempt: silentJournal.attempt,
         onUsage,
@@ -352,6 +356,21 @@ export function createAgent(config: AgentConfig): Agent {
           : { ...result, verification: verification() };
       try {
         assertNotAborted(signal);
+        if (options.plan !== undefined) {
+          const validation = validatePlan(
+            options.plan,
+            deps.tools.map((tool) => tool.name),
+          );
+          if (!validation.ok) {
+            const rejection = validation.rejection;
+            throw new MorseError(
+              "provider",
+              `plan rejected before execution: step ${rejection.stepIndex + 1} (${rejection.tool}): ${rejection.reason}`,
+              undefined,
+              { code: "PLAN_REJECTED" },
+            );
+          }
+        }
         if (!tokens || !model) await ensureReady();
         assertNotAborted(signal);
         await pendingSave;
@@ -361,7 +380,9 @@ export function createAgent(config: AgentConfig): Agent {
         history.push({ role: "user", text: prompt });
         journal.userMessage(prompt);
         journal.runStart();
-        const startedAt = Date.now();
+        const now = config.now ?? Date.now;
+        const startedAt = now();
+        let modelMs = 0;
         const recentCalls: string[] = [];
         let consecutiveFailures = 0;
         let costUsd = 0;
@@ -374,11 +395,13 @@ export function createAgent(config: AgentConfig): Agent {
           stopReason: StopReason,
           text: string,
         ): Promise<RunResult> => {
+          const durationMs = now() - startedAt;
           journal.runComplete({
             stopReason,
             usage,
-            durationMs: Date.now() - startedAt,
-            model: (model as ModelInfo).slug,
+            durationMs,
+            latency: { modelMs, frameworkMs: durationMs - modelMs },
+            model: (model as ModelInfo).slug, // typed-ok: model selection completed before the run loop
             contextPercent: contextPercent(),
             ...(config.tokenCost === undefined ? {} : { costUsd }),
           });
@@ -393,7 +416,7 @@ export function createAgent(config: AgentConfig): Agent {
           finishRun("context_limit", lastAssistantText());
 
         for (let turnIndex = 0; turnIndex < maxTurns; turnIndex += 1) {
-          const budget = contextBudget(model as ModelInfo);
+          const budget = contextBudget(model as ModelInfo); // typed-ok: model selection completed before the run loop
           const size = Math.max(
             tracker.lastInputTokens(),
             estimateTokens(history),
@@ -403,11 +426,13 @@ export function createAgent(config: AgentConfig): Agent {
             if (!plan || estimateTokens(plan.keep) > budget) {
               return await finishContextLimit();
             }
+            const summaryStartedAt = now();
             const summary = await summarize(plan.drop, signal, (part) => {
               usage.inputTokens += part.inputTokens;
               usage.outputTokens += part.outputTokens;
               costUsd += costOf(part);
             });
+            modelMs += now() - summaryStartedAt;
             assertNotAborted(signal);
             history = summary
               ? [{ role: "summary", text: summary }, ...plan.keep]
@@ -416,7 +441,9 @@ export function createAgent(config: AgentConfig): Agent {
           }
 
           refreshProjection(prompt);
+          const turnStartedAt = now();
           const output = await turn(signal, journal);
+          modelMs += now() - turnStartedAt;
           assertNotAborted(signal);
           usage.inputTokens += output.usage.inputTokens;
           usage.outputTokens += output.usage.outputTokens;

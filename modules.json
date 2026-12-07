@@ -38,6 +38,7 @@
         "types.ts",
         "world-model.ts",
         "projection.ts",
+        "constraints.ts",
         "index.ts"
       ],
       "rule": "Core owns the session world model, entity ids, and trust labels. Hosts may supply a world model."
@@ -96,6 +97,7 @@
         "errors.ts",
         "instructions.ts",
         "model-selection.ts",
+        "plan.ts",
         "priority.ts",
         "request.ts",
         "runtime.ts",
