@@ -1,13 +1,25 @@
 import { z } from "zod";
 import { toolCapabilityId } from "../capabilities";
+import { dispatch } from "../policy";
 import { MorseError } from "../agent/errors";
 import { bashTool } from "./bash";
 import { editTool } from "./edit";
 import { listTool } from "./list";
 import { readTool } from "./read";
+import { capToolOutput } from "./output-cap";
 import { searchTool } from "./search";
 import { writeTool } from "./write";
 import type { Tool, ToolContext, ToolResult } from "../agent/types";
+
+export {
+  capToolOutput,
+  createOutputStore,
+  DEFAULT_MAX_TOOL_OUTPUT_CHARS,
+  expandToolOutput,
+  InMemoryOutputStore,
+  type OutputStore,
+  type ToolOutputLimits,
+} from "./output-cap";
 
 /**
  * A tool as the registry sees it: the tool's identity, its Zod schema, and one
@@ -125,8 +137,30 @@ export async function runToolIn(
     };
   }
 
+  if (ctx.pep !== undefined) {
+    const request = dispatch(ctx.pep, {
+      action: {
+        id: `${tool.name}:${crypto.randomUUID()}`,
+        capability: tool.name,
+        params: paramsRecord(args),
+      },
+      mode: ctx.policyMode ?? "apply",
+    });
+    if (request === null) {
+      return {
+        ok: false,
+        error: `tool "${tool.name}" was denied by policy`,
+      };
+    }
+  }
+
   try {
-    return await tool.execute(args, ctx);
+    const result = await tool.execute(args, ctx);
+    if (ctx.outputStore === undefined) return result;
+    return capToolOutput(result, {
+      store: ctx.outputStore,
+      maxChars: ctx.maxToolOutputChars,
+    });
   } catch (cause) {
     if (ctx.signal.aborted) throw cause;
     if (cause instanceof MorseError && cause.kind === "cancelled") throw cause;
@@ -164,6 +198,15 @@ function describeIssues(name: string, error: z.ZodError): string {
     return `${where}: ${issue.message}`;
   });
   return `${name}: invalid arguments - ${details.join("; ")}`;
+}
+
+function paramsRecord(args: unknown): Record<string, unknown> {
+  if (args !== null && typeof args === "object" && !Array.isArray(args)) {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(args)) out[key] = value;
+    return out;
+  }
+  return {};
 }
 
 function describe(cause: unknown): string {
