@@ -1,6 +1,10 @@
 # morse
 
-A coding agent for your terminal. It talks to OpenAI Codex using the ChatGPT login you already have, so there's no extra account to set up. If you'd rather use a remote provider instead, connect providers can supply those credentials too.
+morse is an ontology-driven agent framework for software work in the terminal. At its center sits one deep core module. A host composes every capability the agent needs, a model provider, a filesystem, a shell runner, an approval callback, and passes them in as `deps` when it calls `createAgent`. Core then owns the conversation and holds no adapter implementations of its own.
+
+What makes the framework ontology-driven is that the agent does not reason from the raw transcript alone. It maintains a world model of the work in progress: entities such as files, commands, and checkpoints, the relations between them, and the provenance and freshness of every fact it holds, so a stale read receipt fails honestly instead of being trusted from memory. Domain vocabulary lives in ontology packs, declared as data with entity types, relation kinds, and constraints, and packs carry no behavior of their own.
+
+Those declarations become decisions at one point only. A constraint engine turns pack rules into verdicts for the single policy gate that runs before any tool is dispatched, trust labels keep tool output and other retrieved data from ever acting as instructions, and claims about finished work resolve only from evidence recorded in an append-only ledger. When a session grows too long, compaction shrinks the history while preserving the goal, the acceptance criteria, the plan, the entities, and the claims that are still open. In the default setup the model backend is OpenAI Codex through your existing ChatGPT login, with no extra account to set up, and connect providers can supply remote credentials instead if you'd rather use those.
 
 Core defines six tools the agent reaches for: `read`, `edit`, `write`, `search`, `list`, and `bash`. The CLI wires in three more on top, `record_decision`, `recall_decisions`, and `record_action`.
 
@@ -60,9 +64,17 @@ morse is split into small packages that the hosts compose at startup. The CLI an
 
 Want the long version? The design breakdown lives in [docs/canonical/architecture](docs/canonical/architecture/README.md), split into an execution core, protocol surfaces, memory and ontology, adapters and assurance, and clients. [docs/canonical/design.md](docs/canonical/design.md) records the implementation contract and why it looks the way it does, and [docs/canonical/module-map.md](docs/canonical/module-map.md) says who owns each directory. One heads-up: some of those files describe proposed work rather than shipped behavior, and `docs/archive/` is point-in-time history. Check the status line, or the code, before you trust either. `docs/README.md` maps the whole docs tree.
 
-## Headless server
+## Clients
 
-Run `bun run server` from the repository root and you get the HTTP and SSE server on `127.0.0.1:4123`. `MORSE_HOST` and `MORSE_PORT` move the bind, `MORSE_API_TOKEN` sets the bearer token (leave it unset and the server generates one at startup and prints it), and `MORSE_SESSION_DIR` turns on disk sessions, without it they stay in memory. The routes and runtime behavior live in [docs/canonical/server-runtime.md](docs/canonical/server-runtime.md), and the server design is in [docs/canonical/server.md](docs/canonical/server.md).
+Clients stay thin on purpose. A client renders the ordered stream of kernel events and sends session commands back. It owns no agent logic, no dispatch, no policy checks, and no history or compaction decisions. Every client folds those events through the same pure reducer, passes the same conformance suite, and follows the same transport security and refusal rules, which is what makes it possible to add a new front end without adding a second agent. The designs live in [docs/canonical/architecture/05-clients](docs/canonical/architecture/05-clients/README.md).
+
+- **Terminal CLI, shipped today.** `apps/cli` carries the append-only classic renderer and the Ink TUI. It owns the launcher link to the kernel process, type-ahead input, slash commands, approval presentation, headless one-shot output, and doctor diagnostics.
+- **Headless server, shipped today.** This one is a host rather than a client. `apps/server` exposes the agent loop over HTTP and SSE, builds one agent per session from injected `deps`, and reuses the core `AgentEvent` stream unchanged, so any program that can speak HTTP and SSE can drive a session.
+- **Thin protocol TUI, in flight.** The protocol, launcher, kernel process, and socket backend have landed, and this client is the remaining Part 2 slice. It will render kernel events only, with no dispatch, policy, or history of its own.
+- **Web client, planned.** Target design in tranche S3, and no web surface exists yet. It reuses the existing headless server routes and SSE stream instead of inventing a new backend.
+- **Desktop client, planned.** Target design in tranche S5, strictly after the web client is proven. It packages the web client, with no new agent surface and no new protocol.
+
+To run the server host, use `bun run server` from the repository root and you get the HTTP and SSE server on `127.0.0.1:4123`. `MORSE_HOST` and `MORSE_PORT` move the bind, `MORSE_API_TOKEN` sets the bearer token (leave it unset and the server generates one at startup and prints it), and `MORSE_SESSION_DIR` turns on disk sessions, without it they stay in memory. The routes and runtime behavior live in [docs/canonical/server-runtime.md](docs/canonical/server-runtime.md), and the server design is in [docs/canonical/server.md](docs/canonical/server.md).
 
 ## Development
 
