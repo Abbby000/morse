@@ -1,151 +1,86 @@
 # morse
 
-morse is a coding agent for your terminal.
-The default backend is OpenAI Codex with your ChatGPT login.
-Connect providers can supply remote credentials instead.
-Core defines six tools, `read`, `edit`, `write`, `search`, `list`, and `bash`.
-The CLI adds three decision tools on top, `record_decision`, `recall_decisions`, and `record_action`.
+A coding agent for your terminal. It talks to OpenAI Codex using the ChatGPT login you already have, so there's no extra account to set up. If you'd rather use a remote provider instead, connect providers can supply those credentials too.
 
-## Install
+Core defines six tools the agent reaches for: `read`, `edit`, `write`, `search`, `list`, and `bash`. The CLI wires in three more on top, `record_decision`, `recall_decisions`, and `record_action`.
 
-Install Bun 1.4 or newer.
-CI pins Bun to 1.4.4.
-For the default Codex path, run `codex login` once if you have no login yet.
-The path reads `~/.codex/auth.json`.
-Install the CLI from this repository with these commands.
+## Installation
 
-```
+You'll need Bun 1.4 or newer (CI runs 1.4.4). For the default Codex path, run `codex login` once if you haven't already, it reads `~/.codex/auth.json`. Then link the CLI from this repo:
+
+```sh
 cd apps/cli
 bun link
 cd ../..
 bun link @morse/cli
 ```
 
-The bin name is `morse`, and the entry is `apps/cli/src/main.ts`.
-The linked `morse` runs your current source, so edits take effect without a rebuild.
+That puts `morse` on your PATH, pointing straight at `apps/cli/src/main.ts`. Because of that, your edits take effect on the next run, with no rebuild in between.
 
-## Run morse
+> [!TIP]
+> Something feels off after installing? Run `morse --doctor`. It checks your auth and setup, then exits.
 
-```
+## Usage
+
+```sh
 morse
 morse "fix the failing test in src/parse.test.ts"
 morse --classic "fix the failing test in src/parse.test.ts"
-morse --model luna --think high "add a test for the parser"
 morse --record session.jsonl "add a test for the parser"
 morse --replay session.jsonl
-morse --doctor
 ```
 
-Run `morse --help` for the full flag list.
-The parser accepts `--flag=value` forms and a bare `--` terminator.
-Read `apps/cli/README.md` for the CLI reference.
+Run plain `morse` and you get an interactive session in the Ink-based TUI. Give it a task on a TTY and it opens the TUI and runs the task once inside it. Prefer plain output? Pass `--classic` for the append-only renderer. A classic run, a non-TTY run, and runs with `--output-format` or `--prompt-file` all do their one task and exit.
 
-With no task, `morse` opens an interactive Ink TUI session on a TTY.
-With a task on a TTY, `morse` opens the TUI and runs the task once inside it.
-A classic run exits after one run, and so does a non-TTY run, a run with `--output-format`, and a run with `--prompt-file`.
-Pass `--classic` for the append-only renderer.
+`morse --help` is the full flag list, models, recording, replay, themes, and the rest. The parser takes `--flag=value` forms and a bare `--` terminator.
 
-### Slash commands
+The classic session keeps things small: `/reset`, `/resume <file>`, `/help`, and `/exit`. The TUI has more, and typing `/` opens a dropdown to pick from. Either way, a slash command that doesn't match anything stays in the UI and never reaches the model.
 
-The classic session supports four commands.
-
-- `/reset` clears the conversation.
-- `/resume <file>` continues a recording.
-- `/help` lists the commands.
-- `/exit` quits.
-
-The TUI supports more commands.
-Type `/` to open the command dropdown.
-Run `/help` in the TUI to list each command and alias.
-An unknown slash command never reaches the model.
-
-When history exceeds the budget, the agent drops and summarizes the oldest whole user-turn groups.
-It always keeps the newest group.
+Long sessions look after themselves. When the history outgrows its budget, morse drops the oldest turns, summarizes them for the model, and always keeps the newest group.
 
 ## Approvals
 
-Only the `bash` tool asks before it runs.
-The other core tools run without an approval prompt.
+Only shell commands, through the `bash` tool, stop to ask before they run. Read-only commands such as `ls`, `cat`, and `grep` just go ahead, but only when every segment of a chained command is read-only and carries no writing flag, unquoted redirect, or substitution. Anything else asks first, interpreters like `bun` and `node`, tools like `git`, and chains like `ls && rm -rf dist`.
 
-- A command skips the prompt only when every segment in the chain is a known read-only command with no writing flag, no unquoted redirect, and no substitution. Examples are `ls`, `cat`, and `grep`.
-- Any other segment asks first. The set includes `bun`, `node`, `python`, and `git`. The chained command `ls && rm -rf dist` also asks.
-- You can allow a command once or for the session, or deny it.
-- A session allowance comes from the first segment only and covers single commands, never a chain. The command `bun test` covers `bun test src/`. The pattern `rm -rf dist` does not cover `rm -rf src`.
-- A denial returns an error that tells the model not to retry the same command.
-- A non-interactive classic run denies shell commands that need approval and warns once.
-- `--yes` allows commands without asking. Use `--yes` only for runs you trust.
+When it asks, you can allow the command once, allow it for the session, or deny it. A session allowance is built from the first segment and only ever covers single commands, so `bun test` also covers `bun test src/`, but `rm -rf dist` doesn't cover `rm -rf src`. Denying sends an error back to the model telling it not to retry that same command. A non-interactive classic run denies commands that need approval and warns you once. And `--yes` skips the asking entirely, so keep that for runs you trust.
 
-Nothing is sandboxed.
-Tools run with the permissions of your account.
+Nothing here is sandboxed. The tools run with your own permissions.
 
-## Architecture
+## How it works
 
-Hosts compose the agent.
-Core owns the agent logic and defines the ports.
-Hosts pass port implementations to `createAgent` through `deps`.
-Adapters supply the local filesystem, the shell runner, and the model providers.
-Core imports no app and no adapter.
-`architecture.json` states the import rules for every package.
-Run `bun run boundaries` to check the rules.
-Only subpaths listed in a package `exports` map resolve.
-The CLI cannot import an unlisted core subpath.
+morse is split into small packages that the hosts compose at startup. The CLI and the server are hosts: they build the agent by passing core a set of dependencies (`deps`) with a model provider, a filesystem, a shell runner, and an approval callback. Core owns the loop and defines the ports, and it imports no app and no adapter. `architecture.json` states the import rules for every package, you can check them with `bun run boundaries`, and only the subpaths a package lists in its `exports` map can be imported.
 
-| Folder                                              | Owns                                                                                                                          |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core` (`@morse/core`)                     | The turn loop, tools, context and compaction, approvals, checkpoints, and port types. Hosts fill the ports through `deps`.    |
-| `packages/connect` (`@morse/connect`)               | Remote providers, saved connections, credential references, the remote model catalog, and the decision tools and store.       |
-| `packages/ui` (`@morse/ui`)                         | Theme tokens, glyphs, layout, markdown parsing, and tool presentation data. This package imports no other `@morse` package.   |
-| `packages/adapters/codex` (`@morse/adapters-codex`) | Codex auth, the model catalog, request encoding, and streaming response folding.                                              |
-| `packages/adapters/local` (`@morse/adapters-local`) | The filesystem, the shell runner, platform detection, and the file session store. This package holds no agent policy.         |
-| `apps/cli` (`@morse/cli`)                           | Argument parsing, entry, `deps` composition, the approvals UI, the classic session, and the Ink TUI. The bin name is `morse`. |
-| `apps/server` (`@morse/server`)                     | A headless HTTP and SSE host. One agent runs per session. The server reuses the core `AgentEvent` stream unchanged.           |
+- **packages/core** (`@morse/core`) - the turn loop, tools, context and compaction, approvals, checkpoints, and the port types hosts fill in through `deps`
+- **packages/connect** (`@morse/connect`) - remote providers, saved connections, credential references, the remote model catalog, and the decision tools and their store
+- **packages/ui** (`@morse/ui`) - theme tokens, glyphs, layout, markdown parsing, and tool presentation data, imports no other morse package
+- **packages/adapters/codex** (`@morse/adapters-codex`) - Codex auth, the model catalog, request encoding, and folding the streaming responses
+- **packages/adapters/local** (`@morse/adapters-local`) - the filesystem, the shell runner, platform detection, and the file session store, no agent policy in here
+- **apps/cli** (`@morse/cli`) - argument parsing, entry, `deps` composition, the approvals UI, the classic session, and the Ink TUI, this is the `morse` bin
+- **apps/server** (`@morse/server`) - a headless HTTP and SSE host, one agent per session, reusing the core `AgentEvent` stream unchanged
 
-The design breakdown lives in `docs/canonical/architecture/README.md`.
-That tree splits the system into an execution core, protocol surfaces, memory and ontology, adapters and assurance, and clients.
-`docs/canonical/design.md` records the implementation contract and the reasons for it.
-`docs/canonical/module-map.md` names the owner of each directory.
-Each design file states a status, and some files describe proposed design, not shipped behavior.
-`docs/archive/` holds point-in-time history.
-Confirm a claim from that folder in the code before you rely on it.
-Start at `docs/README.md` for the map of the doc kinds.
+Want the long version? The design breakdown lives in [docs/canonical/architecture](docs/canonical/architecture/README.md), split into an execution core, protocol surfaces, memory and ontology, adapters and assurance, and clients. [docs/canonical/design.md](docs/canonical/design.md) records the implementation contract and why it looks the way it does, and [docs/canonical/module-map.md](docs/canonical/module-map.md) says who owns each directory. One heads-up: some of those files describe proposed work rather than shipped behavior, and `docs/archive/` is point-in-time history. Check the status line, or the code, before you trust either. `docs/README.md` maps the whole docs tree.
 
 ## Headless server
 
-Run `bun run server` from the repository root.
-The server binds to `127.0.0.1` on port `4123` by default.
-`MORSE_HOST` and `MORSE_PORT` change the bind, and `MORSE_API_TOKEN` sets the bearer token.
-With no token source set, the server generates a token at startup and prints it.
-`MORSE_SESSION_DIR` turns on disk sessions, and without it sessions stay in memory.
-Read `docs/canonical/server-runtime.md` for the routes and runtime behavior.
-Read `docs/canonical/server.md` for the server design.
+Run `bun run server` from the repository root and you get the HTTP and SSE server on `127.0.0.1:4123`. `MORSE_HOST` and `MORSE_PORT` move the bind, `MORSE_API_TOKEN` sets the bearer token (leave it unset and the server generates one at startup and prints it), and `MORSE_SESSION_DIR` turns on disk sessions, without it they stay in memory. The routes and runtime behavior live in [docs/canonical/server-runtime.md](docs/canonical/server-runtime.md), and the server design is in [docs/canonical/server.md](docs/canonical/server.md).
 
 ## Development
 
-The table lists the commands you run most often.
+The commands you'll reach for most days:
 
-| Command                 | Does                                                        |
-| ----------------------- | ----------------------------------------------------------- |
-| `bun run check`         | Type-check all packages and scripts.                        |
-| `bun run test`          | Run the tests.                                              |
-| `bun run lint`          | Run ESLint over `apps`, `packages`, `scripts`, and `evals`. |
-| `bun run fmt`           | Format files with Bun fmt.                                  |
-| `bun run boundaries`    | Check package imports against `architecture.json`.          |
-| `bun run modules`       | Check the directory layout promised by `modules.json`.      |
-| `bun run docs:generate` | Regenerate the generated docs and boundary rules.           |
-| `bun run docs:check`    | Check the generated files and the documented script paths.  |
-| `bun run dev`           | Run the CLI in watch mode.                                  |
-| `bun run build`         | Compile the CLI to `dist/morse.exe`.                        |
-| `bun run dup`           | Report duplicated code.                                     |
+- `bun run check` - type-check all packages and scripts
+- `bun run test` - run the tests
+- `bun run lint` - run ESLint over `apps`, `packages`, `scripts`, and `evals`
+- `bun run fmt` - format the tree
+- `bun run boundaries` - check package imports against `architecture.json`
+- `bun run modules` - check the layout promised by `modules.json`
+- `bun run docs:generate` / `bun run docs:check` - regenerate the generated docs and boundary rules, or just check them
+- `bun run dev` - run the CLI in watch mode
+- `bun run build` - compile the CLI to `dist/morse.exe`
+- `bun run dup` - report duplicated code
 
-The full script list lives in `docs/generated/generated-status.md`.
-Run `bun run docs:generate` after you change `architecture.json`, `modules.json`, or the root package scripts.
-Never edit a generated file by hand.
-Edit the source and run the generator.
+Generated files are never hand-edited. Change `architecture.json`, `modules.json`, or the root package scripts, then run `bun run docs:generate` and let it rewrite `docs/generated/generated-status.md` and friends. That generated status file also holds the full script list, so you don't need to memorize the table above.
 
-Lefthook runs the pre-commit set on every commit, covering types, stack verification, tests, test integrity, boundaries, modules, duplication, and docs checks.
-Formatting, size, and hygiene checks cover staged files only.
-CI runs stack verification, type checks, tests, boundaries, duplication, and docs checks on pushes and pull requests.
+Lefthook runs its checks on every commit, with formatting, size, and hygiene checks scoped to staged files. CI runs stack verification, type checks, the tests, boundaries, duplication, and the docs check on pushes and pull requests.
 
-Start at `AGENTS.md` before your first change in this repository.
-That file maps each folder to its skill and states the hard rules.
-Read the nearest folder README next.
+New to the repo? Start at [AGENTS.md](AGENTS.md). It maps each folder to its skill and states the hard rules, then read the nearest folder README before you touch anything.
