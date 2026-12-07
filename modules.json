@@ -85,7 +85,7 @@
     },
     {
       "directory": "packages/core/src/verify",
-      "files": ["types.ts", "verify.ts", "index.ts"],
+      "files": ["types.ts", "verify.ts", "report.ts", "index.ts"],
       "rule": "Core owns claim and evidence records for run verification."
     },
     {
