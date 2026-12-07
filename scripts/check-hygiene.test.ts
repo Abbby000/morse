@@ -1,6 +1,11 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "bun:test";
 import {
   commentViolations,
+  FLAT_DIR_CAP,
+  layoutViolations,
   neatViolations,
   structureViolations,
   typedViolations,
@@ -185,6 +190,52 @@ test("structure rejects generic names, strays, empty files, unlisted files", () 
       "packages/core/src/agent/agent.test.ts",
       code,
       manifest,
+    ),
+  ).toEqual([]);
+});
+
+test("path segments must be lowercase without spaces", () => {
+  const code = "export const x = 1;\n";
+  const messages = (path: string) =>
+    structureViolations(path, code, []).map((v) => v.message);
+  expect(
+    messages("packages/core/src/Architecture/agent.ts").join(" "),
+  ).toContain("must be lowercase without spaces");
+  expect(messages("packages/core/src/agent/has space.ts").join(" ")).toContain(
+    "must be lowercase without spaces",
+  );
+  expect(
+    structureViolations("packages/ui/src/layout/text.ts", code, []),
+  ).toEqual([]);
+});
+
+test("the pre-restructure flat layout fails the flat-directory cap", () => {
+  const root = mkdtempSync(join(tmpdir(), "morse-hygiene-"));
+  // 25 production files in one flat src/ directory: the shape the
+  // pre-restructure apps/cli/src root had before models/, classic/,
+  // and connect/ grouping.
+  const flat = "packages/core/src/flatold";
+  mkdirSync(join(root, flat), { recursive: true });
+  for (let i = 0; i < FLAT_DIR_CAP + 5; i++) {
+    writeFileSync(join(root, flat, `file-${i}.ts`), "export const x = 1;\n");
+  }
+  const violations = layoutViolations(root, [`${flat}/file-0.ts`], []);
+  expect(violations).toHaveLength(1);
+  expect(violations[0]?.rule).toBe("flat-cap");
+  expect(violations[0]?.message).toContain(`cap ${FLAT_DIR_CAP}`);
+  // A directory exactly at the cap passes.
+  const atCap = "packages/core/src/atcap";
+  mkdirSync(join(root, atCap), { recursive: true });
+  for (let i = 0; i < FLAT_DIR_CAP; i++) {
+    writeFileSync(join(root, atCap, `file-${i}.ts`), "export const x = 1;\n");
+  }
+  expect(layoutViolations(root, [`${atCap}/file-0.ts`], [])).toEqual([]);
+  // A manifest-listed directory is governed by modules.json, not the cap.
+  expect(
+    layoutViolations(
+      root,
+      [`${flat}/file-0.ts`],
+      [{ directory: flat, files: [] }],
     ),
   ).toEqual([]);
 });

@@ -4,7 +4,7 @@
  *   bun scripts/check-hygiene.ts {staged_files}   (lefthook pre-commit)
  *   bun scripts/check-hygiene.ts --all            (manual whole-repo report)
  *
- * Five rules:
+ * Rules:
  * - typedness: bare `any` in any file; `as` casts (other than `as const`),
  *   non-null assertions, and `@ts-*` suppression comments fail in production
  *   code. Import/export aliases are not casts. A cast or assertion that
@@ -20,6 +20,15 @@
  * - module contract: a production file directly inside a `modules.json`
  *   directory must be listed there. The whole-manifest check stays in
  *   `check-modules.ts`; this gate only judges the staged file.
+ * - path shape: every segment of a checked path is lowercase without
+ *   spaces, so a capitalised directory segment fails here, not only a
+ *   non-kebab file name.
+ * - flat directories: an unlisted production `src/` directory holds at
+ *   most FLAT_DIR_CAP production files directly inside it; split by
+ *   responsibility into subfolders beyond that. Directories listed in
+ *   `modules.json` are governed by the manifest instead, and `scripts/`
+ *   and `evals/` are outside the production-`src/` scope because one
+ *   flat file per job is their design.
  *
  * Strings and comments are stripped before the typedness scan, so prose like
  * "total: any string parses" in a comment cannot false-positive. Regex
@@ -73,6 +82,9 @@ const PROD_SRC =
 const KEBAB_NAME =
   /^[a-z0-9]+(-[a-z0-9]+)*(\.test|\.generated)?\.(ts|tsx|js|jsx|mts|cts)$/;
 const ESCAPE_HATCH = /typed-ok:\s*.{3,}/;
+// Sized above the largest legitimate component directory at adoption
+// (16 files) and below the pre-restructure flat `apps/cli/src` root (~25).
+export const FLAT_DIR_CAP = 20;
 const IGNORED_DIRS = new Set(["node_modules", "dist", ".git", ".agents"]);
 
 const AI_COMMENT_PATTERNS: readonly {
@@ -423,6 +435,14 @@ export function structureViolations(
   if (!KEBAB_NAME.test(base)) {
     add(`file name "${base}" is not kebab-case; rename it to lowercase-kebab`);
   }
+  for (const segment of path.split("/")) {
+    if (/[A-Z]/.test(segment) || /\s/.test(segment)) {
+      add(
+        `path segment "${segment}" in "${path}" must be lowercase without spaces; rename it to lowercase-kebab`,
+      );
+      break;
+    }
+  }
   if (BANNED_STEMS.has(stem.toLowerCase())) {
     add(`generic file name "${base}"; name it for its one job`);
   } else if (JUNK_NAME.test(stem) && !TEST_FILE.test(path)) {
@@ -444,6 +464,49 @@ export function structureViolations(
     !owner.files.includes(base)
   ) {
     add(`not listed in modules.json for ${dir}; list it there or move it out`);
+  }
+  return violations;
+}
+
+export function layoutViolations(
+  root: string,
+  files: readonly string[],
+  manifest: readonly ManifestModule[],
+): HygieneViolation[] {
+  const listed = new Set(manifest.map((module) => module.directory));
+  const dirs = new Set<string>();
+  for (const file of files) {
+    const path = file.replace(/\\/g, "/").replace(/^\.\//, "");
+    if (!PROD_SRC.test(path) || TEST_FILE.test(path)) continue;
+    const dir = path.slice(0, path.lastIndexOf("/"));
+    if (dir !== "" && !listed.has(dir)) dirs.add(dir);
+  }
+  const violations: HygieneViolation[] = [];
+  for (const dir of dirs) {
+    const absolute = resolve(root, dir);
+    if (!existsSync(absolute)) continue;
+    let count = 0;
+    try {
+      for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+        if (
+          entry.isFile() &&
+          CODE_EXT.test(entry.name) &&
+          !TEST_FILE.test(entry.name)
+        ) {
+          count++;
+        }
+      }
+    } catch {
+      continue;
+    }
+    if (count > FLAT_DIR_CAP) {
+      violations.push({
+        path: dir,
+        line: 0,
+        rule: "flat-cap",
+        message: `${dir} has ${count} production files directly inside it (cap ${FLAT_DIR_CAP}); split by responsibility into subfolders`,
+      });
+    }
   }
   return violations;
 }
@@ -490,6 +553,7 @@ export function checkFiles(
       ...structureViolations(path, source, manifest),
     );
   }
+  violations.push(...layoutViolations(root, files, manifest));
   violations.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line);
   return violations;
 }
