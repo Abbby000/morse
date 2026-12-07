@@ -76,7 +76,7 @@ function scanInline(
         continue;
       }
       {
-        let code = text.slice(i + run, end).replace(/\n/g, " ");
+        const code = text.slice(i + run, end).replace(/\n/g, " ");
         pushLiteral();
         if (code !== "") spans.push({ text: code, tone: "code" });
         i = end;

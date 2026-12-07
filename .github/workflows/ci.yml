@@ -7,15 +7,15 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      MORSE_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run stack:verify
-      - run: bun run check
+      - run: bun run static
       - run: bun test
-      - run: bun run boundaries
-      - run: bun run dup
-      - run: bun run docs:check

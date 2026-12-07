@@ -16,24 +16,37 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 
 ## Scripts
 
-| Script                    | Command                                                             |
-| ------------------------- | ------------------------------------------------------------------- |
-| `bun run boundaries`      | `bun scripts/check-boundaries.ts`                                   |
-| `bun run build`           | `bun build --compile apps/cli/src/main.ts --outfile dist/morse.exe` |
-| `bun run check`           | `bun check && bun run check:scripts`                                |
-| `bun run check:scripts`   | `bunx tsc -p tsconfig.scripts.json`                                 |
-| `bun run dev`             | `bun run apps/cli/src/main.ts --watch`                              |
-| `bun run docs:check`      | `bun scripts/generate.ts --check && bun test scripts/docs.test.ts`  |
-| `bun run docs:generate`   | `bun scripts/generate.ts`                                           |
-| `bun run dup`             | `jscpd`                                                             |
-| `bun run eval:full`       | `bun evals/runner.ts`                                               |
-| `bun run eval:smoke`      | `bun evals/runner.ts --smoke`                                       |
-| `bun run fmt`             | `bun fmt --no-script`                                               |
-| `bun run hygiene`         | `bun scripts/check-hygiene.ts`                                      |
-| `bun run lint`            | `bunx eslint apps packages scripts evals`                           |
-| `bun run modules`         | `bun scripts/check-modules.ts`                                      |
-| `bun run server`          | `bun run apps/server/src/main.ts`                                   |
-| `bun run stack:verify`    | `bun run scripts/verify-stack.ts`                                   |
-| `bun run test`            | `bun test`                                                          |
-| `bun run verify-connect`  | `bun scripts/verify-connect.ts`                                     |
-| `bun run verify-opencode` | `bun scripts/verify-opencode.ts`                                    |
+| Script                       | Command                                                             |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `bun run api`                | `bun scripts/check-api-snapshot.ts`                                 |
+| `bun run boundaries`         | `bun scripts/check-boundaries.ts`                                   |
+| `bun run build`              | `bun build --compile apps/cli/src/main.ts --outfile dist/morse.exe` |
+| `bun run burndown`           | `bun scripts/check-burndown.ts`                                     |
+| `bun run check`              | `bun check && bun run check:scripts`                                |
+| `bun run check:scripts`      | `bunx tsc -p tsconfig.scripts.json`                                 |
+| `bun run cycles`             | `bun scripts/check-cycles.ts`                                       |
+| `bun run deadcode`           | `bun scripts/check-deadcode.ts`                                     |
+| `bun run dev`                | `bun run apps/cli/src/main.ts --watch`                              |
+| `bun run diff-size`          | `bun scripts/check-diff-size.ts`                                    |
+| `bun run docs:check`         | `bun scripts/generate.ts --check && bun test scripts/docs.test.ts`  |
+| `bun run docs:generate`      | `bun scripts/generate.ts`                                           |
+| `bun run dup`                | `jscpd`                                                             |
+| `bun run eval:full`          | `bun evals/runner.ts`                                               |
+| `bun run eval:smoke`         | `bun evals/runner.ts --smoke`                                       |
+| `bun run fmt`                | `bun fmt --no-script`                                               |
+| `bun run fmt:check`          | `bun fmt --no-script --check apps packages scripts evals`           |
+| `bun run hooks`              | `bun scripts/check-hooks.ts`                                        |
+| `bun run hygiene`            | `bun scripts/check-hygiene.ts`                                      |
+| `bun run lint`               | `bun scripts/check-lint.ts`                                         |
+| `bun run modules`            | `bun scripts/check-modules.ts`                                      |
+| `bun run new-module`         | `bun scripts/new-module.ts`                                         |
+| `bun run secrets`            | `bun scripts/check-secrets.ts`                                      |
+| `bun run server`             | `bun run apps/server/src/main.ts`                                   |
+| `bun run setup`              | `bun install && lefthook install`                                   |
+| `bun run size`               | `bun scripts/check-size.ts --all`                                   |
+| `bun run stack:verify`       | `bun run scripts/verify-stack.ts`                                   |
+| `bun run static`             | `bun scripts/check-static.ts`                                       |
+| `bun run test`               | `bun test`                                                          |
+| `bun run test-accompaniment` | `bun scripts/check-test-accompaniment.ts`                           |
+| `bun run verify-connect`     | `bun scripts/verify-connect.ts`                                     |
+| `bun run verify-opencode`    | `bun scripts/verify-opencode.ts`                                    |

@@ -58,7 +58,6 @@ function inputOf(item: Extract<HistoryItem, { kind: "tool_round" }>): unknown {
 
 function encodeHistory(
   history: readonly HistoryItem[],
-  instructions: string,
 ): readonly Record<string, unknown>[] {
   const messages: Record<string, unknown>[] = [];
   for (const item of history) {
@@ -135,7 +134,7 @@ async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
     max_tokens: maxTokens,
     stream: true,
     system: request.instructions,
-    messages: encodeHistory(request.history, request.instructions),
+    messages: encodeHistory(request.history),
     tools,
   };
 
@@ -151,9 +150,14 @@ async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
   let usage: Usage = { inputTokens: 0, outputTokens: 0 };
   const blocks = new Map<number, ClaudeBlock>();
   try {
-    for await (const data of parseSse(
-      response.body as ReadableStream<Uint8Array>,
-    )) {
+    const body = response.body;
+    if (body === null) {
+      throw new MorseError(
+        "provider",
+        "The provider returned no response body.",
+      );
+    }
+    for await (const data of parseSse(body)) {
       linked.reset();
       const frame = decode(data);
       if (frame === null) continue;

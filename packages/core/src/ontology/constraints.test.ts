@@ -10,6 +10,11 @@ import {
   type ConstraintPack,
   type PackConstraint,
 } from "./constraints";
+import {
+  constraintPep as publicConstraintPep,
+  evaluateConstraints as publicEvaluateConstraints,
+  type ConstraintEvaluation,
+} from "./index";
 
 function action(
   capability = "fs.edit",
@@ -269,5 +274,17 @@ describe("constraintPep", () => {
   test("with no packs the wrapper is the base PEP itself", () => {
     const base = allowingBase({ count: 0 });
     expect(constraintPep(base, [])).toBe(base);
+  });
+});
+
+describe("public ontology index", () => {
+  test("exports the constraint engine", () => {
+    const result: ConstraintEvaluation = publicEvaluateConstraints(
+      packWith(["fs.edit"]),
+      action(),
+    );
+    expect(result.decision.allow).toBe(true);
+    const base = allowingBase({ count: 0 });
+    expect(publicConstraintPep(base, [])).toBe(base);
   });
 });

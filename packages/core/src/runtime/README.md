@@ -1,17 +1,15 @@
 # runtime
 
-This folder wraps filesystem and process access behind one gate.
+This folder wraps filesystem access behind one gate.
 Tools and agent code go through this module for OS access.
 Host adapters implement the ports under this gate.
 The gate applies sandbox policy before work starts.
 
 ## Start here
 
-| File         | Owns                            |
-| ------------ | ------------------------------- |
-| `fs.ts`      | Runtime filesystem entry points |
-| `process.ts` | Runtime process entry points    |
-| `index.ts`   | Public exports                  |
+| File    | Owns                            |
+| ------- | ------------------------------- |
+| `fs.ts` | Runtime filesystem entry points |
 
 ## Rules that matter here
 
@@ -21,7 +19,6 @@ The one existing exception area is path resolution and watch code.
 Read `../agent/runtime.ts` and `../tools/paths.ts` before you copy that pattern.
 
 The confinement gate checks paths before reads and writes.
-Process work checks sandbox policy before spawn.
 A denied check returns a typed failure.
 It does not throw a raw OS error at the model.
 

@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { createApprovalCoordinator } from "../approval";
 import { hintFor, initialState } from "../state/state";
 import { ThemeProvider } from "../theme";
-import type { AppState, TranscriptItem } from "../types";
+import type { AppState } from "../types";
 import {
   transcriptWindowFor,
   type ShellTranscriptWindow,

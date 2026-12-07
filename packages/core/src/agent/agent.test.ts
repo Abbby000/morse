@@ -106,7 +106,7 @@ test("tool_call is emitted before the tool executes", async () => {
     },
   };
 
-  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+  const { server } = startCodexBackend(async (request, bodies) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
     if (url.pathname.endsWith("/responses")) {
@@ -315,7 +315,7 @@ test("the loop stops when the model asks for no tools", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   const authFile = await writeAuthFile(workspace);
 
-  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+  const { server } = startCodexBackend(async (request) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
     return sse([

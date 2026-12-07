@@ -2,6 +2,9 @@
   "name": "@morse/cli",
   "version": "0.0.0",
   "type": "module",
+  "knip": {
+    "entry": ["src/tui/test-harness/**/*.ts*"]
+  },
   "bin": {
     "morse": "./src/main.ts"
   },

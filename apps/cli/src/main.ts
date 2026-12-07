@@ -9,7 +9,6 @@ import {
   createCoreRuntime,
   createWorldModel,
   startCoreRuntimeReload,
-  type Agent,
   type AgentEvent,
   type ToolEntry,
 } from "@morse/core";
@@ -42,7 +41,7 @@ import { loadComposerModels } from "./models/model-catalog";
 import { composerModelSlug } from "./models/model-selection";
 import { createFileSessionStore } from "@morse/adapters-local";
 import { session } from "./classic/session";
-import { startTui, type StartTuiOptions } from "./tui/app";
+import { startTui } from "./tui/app";
 import {
   defaultAuthFilePath,
   formatReport,
@@ -316,8 +315,8 @@ const decisionSession = trackDecisionSession(
 );
 
 const launch = launchDecision(options, {
-  stdin: stdin.isTTY === true,
-  stdout: stdout.isTTY === true,
+  stdin: Boolean(stdin.isTTY),
+  stdout: Boolean(stdout.isTTY),
 });
 const allowedPatterns = new Set<string>();
 
@@ -365,7 +364,7 @@ if (launch.useTui) {
   const approve = createApprover({
     yes: options.yes,
     allowedPatterns,
-    interactive: stdin.isTTY === true,
+    interactive: Boolean(stdin.isTTY),
     ask: (prompt) => ensureReader().question(prompt),
   });
 

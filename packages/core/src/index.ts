@@ -122,6 +122,26 @@ export type {
   VerificationStatus,
 } from "./agent/types";
 export { absolutePath } from "./agent/types";
+export {
+  intersectBudgets,
+  intersectToolGrants,
+  SUBAGENT_DEPTH_CEILING,
+  SUBAGENT_FAN_OUT_CAP,
+  SUBAGENT_PRESET_NAMES,
+  SUBAGENT_PRESETS,
+  validateSubagentSpec,
+  type SubagentApprovalMode,
+  type SubagentBudgets,
+  type SubagentConcurrencyClass,
+  type SubagentOutputContract,
+  type SubagentPreset,
+  type SubagentPresetName,
+  type SubagentSpec,
+  type SubagentWorkspaceMode,
+  type ToolGrantDenial,
+  type ToolGrantDenialCause,
+  type ToolGrantIntersection,
+} from "./agent/subagent-spec";
 export type { ApprovalGate } from "./ports/approval";
 export type {
   Credential,

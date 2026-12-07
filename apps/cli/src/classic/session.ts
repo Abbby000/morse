@@ -38,7 +38,7 @@ export const style: Style = {
 };
 
 export const colorEnabled =
-  process.stdout.isTTY === true && process.env["NO_COLOR"] === undefined;
+  Boolean(process.stdout.isTTY) && process.env["NO_COLOR"] === undefined;
 
 export const session = {
   /** Replaced when the renderer is reloaded. */

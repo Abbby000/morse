@@ -8,7 +8,7 @@ export type KernelProcess = {
   stop(): Promise<void>;
 };
 
-export function createKernelProcess(deps: {
+export function createKernelProcess(_deps: {
   runTurn: (input: { sessionId: string; text: string }) => Promise<void>;
 }): KernelProcess {
   const kernel = createKernel();

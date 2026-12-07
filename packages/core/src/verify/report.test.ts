@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { buildReport, formatReport } from "./report.ts";
+import {
+  buildReport as publicBuildReport,
+  formatReport as publicFormatReport,
+  type UnverifiedClaim,
+  type VerificationReport,
+} from "./index.ts";
 import { emptyLedger } from "./types.ts";
 import { recordClaim, recordEvidence, recordMutation } from "./verify.ts";
 
@@ -87,6 +93,13 @@ describe("ledger-derived report", () => {
     expect(report.stale.map((item) => item.id)).toEqual(["c-stale"]);
     expect(report.unverified).toEqual([]);
     expect(formatReport(report)).toContain("Stale claims:\n- c-stale (tests)");
+  });
+
+  test("the public index exports the report builders", () => {
+    const report: VerificationReport = publicBuildReport(emptyLedger());
+    const unverified: readonly UnverifiedClaim[] = report.unverified;
+    expect(unverified).toEqual([]);
+    expect(publicFormatReport(report)).toContain("Verified claims:");
   });
 
   test("an empty ledger formats every section as none", () => {

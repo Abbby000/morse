@@ -1,5 +1,5 @@
 ﻿import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import {
   aSlices,
   bSlices,
@@ -42,7 +42,6 @@ const S = "Interaction Surfaces One Foundation, Many Tranches.md";
 const L =
   "Latency and Token Efficiency for the Ontology-Driven Agent Framework.md";
 const B = "strength-bar item";
-const D = "design target";
 
 addReq(
   "REQ-001",

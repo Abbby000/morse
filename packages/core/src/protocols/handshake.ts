@@ -26,11 +26,9 @@ export function negotiate(
   if (
     typeof profile?.protocolVersion !== "string" ||
     typeof profile?.approve !== "string" ||
-    !APPROVE_MODES.includes(
-      profile.approve as (typeof APPROVE_MODES)[number],
-    ) ||
+    !APPROVE_MODES.includes(profile.approve) ||
     typeof profile?.policyCeiling !== "string" ||
-    !CEILINGS.includes(profile.policyCeiling as (typeof CEILINGS)[number])
+    !CEILINGS.includes(profile.policyCeiling)
   )
     return refuse(-32600, "Invalid Request: bad session profile");
 

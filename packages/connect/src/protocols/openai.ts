@@ -159,9 +159,14 @@ async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
   let usage: Usage = { inputTokens: 0, outputTokens: 0 };
   const calls = new Map<number, OpenCall>();
   try {
-    for await (const data of parseSse(
-      response.body as ReadableStream<Uint8Array>,
-    )) {
+    const body = response.body;
+    if (body === null) {
+      throw new MorseError(
+        "provider",
+        "The provider returned no response body.",
+      );
+    }
+    for await (const data of parseSse(body)) {
       linked.reset();
       if (data.trim() === "[DONE]") break;
       const frame = decode(data);
@@ -182,7 +187,7 @@ async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
       }
       const choices = frame["choices"];
       if (!Array.isArray(choices)) continue;
-      const first = choices[0];
+      const first: unknown = choices[0];
       if (!isRecord(first)) continue;
       const delta = isRecord(first["delta"]) ? first["delta"] : {};
       const content = stringOf(delta, "content") ?? "";

@@ -1,5 +1,5 @@
 import { capabilityId, type CapabilityId } from "./ids";
-import type { Capability, CapabilityGrant } from "./types";
+import type { CapabilityGrant } from "./types";
 
 export type CapabilityRegistry = {
   readonly register: (grant: CapabilityGrant) => void;

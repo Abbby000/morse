@@ -58,8 +58,8 @@ That rule follows boundary discipline in Stack Grounding.
 
 ## Considered options
 
-- **MCP.** Not adopted as the base framing. Capability negotiation is attractive for future tool adapters. No statement about MCP can be relied on here. MCP is UNVERIFIED against an official specification for a chosen version. Revisit MCP in ADR-0003 if tool adapters need it.
-- **LSP style capability negotiation.** The pattern is attractive for surfaces. No statement about LSP can be relied on here. LSP is UNVERIFIED against an official specification for a chosen version. The profile object in this ADR captures the same idea in a small local form.
+- **MCP.** Not adopted as the base framing. Capability negotiation stays attractive for future tool adapters. The [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic) for version 2026-07-28 was checked against the official pages. A later adapter may take MCP as an input. The stdio transport comes first. Revisit MCP in ADR-0003 when a tool adapter needs it.
+- **LSP style capability negotiation.** The pattern stays attractive for surfaces. The [LSP 3.18 specification](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/) was checked against the official pages. LSP is not adopted as the base protocol or capability model. A later read-only bridge may consume language features and diagnostics. The profile object in this ADR captures the same idea in a small local form.
 - **Custom JSON envelope.** Rejected. A custom envelope would duplicate error codes. It would duplicate request correlation. JSON-RPC 2.0 already defines both.
 
 ## Consequences
@@ -75,7 +75,10 @@ A field rename then fails a test.
 
 ## Verification before adoption
 
-MCP and LSP remain UNVERIFIED.
+MCP 2026-07-28 and LSP 3.18 were checked against their official specifications.
+Neither is adopted as the base session protocol.
+Both options meet the second condition.
+A future adoption still needs the first condition for the version it uses.
 Slice B-05 is complete only when each option meets one condition.
 The first condition is a citation against an official specification for the version used.
 The second condition is a documented non-adoption with the reason in this ADR.

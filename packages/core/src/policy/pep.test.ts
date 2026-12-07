@@ -4,11 +4,7 @@ import {
   type ExecutionAction,
   type PolicyDecision,
 } from "../protocols";
-import {
-  dispatch,
-  type PolicyEvaluationInput,
-  type PolicyEnforcementPoint,
-} from "./index";
+import { dispatch, type PolicyEnforcementPoint } from "./index";
 
 const action: ExecutionAction = {
   id: "edit:code:a.ts",

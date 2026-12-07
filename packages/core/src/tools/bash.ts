@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { needsApproval } from "../agent/approval";
-import type { Tool, ToolContext } from "../agent/types";
+import type { Tool } from "../agent/types";
 
 const BashArgsSchema = z.strictObject({
   command: z.string().min(1),

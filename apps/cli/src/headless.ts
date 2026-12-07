@@ -49,7 +49,10 @@ export function createHeadlessEmitter(
       case "run_complete":
         usage = event.usage;
         break;
-      default:
+      case "compaction":
+      case "reasoning_delta":
+      case "run_start":
+      case "user_message":
         break;
     }
   };

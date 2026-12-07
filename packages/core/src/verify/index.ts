@@ -13,3 +13,10 @@ export {
   recordMutation,
   resolveClaims,
 } from "./verify.ts";
+export {
+  buildReport,
+  formatReport,
+  type UnverifiedClaim,
+  type VerificationReport,
+} from "./report.ts";
+export { replayVerification, type ReplayDivergence } from "./replay.ts";

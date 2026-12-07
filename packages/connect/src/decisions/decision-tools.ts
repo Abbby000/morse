@@ -84,10 +84,6 @@ function pathIn(cwd: string, value: string): string {
   return isAbsolute(value) ? value : resolve(cwd, value);
 }
 
-function errorText(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 async function hashPath(
   ctx: ToolContext,
   value: string,

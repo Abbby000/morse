@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { COMPACT_LOGO, LOGO, logoRows, usesFullLogo } from "./logo";
+import { COMPACT_LOGO, LOGO, usesFullLogo } from "./logo";
 import { driveTui } from "./test-harness/verify-tui";
 
 describe("monolith logo", () => {

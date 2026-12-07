@@ -333,13 +333,19 @@ export function notice(
   variant: "error" | "warn",
 ): AppState {
   const next = settleRun(state);
+  const appended = appendSettled(next, {
+    id: id(),
+    kind: "system",
+    variant,
+    text,
+    ts: Date.now(),
+  });
   return {
-    ...next,
-    settled: [
-      ...next.settled,
-      { id: id(), kind: "system", variant, text, ts: Date.now() },
-    ],
-    run: { ...next.run, phase: variant === "error" ? "error" : next.run.phase },
+    ...appended,
+    run: {
+      ...appended.run,
+      phase: variant === "error" ? "error" : appended.run.phase,
+    },
   };
 }
 
@@ -460,7 +466,7 @@ export function groupSettledToolCalls(
     out.push(item);
   }
   flush();
-  return out;
+  return out.slice(-MAX_SETTLED_ITEMS);
 }
 
 function resultPhase(result: ToolResult): ToolCallState["phase"] {
@@ -562,7 +568,11 @@ function archiveLiveText(state: AppState): AppState {
   const tools = state.live.filter((item) => item.kind === "tool_group");
   const text = state.live.filter((item) => item.kind !== "tool_group");
   if (text.length === 0) return state;
-  return { ...state, settled: [...state.settled, ...text], live: tools };
+  return {
+    ...state,
+    settled: [...state.settled, ...text].slice(-MAX_SETTLED_ITEMS),
+    live: tools,
+  };
 }
 
 function appendLiveCall(

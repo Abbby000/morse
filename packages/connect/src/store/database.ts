@@ -73,6 +73,7 @@ class ConnectDatabase extends Database {
     params?: ParamsType,
   ): Statement<
     ReturnType,
+    // Mirrors drizzle's Statement signature; the conditional must match exactly.
     ParamsType extends any[] ? ParamsType : [ParamsType]
   > {
     const statement = super.prepare<ReturnType, ParamsType>(sql, params);
@@ -108,7 +109,7 @@ function ensureColumns(sqlite: ConnectDatabase): void {
     const existing = new Set(rows.map((row) => row.name));
     for (const [name, definition] of Object.entries(columns)) {
       if (!existing.has(name)) {
-        sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+        sqlite.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
       }
     }
   }
@@ -121,7 +122,7 @@ export class ConnectStore {
   constructor(dataDir: string) {
     mkdirSync(dataDir, { recursive: true });
     this.sqlite = new ConnectDatabase(join(dataDir, "connect.sqlite"));
-    this.sqlite.exec(MIGRATIONS);
+    this.sqlite.run(MIGRATIONS);
     ensureColumns(this.sqlite);
     this.db = drizzle(this.sqlite, { schema });
   }
@@ -225,11 +226,9 @@ export class ConnectStore {
 
   listModels(providerId?: string): readonly ModelRow[] {
     const query = this.db.select().from(modelsTable);
-    return (
-      providerId === undefined
-        ? query.all()
-        : query.where(eq(modelsTable.providerId, providerId)).all()
-    ) as readonly ModelRow[]; // typed-ok: drizzle returns rows typed by the table schema
+    return providerId === undefined
+      ? query.all()
+      : query.where(eq(modelsTable.providerId, providerId)).all();
   }
 
   modelByRef(ref: string): ModelRow | undefined {
@@ -609,52 +608,27 @@ export class ConnectStore {
   }
 
   decisionStore(): DecisionStore {
-    const store = this;
     return {
-      save(input) {
-        return store.saveDecision(input);
-      },
-      list(query) {
-        return store.listDecisions(query);
-      },
-      listForScope(scope) {
-        return store.listForScope(scope);
-      },
-      addEdge(input) {
-        store.addDecisionEdge(input);
-      },
-      listEdges(parentId) {
-        return store.listDecisionEdges(parentId);
-      },
-      listEdgesForScope(scope) {
-        return store.listDecisionEdgesForQuery({ scope });
-      },
-      recall(query) {
-        return store.recall(query);
-      },
-      saveAction(input) {
-        return store.saveAction(input);
-      },
-      listActions(query) {
-        return store.listActions(query);
-      },
-      linkAction(input) {
-        store.linkAction(input);
-      },
-      linkCheckpoint(sessionId, checkpointId) {
-        store.linkCheckpoint(sessionId, checkpointId);
-      },
-      context(query) {
-        return store.context(query);
-      },
+      save: (input) => this.saveDecision(input),
+      list: (query) => this.listDecisions(query),
+      listForScope: (scope) => this.listForScope(scope),
+      addEdge: (input) => this.addDecisionEdge(input),
+      listEdges: (parentId) => this.listDecisionEdges(parentId),
+      listEdgesForScope: (scope) => this.listDecisionEdgesForQuery({ scope }),
+      recall: (query) => this.recall(query),
+      saveAction: (input) => this.saveAction(input),
+      listActions: (query) => this.listActions(query),
+      linkAction: (input) => this.linkAction(input),
+      linkCheckpoint: (sessionId, checkpointId) =>
+        this.linkCheckpoint(sessionId, checkpointId),
+      context: (query) => this.context(query),
     };
   }
 
   sessionStore(): SessionStore {
-    const store = this;
     return {
-      async save(checkpoint) {
-        store.upsertSession(checkpoint);
+      save: async (checkpoint) => {
+        this.upsertSession(checkpoint);
         return {
           id: checkpoint.id,
           createdAt: checkpoint.createdAt,
@@ -663,15 +637,9 @@ export class ConnectStore {
           ...(checkpoint.effort ? { effort: checkpoint.effort } : null),
         };
       },
-      async load(id) {
-        return store.loadSession(id);
-      },
-      async list() {
-        return store.listSessions();
-      },
-      async prune(keep = 10) {
-        return store.pruneSessions(keep);
-      },
+      load: async (id) => this.loadSession(id),
+      list: async () => this.listSessions(),
+      prune: async (keep = 10) => this.pruneSessions(keep),
     };
   }
 }

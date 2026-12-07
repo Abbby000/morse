@@ -47,7 +47,7 @@ Ledger for branch `refactor/stack-grounding`. Verified on **2026-12-02** from th
 | F-036 | `bunx tsc --showConfig -p tsconfig.json` resolves exactly the flags asserted in the manifest                                                                                                 | VERIFIED | Output shows `strict: true`, `module: "esnext"`, `moduleResolution: "bundler"`, `jsx: "react-jsx"`, `target: "esnext"`, `noUncheckedIndexedAccess: true`, `verbatimModuleSyntax: true` | 2026-12-02  | tsconfig change           |
 | F-037 | TypeScript 7.0.2's JS module exposes only `version`/`versionMajorMinor` — no `sys`, `readConfigFile`, `parseJsonConfigFileContent`, `flattenDiagnosticMessageText`, or compiler enum objects | VERIFIED | `.agents/work/probes/typescript-7-api.ts` output: `keys: version, versionMajorMinor`, all listed APIs `undefined`                                                                      | 2026-12-02  | TypeScript upgrade        |
 
-| F-038 | The `typescript` package name resolves to `@typescript/typescript6` 6.0.2 for tooling, while real TypeScript 7.0.2 ships under the `@typescript/native` alias | VERIFIED | `package.json` aliases (`typescript`: `npm:@typescript/typescript6@^6`, `@typescript/native`: `npm:typescript@^7.0.2`) and installed versions in `node_modules/typescript/package.json` (6.0.2) and `node_modules/@typescript/native/package.json` (7.0.2); manifest aligned to match | 2026-12-06 | typescript alias split |
+| F-038 | The `typescript` package is the official TypeScript 7.0.2 release with no alias split | VERIFIED | `package.json` (`typescript`: `^7.0.2`) and installed version in `node_modules/typescript/package.json` (7.0.2); manifest aligned to match | 2026-12-07 | typescript alias removal |
 
 ## Open unknowns
 

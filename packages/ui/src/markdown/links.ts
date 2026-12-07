@@ -239,10 +239,6 @@ function parseLinkTarget(inside: string): LinkTarget | null {
   };
 }
 
-function unwrapAngle(s: string): string {
-  return s.startsWith("<") && s.endsWith(">") ? s.slice(1, -1) : s;
-}
-
 export function linkSpan(alt: string, link: MatchedLink, image: boolean): Span {
   const base: Span = image
     ? { text: alt, href: link.href, image: true }

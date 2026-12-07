@@ -1,5 +1,4 @@
 import { watch } from "node:fs";
-import { join } from "node:path";
 import { session } from "./classic/session";
 
 /** How each swappable module is installed. */

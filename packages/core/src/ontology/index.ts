@@ -20,3 +20,17 @@ export {
   type ProjectionInput,
   type WorldProjection,
 } from "./projection";
+export { sanitizeProjectedField } from "./sanitize";
+export {
+  constraintPep,
+  evaluateConstraints,
+  MAX_CONSTRAINT_ROUNDS,
+  type ConstraintEvaluation,
+  type ConstraintOutcome,
+  type ConstraintOutcomeStatus,
+  type ConstraintPack,
+  type EvaluateConstraintsOptions,
+  type PackConstraint,
+  type PackConstraintKind,
+  type PackConstraintPolicy,
+} from "./constraints";

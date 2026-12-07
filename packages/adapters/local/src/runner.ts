@@ -72,11 +72,10 @@ function runCommand(
     }
 
     const maxOutput =
-      limits?.maxOutputBytes !== undefined
-        ? limits.maxOutputBytes
-        : policy !== undefined && policy.maxOutputBytes > 0
-          ? policy.maxOutputBytes
-          : MAX_OUTPUT_CHARS;
+      limits?.maxOutputBytes ??
+      (policy !== undefined && policy.maxOutputBytes > 0
+        ? policy.maxOutputBytes
+        : MAX_OUTPUT_CHARS);
     const chunks: Buffer[] = [];
     let bytes = 0;
     let truncated = false;

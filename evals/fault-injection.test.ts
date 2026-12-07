@@ -7,6 +7,7 @@ const FAULTS: readonly FaultKind[] = [
   "checkpoint_save_error",
   "write_error",
   "malformed_call",
+  "ledger_write_error",
 ];
 
 test("every injected fault fails closed with no completion claim", async () => {
@@ -72,4 +73,12 @@ test("a malformed tool call is rejected before dispatch", async () => {
       event.result.error.includes("invalid arguments"),
   );
   expect(rejected).toBe(true);
+});
+
+test("a ledger write failure stops the run with that error and no completion claim", async () => {
+  const outcome = await runFaultScenario("ledger_write_error");
+
+  expect(outcome.error).toContain("ledger write failed");
+  expect(outcome.stopReason).toBeUndefined();
+  expect(outcome.verification).not.toBe("verified");
 });

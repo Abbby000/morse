@@ -19,6 +19,37 @@ export type FakeSurface = {
   eventsFrom(lastSeq: number): AsyncIterable<SessionEvent>;
 };
 
+export type SurfaceKind = "cli" | "web" | "desktop";
+
+/**
+ * Thrown for a surface kind whose client tranche has not landed.
+ * The conformance suite stays stubbed red for web and desktop so the
+ * target is visible from day one instead of retrofitted later.
+ */
+export class SurfaceNotImplementedError extends Error {
+  readonly surface: SurfaceKind;
+
+  constructor(surface: SurfaceKind) {
+    super(`surface "${surface}" is not implemented yet`);
+    this.name = "SurfaceNotImplementedError";
+    this.surface = surface;
+  }
+}
+
+/**
+ * Resolves a `--surface` selector to the fake surface for that kind.
+ * `cli` is the implemented kind today. `terminal` is the legacy alias
+ * for it. `web` and `desktop` throw until their tranches land. Any
+ * other selector fails instead of silently picking a surface.
+ */
+export function resolveSurface(kind: string): FakeSurface {
+  if (kind === "cli" || kind === "terminal") return createFakeSurface();
+  if (kind === "web" || kind === "desktop") {
+    throw new SurfaceNotImplementedError(kind);
+  }
+  throw new Error(`unknown surface "${kind}"`);
+}
+
 export function createFakeSurface(): FakeSurface {
   let sessions = 0;
   const events: SessionEvent[] = [

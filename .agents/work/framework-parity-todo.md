@@ -39,25 +39,28 @@ Parity means, together:
 
 ### 1. Finish WS-A — execution foundation (P0)
 
-- [ ] A-06 exact/anchored edit, zero-or-many matches is an error.
-      Gate: edit tests.
-- [ ] A-07 checkpoint before every mutation, one-command rollback.
-      Gate: checkpoint tests.
-- [ ] A-09 turn/token/cost/repeated-failure limits each trip.
-      Gate: agent loop tests.
-- [ ] A-11 abort during provider call and tool call stops work.
-      Gate: agent loop tests.
-- [ ] A-12 fault-injection suite green (malformed calls, dropped streams,
-      killed writes). Harness exists at `evals/fault-injection.ts`.
+- [x] A-06 exact/anchored edit, zero-or-many matches is an error.
+      Gate: edit tests. Verified 2026-12-07: 10 pass.
+- [x] A-07 checkpoint before every mutation, one-command rollback.
+      Gate: checkpoint tests. Verified 2026-12-07: 5 pass.
+- [x] A-09 turn/token/cost/repeated-failure limits each trip.
+      Gate: agent loop tests. Verified 2026-12-07: 11 pass.
+- [x] A-11 abort during provider call and tool call stops work.
+      Gate: agent loop tests. Verified 2026-12-07: 7 pass.
+- [x] A-12 fault-injection suite green (malformed calls, dropped streams,
+      killed writes). 2026-12-07: ledger boundary added, 7 pass.
 - [ ] A-14 mutations on one entity serialized. Gate: journal tests.
-- [ ] A-15 typed errors with model- and user-readable messages.
-      (Other agent in flight; take over only after they land or stall.)
-- [ ] A-16 rogue adapter denied at the policy gate.
-      (Other agent in flight; `rogue-adapter.test.ts` present untracked.)
-- [ ] A-17 structured plan validated before execution. Gate: plan tests.
-- [ ] A-13 invariant violation suite green + five-run eval smoke stable.
-      This closes P0 (REQ-092–REQ-095). File exists at
-      `packages/core/src/agent/invariants.test.ts`; exit not yet recorded.
+      Lock exists and is tested (9 pass) but no production mutation path
+      calls it; agent.ts is dirty in another session. Stays open.
+- [x] A-15 typed errors with model- and user-readable messages.
+      Landed `8bb7166`/`c69e0fe`; errors tests 4 pass.
+- [x] A-16 rogue adapter denied at the policy gate.
+      Landed `cb0554e`; rogue-adapter tests 3 pass.
+- [x] A-17 structured plan validated before execution. Gate: plan tests.
+      Verified 2026-12-07: 7 pass.
+- [x] A-13 invariant violation suite green + five-run eval smoke stable.
+      This closes P0 (REQ-092–REQ-095). 2026-12-07: invariants 23 pass;
+      eight consecutive smoke runs 4 pass, 0 fail; P0 exit conditions hold.
 
 ### 2. Finish WS-B — protocol and process model
 
@@ -199,3 +202,17 @@ surface uses ADR version 1.0.0.
   Commits remain blocked only by the other agent's in-flight stack
   slice (typescript alias vs committed manifest). Queue is ready to
   run path-limited plus push the moment the stack verifier passes.
+- 2026-12-07: parity audit round in this checkout (three sessions share
+  the tree). Reports under `.agents/work/audits/`: ws-a (9 done, A-14
+  partial), ws-b (B-05 content done uncommitted; B-12/B-13/B-14 partial),
+  ws-c (C-01/02/08 done at slice scope; C-03/04/05/06/07 partial),
+  ws-de (D-02/D-03/E-01 done; D-01/D-05/E-03/E-04/E-05 partial;
+  D-04/D-06/D-07/E-02 open), ws-hf (H-02/H-15/H-17/F-01 done; H-03
+  partial; H-04 open). Parent re-ran the A gate: 62 pass over six WS-A
+  test files; recovery+journal 16 pass; three fresh smoke runs 4 pass/0
+  fail (eight stable with the audit's five), so A-13's P0 exit is
+  recorded. Parent added the missing A-12 ledger-boundary fault:
+  fault-injection 7 pass. A-14 stays partial (the per-entity lock has no
+  production caller; agent.ts is dirty in another session). verify-stack
+  reports 2 errors from the in-flight TypeScript 6 migration (manifest
+  vs install), so stack-gated rows wait for it to land.

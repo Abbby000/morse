@@ -1,4 +1,4 @@
-import { MorseTui, type InkTuiOptions } from "../shell";
+import type { InkTuiOptions } from "../shell";
 import type { Theme } from "@morse/ui/theme";
 
 export type MorseClient = {

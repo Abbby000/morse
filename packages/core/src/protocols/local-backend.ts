@@ -13,7 +13,7 @@ export function createLocalBackend(): LocalBackend {
   const sessions = new Map<string, LocalBackendSession>();
 
   return {
-    sessions: sessions as ReadonlyMap<string, LocalBackendSession>,
+    sessions,
     attach({ sessionId, lastSeq }) {
       const existing = sessions.get(sessionId);
       const session: LocalBackendSession = {

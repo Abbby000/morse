@@ -1,0 +1,14 @@
+# Default owner for everything not listed below.
+* @Abbby000
+
+# Gate-defining files: changing them changes what "green" means.
+architecture.json @Abbby000
+tsconfig.json @Abbby000
+tsconfig.scripts.json @Abbby000
+modules.json @Abbby000
+package.json @Abbby000
+lefthook.yml @Abbby000
+.github/workflows/ @Abbby000
+scripts/*-baseline.json @Abbby000
+scripts/burndown.json @Abbby000
+scripts/api-snapshot.json @Abbby000

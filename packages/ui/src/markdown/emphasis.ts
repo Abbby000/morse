@@ -27,12 +27,7 @@ function leftFlanking(
   return next !== "" && !isWhitespace(next);
 }
 
-function rightFlanking(
-  text: string,
-  start: number,
-  runLen: number,
-  end: number,
-): boolean {
+function rightFlanking(text: string, start: number): boolean {
   const prev = start > 0 ? (text[start - 1] ?? "") : "";
   return prev !== "" && !isWhitespace(prev);
 }
@@ -47,7 +42,7 @@ function canOpenEmphasis(
   if (!leftFlanking(text, start, runLen, end)) return false;
   if (ch === "*") return true;
   const prev = start > 0 ? (text[start - 1] ?? "") : "";
-  return !rightFlanking(text, start, runLen, end) || isPunctuation(prev);
+  return !rightFlanking(text, start) || isPunctuation(prev);
 }
 
 function canCloseEmphasis(
@@ -57,7 +52,7 @@ function canCloseEmphasis(
   runLen: number,
   end: number,
 ): boolean {
-  if (!rightFlanking(text, start, runLen, end)) return false;
+  if (!rightFlanking(text, start)) return false;
   if (ch === "*") return true;
   const next = start + runLen < end ? (text[start + runLen] ?? "") : "";
   return !leftFlanking(text, start, runLen, end) || isPunctuation(next);
@@ -245,46 +240,8 @@ function findSimpleClose(
   return null;
 }
 
-function isIntraword(
-  text: string,
-  openStart: number,
-  openEnd: number,
-): boolean {
-  const before = openStart > 0 ? (text[openStart - 1] ?? "") : "";
-  const after = text[openEnd] ?? "";
-  return isAlnum(before) && isAlnum(after);
-}
-
 function isAlnum(ch: string): boolean {
   return ch !== "" && /[A-Za-z0-9]/.test(ch);
-}
-
-function findCloser(
-  text: string,
-  from: number,
-  end: number,
-  marker: string,
-): number | null {
-  let i = from;
-  while (i < end) {
-    const idx = text.indexOf(marker, i);
-    if (idx === -1 || idx + marker.length > end) return null;
-    // Not escaped.
-    if (!isEscaped(text, idx)) {
-      // Closer can't be empty content handled by caller. Don't match a closer
-      // that's part of a longer run for single-char markers.
-      if (marker.length === 1) {
-        const next = text[idx + 1] ?? "";
-        if (next === marker) {
-          i = idx + 2;
-          continue;
-        }
-      }
-      return idx;
-    }
-    i = idx + marker.length;
-  }
-  return null;
 }
 
 function isEscaped(text: string, idx: number): boolean {

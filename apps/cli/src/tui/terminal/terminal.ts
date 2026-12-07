@@ -65,7 +65,10 @@ export function withoutSynchronizedOutput(
       if (property === "write") {
         return (chunk: string | Uint8Array, ...args: unknown[]): boolean => {
           if (typeof chunk !== "string") {
-            return Reflect.apply(target.write, target, [chunk, ...args]);
+            return Reflect.apply(target.write.bind(target), target, [
+              chunk,
+              ...args,
+            ]) as boolean; // typed-ok: Reflect.apply returns any; stream write returns boolean
           }
 
           const filtered = stripSyncMarkers(chunk);
@@ -74,11 +77,14 @@ export function withoutSynchronizedOutput(
           if (args.length === 1 && isWriteCallback(args[0])) {
             return target.write(filtered, args[0]);
           }
-          return Reflect.apply(target.write, target, [chunk, ...args]);
+          return Reflect.apply(target.write.bind(target), target, [
+            chunk,
+            ...args,
+          ]) as boolean; // typed-ok: Reflect.apply returns any; stream write returns boolean
         };
       }
 
-      const value = Reflect.get(target, property);
+      const value: unknown = Reflect.get(target, property);
       return typeof value === "function" ? value.bind(target) : value;
     },
   };

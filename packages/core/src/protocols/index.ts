@@ -33,3 +33,12 @@ export {
   type SessionRequest,
   type SessionResponse,
 } from "./session";
+export {
+  ASYNC_TOOL_EVENT_KINDS,
+  CONCURRENCY_CLASSES,
+  validateAsyncToolRequest,
+  type AsyncToolEvent,
+  type AsyncToolEventKind,
+  type AsyncToolRequest,
+  type ConcurrencyClass,
+} from "./async-tool";

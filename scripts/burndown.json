@@ -1,0 +1,16 @@
+{
+  "recordedAt": "2026-12-07",
+  "totals": {
+    "lint": 228,
+    "hygiene": 83,
+    "knip": 90,
+    "cycles": 0
+  },
+  "total": 401,
+  "targets": {
+    "lint": 0,
+    "hygiene": 0,
+    "knip": 0,
+    "cycles": 0
+  }
+}

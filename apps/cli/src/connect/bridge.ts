@@ -1,8 +1,4 @@
-import type {
-  ConnectCatalogPort,
-  ConnectCommandPort,
-  ConnectView,
-} from "@morse/connect";
+import type { ConnectCatalogPort, ConnectCommandPort } from "@morse/connect";
 
 export type {
   AgentSelection,

@@ -180,7 +180,7 @@ test("a 401 invalidates the cached token and the run retries once and completes"
   const authFile = await writeAuthFile(workspace);
 
   let responses = 0;
-  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+  const { server } = startCodexBackend(async (request) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
     responses += 1;

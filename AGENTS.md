@@ -12,7 +12,7 @@ It tells you what not to touch.
 3. Read the tests next to the code you will change.
 4. Make the smallest change that solves the task.
 5. Run the focused tests first.
-6. Run `bun run check`, `bun run docs:check`, and `bun run boundaries` when the change crosses packages.
+6. Run `bun run static` before you declare work done. It runs every gate CI runs (types, lint, hygiene, boundaries, modules, cycles, dead code, secrets, test integrity, licenses, manifest, decisions, size, duplication, docs, format, audit). Run `bun test` too when the change is broad.
 
 ## Folder map
 
@@ -50,6 +50,14 @@ Load the skill that matches your task.
 | `morse-adapters`       | Codex wire format, Codex auth, local filesystem, shell runner.             |
 | `verification`         | You need the smallest proof for a change.                                  |
 | `dirty-worktree`       | The tree has edits you did not make.                                       |
+
+## Static gates
+
+`bun run static` is the one command agents run before declaring done; lefthook runs the same gates on commit and CI runs `static` plus `bun test`. Each gate is one script in `scripts/` (see `scripts/README.md`). The diff must stay inside the size budget (`scripts/check-diff-size.ts`) and carry same-package test changes (`scripts/check-test-accompaniment.ts`); the public surface (exports, CLI flags, server routes) is pinned in `scripts/api-snapshot.json`. Host-side branch protection for `main` is specified in `docs/canonical/branch-protection.md`. New modules start from `bun run new-module <path>` so structure is templated, not invented.
+
+Legacy debt sits in baseline files (`scripts/oxlint-baseline.json`, `scripts/hygiene-baseline.json`, `scripts/knip-baseline.json`, `scripts/cycle-baseline.json`, `scripts/test-integrity-baseline.json`). Counts can only shrink. Never raise a baseline count to make a gate pass; fix the violation, or shrink the baseline with the checker's `--write` mode after fixing. Escape hatches need a reason: `eslint-disable-next-line <rule> -- because…` and `// typed-ok: …`. Blanket disables and `@ts-*` directives fail.
+
+Known deferred flag: `exactOptionalPropertyTypes` (66 errors when measured). Enable it only with the fixes in the same change.
 
 ## Hard rules
 

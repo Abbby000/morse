@@ -34,12 +34,24 @@
  * "total: any string parses" in a comment cannot false-positive. Regex
  * literals holding quotes are the known blind spot: a quote inside a regex
  * blanks the rest of that line for this gate (tsc still checks the line).
- * Legacy violations outside the staged set do not block a commit; run with
- * `--all` to see the full debt. This file and its test are exempt by path
- * because they necessarily contain the patterns as literals.
+ * Legacy violations outside the staged set do not block a commit. The
+ * whole-repo mode (`--all`, or no arguments) ratchets against
+ * `scripts/hygiene-baseline.json`: recorded legacy counts may only
+ * shrink, and any new or grown count fails. Regenerate with
+ * `--write-baseline --tracked` after fixing violations. Staged mode
+ * stays strict with no baseline, so touched files must be clean.
+ * This file and its test are exempt by path because they necessarily
+ * contain the patterns as literals.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import {
+  countKeys,
+  readBaseline,
+  serializeBaseline,
+  type Baseline,
+} from "./baseline";
+import { gitTrackedFiles } from "./source-walk";
 
 export type HygieneViolation = {
   readonly path: string;
@@ -558,6 +570,31 @@ export function checkFiles(
   return violations;
 }
 
+export const HYGIENE_BASELINE_RELATIVE = join(
+  "scripts",
+  "hygiene-baseline.json",
+);
+
+/**
+ * The violations beyond the recorded legacy counts. Input must be
+ * sorted by path and line the way `checkFiles` returns them; the
+ * first `baseline[path|rule]` violations per key are grandfathered.
+ */
+export function excessViolations(
+  violations: readonly HygieneViolation[],
+  baseline: Baseline,
+): readonly HygieneViolation[] {
+  const seen = new Map<string, number>();
+  const excess: HygieneViolation[] = [];
+  for (const violation of violations) {
+    const key = `${violation.path}|${violation.rule}`;
+    const count = (seen.get(key) ?? 0) + 1;
+    seen.set(key, count);
+    if (count > (baseline[key] ?? 0)) excess.push(violation);
+  }
+  return excess;
+}
+
 if (import.meta.main) {
   const root = resolve(import.meta.dir, "..");
   const manifest = (
@@ -566,13 +603,45 @@ if (import.meta.main) {
     }
   ).modules;
   const args = process.argv.slice(2);
-  const wholeRepo = args.length === 0 || args.includes("--all");
+  const flags = args.filter((arg) => arg.startsWith("--"));
+  const fileArgs = args.filter((arg) => !arg.startsWith("--"));
+  const wholeRepo = fileArgs.length === 0 || flags.includes("--all");
   const files = wholeRepo
     ? collectAll(root).map((file) =>
         file.slice(root.length + 1).replace(/\\/g, "/"),
       )
-    : args;
-  const violations = checkFiles(root, files, manifest);
+    : fileArgs;
+  if (flags.includes("--write-baseline")) {
+    let recorded = checkFiles(root, collectAll(root).map((file) =>
+      file.slice(root.length + 1).replace(/\\/g, "/"),
+    ), manifest);
+    if (flags.includes("--tracked")) {
+      const tracked = gitTrackedFiles(root);
+      recorded = recorded.filter((violation) => tracked.has(violation.path));
+    }
+    writeFileSync(
+      join(root, HYGIENE_BASELINE_RELATIVE),
+      serializeBaseline(
+        countKeys(recorded.map((v) => `${v.path}|${v.rule}`)),
+      ),
+    );
+    console.log(
+      `wrote ${HYGIENE_BASELINE_RELATIVE}: ${recorded.length} violation(s)${flags.includes("--tracked") ? " (tracked files only)" : ""}`,
+    );
+    process.exit(0);
+  }
+  const found = checkFiles(root, files, manifest);
+  const baselinePath = join(root, HYGIENE_BASELINE_RELATIVE);
+  const violations =
+    wholeRepo && existsSync(baselinePath)
+      ? excessViolations(
+          found,
+          readBaseline(
+            readFileSync(baselinePath, "utf8"),
+            HYGIENE_BASELINE_RELATIVE,
+          ),
+        )
+      : found;
   if (violations.length > 0) {
     for (const violation of violations) {
       const where =

@@ -22,7 +22,7 @@ test("a run that cannot compact still returns the last answer", async () => {
     models: [{ ...CATALOG.models[0]!, context_window: 100 }],
   };
 
-  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+  const { server } = startCodexBackend(async (request) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/models")) return Response.json(smallCatalog);
     return sse([

@@ -96,12 +96,42 @@ export function capToolOutput(
   return { ok: true, output: `${head}\n${marker}\n${tail}` };
 }
 
-/** Returns the full text behind `ref` in `store`, or undefined. */
+/**
+ * A char range inside stored output. `start` is a char offset and `end`
+ * is an exclusive char offset. An omitted `end` means the end of text.
+ */
+export type OutputRange = {
+  start: number;
+  end?: number;
+};
+
+/**
+ * Returns the full text behind `ref` in `store`, or undefined.
+ *
+ * With a range, returns exactly `text.slice(start, end)`. The range
+ * must use integer offsets inside the stored text. Any other range
+ * returns undefined, the same as an unknown reference, so a caller
+ * never mistakes a clamped slice for the range it asked for.
+ */
 export function expandToolOutput(
   store: OutputStore,
   ref: string,
+  range?: OutputRange,
 ): string | undefined {
-  return store.expand(ref);
+  const text = store.expand(ref);
+  if (text === undefined || range === undefined) return text;
+  const end = range.end ?? text.length;
+  if (
+    !Number.isInteger(range.start) ||
+    !Number.isInteger(end) ||
+    range.start < 0 ||
+    range.start > text.length ||
+    end < range.start ||
+    end > text.length
+  ) {
+    return undefined;
+  }
+  return text.slice(range.start, end);
 }
 
 /**

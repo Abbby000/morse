@@ -13,7 +13,7 @@ export function summarizeToolArgs(
   if (typeof args["pattern"] === "string") return args["pattern"];
   if (Array.isArray(args["files"])) {
     return args["files"]
-      .map((file) => {
+      .map((file: unknown) => {
         if (typeof file !== "object" || file === null || !("path" in file))
           return undefined;
         return typeof file.path === "string" ? file.path : undefined;

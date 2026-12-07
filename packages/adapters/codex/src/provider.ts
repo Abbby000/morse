@@ -5,7 +5,6 @@ import type {
   HistoryItem,
   OpaqueReasoning,
   ToolCall,
-  ToolSchema,
   TurnOutput,
   TurnRequest,
   Usage,

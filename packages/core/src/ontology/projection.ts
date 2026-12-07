@@ -1,5 +1,6 @@
 import { assembleContext } from "../context/assemble";
 import type { ContextFragment } from "../context/types";
+import { sanitizeProjectedField } from "./sanitize";
 import { canActAsInstruction, type Entity, type TrustLabel } from "./types";
 import type { WorldModel } from "./world-model";
 
@@ -35,10 +36,12 @@ const pathOf = (entity: Entity): string =>
 
 function spanLine(entity: Entity, stale: boolean): string {
   const hash = stringProp(entity, "hash");
+  const type = sanitizeProjectedField(entity.type);
+  const path = sanitizeProjectedField(pathOf(entity));
   const base =
     hash === undefined
-      ? `${entity.type} ${pathOf(entity)}`
-      : `${entity.type} ${pathOf(entity)} hash:${hash}`;
+      ? `${type} ${path}`
+      : `${type} ${path} hash:${sanitizeProjectedField(hash)}`;
   return stale ? `${base} STALE` : base;
 }
 
@@ -81,7 +84,7 @@ export function projectWorldModel(input: ProjectionInput): WorldProjection {
       source: "repo",
       text: instruction
         ? line
-        : `[${entity.provenance.trust} · ${entity.provenance.source}] ${line}`,
+        : `[${entity.provenance.trust} · ${sanitizeProjectedField(entity.provenance.source)}] ${line}`,
       priority: priorityOf(entity, stale, goal),
     });
   }

@@ -240,7 +240,9 @@ function firstLineOf(block: MarkdownBlock): Line | undefined {
       return block.lines[0];
     case "list":
       return block.items[0];
-    default:
+    case "code":
+    case "rule":
+    case "table":
       return undefined;
   }
 }
@@ -251,7 +253,6 @@ function blockKey(block: MarkdownBlock, index: number): string {
 
 function BlockView({ block }: { block: MarkdownBlock }): ReactNode {
   const theme = useTheme();
-  const columns = useContentWidth();
 
   switch (block.kind) {
     case "heading":

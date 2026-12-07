@@ -42,7 +42,7 @@ function stringArg(call: ToolCallView, key: string): string | undefined {
 function firstFilePath(call: ToolCallView): string | undefined {
   const files = call.info.args["files"];
   if (!Array.isArray(files)) return undefined;
-  const first = files[0];
+  const first: unknown = files[0];
   if (first === null || typeof first !== "object") return undefined;
   if (!("path" in first) || typeof first.path !== "string") return undefined;
   return first.path;
@@ -175,7 +175,7 @@ export function toolDetailLines(call: ToolCallView, limit = 2): DetailLine[] {
 function writeContentLines(call: ToolCallView): DetailLine[] {
   const files = call.info.args["files"];
   if (!Array.isArray(files)) return [];
-  const file = files[0];
+  const file: unknown = files[0];
   if (file === null || typeof file !== "object" || !("content" in file)) {
     return [];
   }
@@ -193,9 +193,16 @@ function editDiffLines(call: ToolCallView): DetailLine[] {
   if (!Array.isArray(edits) || edits.length === 0) return [];
   const rows: DetailLine[] = [];
   for (const edit of edits) {
-    if (edit === null || typeof edit !== "object") continue;
-    const oldText = typeof edit.oldString === "string" ? edit.oldString : "";
-    const newText = typeof edit.newString === "string" ? edit.newString : "";
+    const entry: unknown = edit;
+    if (entry === null || typeof entry !== "object") continue;
+    const oldText =
+      "oldString" in entry && typeof entry.oldString === "string"
+        ? entry.oldString
+        : "";
+    const newText =
+      "newString" in entry && typeof entry.newString === "string"
+        ? entry.newString
+        : "";
     const oldLines = oldText.split("\n").map((line: string) => line.trimEnd());
     const newLines = newText.split("\n").map((line: string) => line.trimEnd());
     const count = Math.max(oldLines.length, newLines.length);

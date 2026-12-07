@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": [
+    "apps/*/src/main.ts",
+    "scripts/**/*.ts",
+    "evals/**/*.ts",
+    "apps/cli/src/tui/test-harness/**/*.ts*"
+  ],
+  "project": [
+    "apps/*/src/**/*.ts*",
+    "packages/*/src/**/*.ts*",
+    "packages/adapters/*/src/**/*.ts*",
+    "scripts/**/*.ts",
+    "evals/**/*.ts"
+  ],
+  "ignore": [".agents/**"],
+  "ignoreBinaries": ["opencode"]
+}

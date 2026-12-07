@@ -109,7 +109,9 @@ function resultBlock(
   if (lines.length === 0) return "";
   const shown = lines.slice(0, MAX_RESULT_LINES);
   const hidden = lines.length - shown.length;
-  const paint = result.ok ? style.dim : style.failure;
+  const paint = result.ok
+    ? (text: string): string => style.dim(text)
+    : (text: string): string => style.failure(text);
   const body = shown
     .map((line) => `  ${style.dim(`${FRAME} ${BRANCH}`)}  ${paint(line)}`)
     .join("\n");
@@ -137,7 +139,5 @@ function runSummary(event: {
   ];
   if (event.stopReason !== "end_turn") parts.push(event.stopReason);
   const prefix = session.atLineStart ? "" : "\n";
-  return (
-    `${prefix}${style.dim(`  ${parts.join(" · ")}`)}\n${style.dim("╰─")}` + "\n"
-  );
+  return `${prefix}${style.dim(`  ${parts.join(" · ")}`)}\n${style.dim("╰─")}\n`;
 }

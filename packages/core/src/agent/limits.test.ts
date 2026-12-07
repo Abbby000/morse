@@ -20,7 +20,7 @@ test("a run that hits the turn limit still returns the last answer", async () =>
   await writeFile(join(workspace, "note.txt"), "hello\n");
   const authFile = await writeAuthFile(workspace);
 
-  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+  const { server } = startCodexBackend(async (request) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
     return sse([
@@ -155,7 +155,7 @@ test("a turn_limit stop reports the stop reason and non-empty text", async () =>
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
   const authFile = await writeAuthFile(workspace);
 
-  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+  const { server } = startCodexBackend(async (request) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/models")) return Response.json(CATALOG);
     return sse([
@@ -207,7 +207,7 @@ test("a context_limit stop reports the stop reason and non-empty text", async ()
     models: [{ ...CATALOG.models[0]!, context_window: 100 }],
   };
 
-  const { server, bodies } = startCodexBackend(async (request, bodies) => {
+  const { server } = startCodexBackend(async (request) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/models")) return Response.json(smallCatalog);
     return sse([

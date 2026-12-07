@@ -23,7 +23,8 @@ function relative(path: string): string {
 }
 
 const documents = [...markdownFiles(root), join(root, "README.md")];
-const scriptPattern = /scripts\/[A-Za-z0-9._/-]+\.(?:ts|tsx|js)/g;
+const scriptPattern =
+  /scripts\/[A-Za-z0-9._/-]+\.(?:ts|tsx|json|js)(?![A-Za-z0-9])/g;
 
 test("every documented script path exists", () => {
   const failures: string[] = [];

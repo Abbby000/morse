@@ -32,14 +32,17 @@ export function createScreen(columns = 80, rows = 24): Screen {
       row += 1;
       if (row >= rows) scroll();
     }
-    cells[row]![col] = text;
-    if (width === 2) cells[row]![col + 1] = "";
+    const line = cells[row];
+    if (line === undefined) return;
+    line[col] = text;
+    if (width === 2) line[col + 1] = "";
     col += width;
   };
 
   const write = (chunk: string): void => {
     for (let i = 0; i < chunk.length; i += 1) {
-      const ch = chunk[i]!;
+      const ch = chunk[i];
+      if (ch === undefined) continue;
       if (ch === "\u001b") {
         const rest = chunk.slice(i);
         const osc = /^\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/.exec(rest);
@@ -51,7 +54,7 @@ export function createScreen(columns = 80, rows = 24): Screen {
         if (csi !== null) {
           i += csi[0].length - 1;
           const params = csi[1] ?? "";
-          const final = csi[2]!;
+          const final = csi[2] ?? "";
           const n = Number.parseInt(params.replace(/\?/g, ""), 10);
           const count = Number.isFinite(n) && n > 0 ? n : 1;
           switch (final) {
@@ -82,13 +85,17 @@ export function createScreen(columns = 80, rows = 24): Screen {
             }
             case "J": {
               if (params === "0" || params === "") {
-                for (let c = col; c < columns; c += 1) cells[row]![c] = " ";
+                const current = cells[row];
+                if (current === undefined) break;
+                for (let c = col; c < columns; c += 1) current[c] = " ";
                 for (let r = row + 1; r < rows; r += 1) {
                   cells[r] = blankRow(columns);
                 }
               } else if (params === "1") {
                 for (let r = 0; r < row; r += 1) cells[r] = blankRow(columns);
-                for (let c = 0; c <= col; c += 1) cells[row]![c] = " ";
+                const current = cells[row];
+                if (current === undefined) break;
+                for (let c = 0; c <= col; c += 1) current[c] = " ";
               } else if (params === "2") {
                 cells = empty(columns, rows);
                 row = 0;
@@ -99,7 +106,9 @@ export function createScreen(columns = 80, rows = 24): Screen {
             case "K": {
               const from = params === "1" || params === "2" ? 0 : col;
               const to = params === "1" ? Math.min(columns, col + 1) : columns;
-              for (let c = from; c < to; c += 1) cells[row]![c] = " ";
+              const current = cells[row];
+              if (current === undefined) break;
+              for (let c = from; c < to; c += 1) current[c] = " ";
               break;
             }
             default:
@@ -167,7 +176,7 @@ function cellWidth(code: number): number {
 }
 
 function blankRow(columns: number): string[] {
-  return Array(columns).fill(" ");
+  return Array.from({ length: columns }, () => " ");
 }
 
 function empty(columns: number, rows: number): string[][] {

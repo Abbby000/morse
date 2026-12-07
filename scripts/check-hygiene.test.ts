@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { expect, test } from "bun:test";
 import {
   commentViolations,
+  excessViolations,
   FLAT_DIR_CAP,
   layoutViolations,
   neatViolations,
   structureViolations,
   typedViolations,
+  type HygieneViolation,
 } from "./check-hygiene";
 
 const prod = "packages/core/src/agent/agent.ts";
@@ -238,4 +240,26 @@ test("the pre-restructure flat layout fails the flat-directory cap", () => {
       [{ directory: flat, files: [] }],
     ),
   ).toEqual([]);
+});
+
+test("excessViolations grandfathers recorded counts and surfaces growth", () => {
+  const violation = (line: number): HygieneViolation => ({
+    path: "packages/core/src/example.ts",
+    line,
+    rule: "typed",
+    message: "cast",
+  });
+  const found = [violation(3), violation(7), violation(11)];
+  const other: HygieneViolation = {
+    path: "packages/core/src/other.ts",
+    line: 1,
+    rule: "neat",
+    message: "console",
+  };
+  const baseline = { "packages/core/src/example.ts|typed": 2 };
+  expect(excessViolations([...found, other], baseline)).toEqual([
+    violation(11),
+    other,
+  ]);
+  expect(excessViolations(found.slice(0, 2), baseline)).toEqual([]);
 });

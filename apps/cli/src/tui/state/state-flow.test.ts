@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   initialState,
+  notice,
   openConnect,
   reduce,
   setConnectBusy,
@@ -136,6 +137,47 @@ test("run summaries respect the settled transcript cap", () => {
   });
   expect(done.settled).toHaveLength(MAX_SETTLED_ITEMS);
   expect(done.settled.at(-1)).toMatchObject({ kind: "run_summary" });
+});
+
+test("live text archived by a tool call respects the settled cap", () => {
+  let state = initialState({ model: "m", cwd: "/demo" });
+  for (let i = 0; i < MAX_SETTLED_ITEMS + 5; i += 1) {
+    state = statusLine(state, `step ${i}`);
+  }
+  state = reduce(state, { type: "assistant_text_delta", text: "looking" });
+  state = reduce(state, {
+    type: "tool_call",
+    call: { name: "read", args: { path: "a.ts" } },
+  });
+  expect(state.settled).toHaveLength(MAX_SETTLED_ITEMS);
+  expect(state.settled.at(-1)).toMatchObject({
+    kind: "assistant",
+    text: "looking",
+  });
+});
+
+test("notices respect the settled cap", () => {
+  let state = initialState({ model: "m", cwd: "/demo" });
+  for (let i = 0; i < MAX_SETTLED_ITEMS + 5; i += 1) {
+    state = statusLine(state, `step ${i}`);
+  }
+  state = notice(state, "network lost", "warn");
+  expect(state.settled).toHaveLength(MAX_SETTLED_ITEMS);
+  expect(state.settled.at(-1)).toMatchObject({ text: "network lost" });
+});
+
+test("settleRun respects the settled cap when live items settle", () => {
+  let state = initialState({ model: "m", cwd: "/demo" });
+  for (let i = 0; i < MAX_SETTLED_ITEMS + 5; i += 1) {
+    state = statusLine(state, `step ${i}`);
+  }
+  state = reduce(state, { type: "assistant_text_delta", text: "answer" });
+  const settled = settleRun(state);
+  expect(settled.settled).toHaveLength(MAX_SETTLED_ITEMS);
+  expect(settled.settled.at(-1)).toMatchObject({
+    kind: "assistant",
+    text: "answer",
+  });
 });
 
 test("run_start returns the viewport to the live tail", () => {

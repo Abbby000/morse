@@ -30,7 +30,7 @@ import type {
   CredentialSource,
   ProviderRouting,
 } from "../ports/credentials";
-import type { SessionCheckpointRef, SessionStore } from "../ports/session";
+import type { SessionCheckpointRef } from "../ports/session";
 import type { ModelInfo, ToolSchema, TurnOutput } from "../ports/model";
 import type { ShellKind } from "../ports/runner";
 import {
@@ -223,7 +223,7 @@ export function createAgent(config: AgentConfig): Agent {
     return requestWithRetry({
       source: tokens as CredentialSource, // typed-ok: token source selected before the run loop
       signal,
-      attempt: journal.attempt,
+      attempt: () => journal.attempt(),
       request: (credential, onDelta) =>
         requestOnce(credential, signal, onDelta),
     });
@@ -291,7 +291,7 @@ export function createAgent(config: AgentConfig): Agent {
       const output = await requestWithRetry({
         source: tokens as CredentialSource, // typed-ok: token source selected before the run loop
         signal,
-        attempt: silentJournal.attempt,
+        attempt: () => silentJournal.attempt(),
         onUsage,
         request: (credential, onDelta) =>
           deps.model.streamTurn({

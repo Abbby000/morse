@@ -16,6 +16,10 @@ export type MutationCheckpoint = {
 
 type SavedFile = { existed: true; content: string } | { existed: false };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function createMutationCheckpoint(fs: FileSystem): MutationCheckpoint {
   const saved = new Map<string, SavedFile>();
 
@@ -26,7 +30,10 @@ export function createMutationCheckpoint(fs: FileSystem): MutationCheckpoint {
         const bytes = await fs.readFile(path);
         saved.set(path, { existed: true, content: bytes.toString("utf8") });
       } catch (cause) {
-        const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+        const code =
+          isRecord(cause) && typeof cause["code"] === "string"
+            ? cause["code"]
+            : undefined;
         if (code === "ENOENT") {
           saved.set(path, { existed: false });
           return;
@@ -48,7 +55,11 @@ export function createMutationCheckpoint(fs: FileSystem): MutationCheckpoint {
         }
       }
       saved.clear();
-      if (firstError !== null) throw firstError;
+      if (firstError !== null) {
+        throw firstError instanceof Error
+          ? firstError
+          : new Error("checkpoint rollback failed", { cause: firstError });
+      }
     },
     discard() {
       saved.clear();

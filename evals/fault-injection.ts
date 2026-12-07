@@ -33,7 +33,8 @@ export type FaultKind =
   | "tool_error"
   | "checkpoint_save_error"
   | "write_error"
-  | "malformed_call";
+  | "malformed_call"
+  | "ledger_write_error";
 
 export type FaultOutcome = {
   /** Set when the run itself failed instead of finishing. */
@@ -76,6 +77,7 @@ export async function runFaultScenario(
   let acceptance: AcceptanceCriterion[] = acceptanceFor("read");
   let fs: FileSystem = base;
   let sessionStore: SessionStore | undefined;
+  let ledgerFault = false;
 
   switch (fault) {
     case "provider_error":
@@ -140,6 +142,13 @@ export async function runFaultScenario(
       ];
       acceptance = acceptanceFor("write");
       break;
+    case "ledger_write_error":
+      script = [
+        { calls: [{ id: "c1", name: "read", args: { path: TARGET } }] },
+        { text: "done" },
+      ];
+      ledgerFault = true;
+      break;
   }
 
   const runtime = createCoreRuntime();
@@ -171,6 +180,9 @@ export async function runFaultScenario(
     result = await agent.run("work on target.txt", {
       acceptance: acceptance.length > 0 ? acceptance : undefined,
       onEvent: (event) => {
+        if (ledgerFault && event.type === "tool_result") {
+          throw new Error("ledger write failed");
+        }
         events.push(event);
       },
     });

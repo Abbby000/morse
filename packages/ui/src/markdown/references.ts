@@ -7,7 +7,7 @@ import {
   isEscapable,
   isParagraphContinuationBlockStart,
 } from "./lexical";
-import type { LinkRef, LinkRefs } from "./types";
+import type { LinkRef } from "./types";
 
 type RefDefResult = {
   readonly refs: Map<string, LinkRef>;

@@ -9,6 +9,7 @@ import type {
 } from "./domain";
 import type { ActionRow, DecisionEdgeRow, DecisionRow } from "./store";
 import type { ProviderDefinition } from "./protocols";
+import type { StableProvider } from "./model-adapter";
 
 export type { AgentSelection } from "./domain";
 export type RemoteDeps = Pick<Deps, "model" | "credentials" | "models">;
@@ -104,7 +105,7 @@ export interface ConnectCatalogPort {
   readonly resolveProvider: (raw: string) => ConnectProviderView | undefined;
   readonly agentSelection: () => AgentSelection;
   readonly definitionFor: (providerId: string) => ProviderDefinition;
-  readonly stableProvider: () => import("./model-adapter").StableProvider;
+  readonly stableProvider: () => StableProvider;
   readonly remoteDeps: () => RemoteDeps | undefined;
 }
 

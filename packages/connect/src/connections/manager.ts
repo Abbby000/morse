@@ -3,7 +3,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { MorseError } from "@morse/core/errors";
 import type {
-  AccountId,
   Credential,
   ModelInfo,
   ProviderId,
@@ -540,7 +539,7 @@ class ConnectManagerImpl implements ConnectManager {
     const keyId = keyIdOf(key.id);
     return {
       bearer: secret,
-      account: accountIdOf(keyId) as AccountId, // typed-ok: accountIdOf returns the branded account id for this key
+      account: accountIdOf(keyId),
       providerId: parsed.providerId,
       keyId,
     };

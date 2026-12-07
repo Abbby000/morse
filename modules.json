@@ -39,6 +39,7 @@
         "world-model.ts",
         "projection.ts",
         "constraints.ts",
+        "sanitize.ts",
         "index.ts"
       ],
       "rule": "Core owns the session world model, entity ids, and trust labels. Hosts may supply a world model."
@@ -64,11 +65,13 @@
     {
       "directory": "packages/core/src/protocols",
       "files": [
+        "async-tool.ts",
         "execution.ts",
         "handshake.ts",
         "local-backend.ts",
         "schema.ts",
         "session.ts",
+        "socket-frames.ts",
         "index.ts"
       ],
       "rule": "Core owns execution and session protocol types. Validation and handshake negotiation live here."
@@ -80,12 +83,12 @@
     },
     {
       "directory": "packages/core/src/runtime",
-      "files": ["fs.ts", "process.ts", "index.ts"],
-      "rule": "Core wraps filesystem and process access behind the runtime confinement gate."
+      "files": ["fs.ts"],
+      "rule": "Core wraps filesystem access behind the runtime confinement gate."
     },
     {
       "directory": "packages/core/src/verify",
-      "files": ["types.ts", "verify.ts", "report.ts", "index.ts"],
+      "files": ["types.ts", "verify.ts", "report.ts", "replay.ts", "index.ts"],
       "rule": "Core owns claim and evidence records for run verification."
     },
     {
@@ -102,6 +105,7 @@
         "request.ts",
         "runtime.ts",
         "stable-json.ts",
+        "subagent-spec.ts",
         "types.ts"
       ],
       "rule": "Core owns the agent engine and its shared helpers."

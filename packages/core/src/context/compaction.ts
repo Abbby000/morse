@@ -9,18 +9,15 @@ export type ContextTracker = {
 
 export function createContextTracker(): ContextTracker {
   let inputTokens = 0;
-  let outputTokens = 0;
   return {
     record(usage) {
       inputTokens = Math.max(0, usage.inputTokens);
-      outputTokens = Math.max(0, usage.outputTokens);
     },
     lastInputTokens() {
       return inputTokens;
     },
     reset() {
       inputTokens = 0;
-      outputTokens = 0;
     },
   };
 }
@@ -54,7 +51,9 @@ export function groupHistory(history: readonly HistoryItem[]): HistoryItem[][] {
       groups.push([item]);
       continue;
     }
-    groups[groups.length - 1]!.push(item);
+    const last = groups[groups.length - 1];
+    if (last === undefined) groups.push([item]);
+    else last.push(item);
   }
   return groups;
 }
@@ -78,7 +77,8 @@ export function planCompaction(
   const keep: HistoryItem[][] = [];
   let size = 0;
   for (let index = groups.length - 1; index >= 0; index -= 1) {
-    const group = groups[index]!;
+    const group = groups[index];
+    if (group === undefined) continue;
     const cost = estimateTokens(group);
     const allowance = keep.length > 0 ? summaryAllowance : 0;
     if (keep.length > 0 && size + cost + allowance > budgetTokens) break;

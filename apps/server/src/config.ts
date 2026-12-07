@@ -22,10 +22,11 @@ export function resolveServerConfig(options: ServerOptions): ServerConfig {
   const tokenGenerated =
     providedToken === undefined || providedToken.trim() === "";
   const apiToken = tokenGenerated ? crypto.randomUUID() : providedToken;
+  const envSessionDir = process.env["MORSE_SESSION_DIR"];
   const sessionDir = options.sessionDir
     ? resolve(options.sessionDir)
-    : process.env["MORSE_SESSION_DIR"]
-      ? resolve(process.env["MORSE_SESSION_DIR"]!)
+    : envSessionDir
+      ? resolve(envSessionDir)
       : undefined;
   const approve = options.approve ?? (async () => false);
   const stableRemote =

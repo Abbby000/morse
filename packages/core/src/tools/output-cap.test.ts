@@ -122,6 +122,45 @@ describe("capToolOutput", () => {
     expect(expandToolOutput(store, "tool-output:deadbeef")).toBeUndefined();
   });
 
+  test("expand with a range returns exactly the requested chars", () => {
+    const store = createOutputStore();
+    const full = lines(100);
+    const ref = store.put(full);
+
+    expect(expandToolOutput(store, ref, { start: 5, end: 12 })).toBe(
+      full.slice(5, 12),
+    );
+    expect(expandToolOutput(store, ref, { start: 5 })).toBe(full.slice(5));
+    expect(expandToolOutput(store, ref, { start: 0, end: full.length })).toBe(
+      full,
+    );
+    expect(expandToolOutput(store, ref, { start: 7, end: 7 })).toBe("");
+  });
+
+  test("expand with a range returns undefined for invalid ranges", () => {
+    const store = createOutputStore();
+    const full = lines(10);
+    const ref = store.put(full);
+
+    expect(expandToolOutput(store, ref, { start: -1 })).toBeUndefined();
+    expect(expandToolOutput(store, ref, { start: 1.5 })).toBeUndefined();
+    expect(expandToolOutput(store, ref, { start: 8, end: 3 })).toBeUndefined();
+    expect(
+      expandToolOutput(store, ref, { start: 0, end: full.length + 1 }),
+    ).toBeUndefined();
+    expect(
+      expandToolOutput(store, ref, { start: full.length + 1 }),
+    ).toBeUndefined();
+  });
+
+  test("expand with a range returns undefined for an unknown reference", () => {
+    const store = createOutputStore();
+
+    expect(
+      expandToolOutput(store, "tool-output:deadbeef", { start: 0, end: 1 }),
+    ).toBeUndefined();
+  });
+
   test("putting the same text twice returns the same reference", () => {
     const store = createOutputStore();
     const text = lines(10);

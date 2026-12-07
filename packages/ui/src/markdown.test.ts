@@ -462,10 +462,6 @@ describe("streaming-safe convergence", () => {
     expect(fence?.kind).toBe("code");
   });
 
-  function inlineStrict(text: string): Span[] {
-    return [...inline(text)];
-  }
-
   test("token-by-token feeding converges to the one-shot parse", () => {
     for (const source of CORPUS) {
       const expected = parseMarkdown(source);

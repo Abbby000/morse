@@ -7,8 +7,7 @@
     "forbiddenLockfiles": ["package-lock.json", "yarn.lock", "pnpm-lock.yaml"]
   },
   "packages": {
-    "typescript": "6.0.2",
-    "@typescript/native": "7.0.2",
+    "typescript": "7.0.2",
     "ink": "8.0.0",
     "react": "19.3.1"
   },
@@ -22,7 +21,14 @@
       "jsx": "react-jsx",
       "target": "esnext",
       "noUncheckedIndexedAccess": true,
-      "verbatimModuleSyntax": true
+      "verbatimModuleSyntax": true,
+      "noFallthroughCasesInSwitch": true,
+      "noImplicitReturns": true,
+      "noUnusedLocals": true,
+      "noUnusedParameters": true,
+      "erasableSyntaxOnly": true,
+      "allowUnreachableCode": false,
+      "allowUnusedLabels": false
     }
   },
   "requiredScripts": [
@@ -35,7 +41,21 @@
     "server",
     "boundaries",
     "dup",
-    "docs:check"
+    "docs:check",
+    "lint",
+    "static",
+    "setup",
+    "hooks",
+    "hygiene",
+    "cycles",
+    "deadcode",
+    "secrets",
+    "api",
+    "burndown",
+    "diff-size",
+    "test-accompaniment",
+    "new-module",
+    "fmt:check"
   ],
   "forbiddenPackages": [],
   "importScan": {
