@@ -46,7 +46,11 @@ export function createRequestHandler(
       if (entry === undefined) {
         return Response.json({ error: `no session ${id}` }, { status: 404 });
       }
-      return eventStream(entry, request.signal);
+      const sinceRaw =
+        request.headers.get("last-event-id") ?? url.searchParams.get("since");
+      const since =
+        sinceRaw !== null && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : 0;
+      return eventStream(entry, request.signal, since);
     }
 
     const runs = RUN_PATH.exec(path);

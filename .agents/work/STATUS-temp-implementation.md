@@ -45,17 +45,19 @@ a time; everything else fans out. Status of every wave slot:
 | 1 | C0 `@morse/client` contract | LEFT | Depends on P0 package split decision (D0 first). |
 | 1 | A4 caps/checkpoints | PARTIAL | Cap-at-dispatch pre-existed (`tools/index.ts:160`); expand tool DONE this commit (`tools/expand.ts`, registered, TOOL_EXPORTS entry, pin+README updated; tools suite 88/88). Checkpointed adapter tools LEFT. Host `outputStore` wiring is other session's t8 audit. |
 | 1 | E3 eval repeats/variance | DONE `f48c610` | `--repeat`, pass counts, duration mean/stddev. |
-| 2 | P4 kernel daemon/socket | PARTIAL | `KernelProcess.runTurn` wired (`f48c610`); socket daemon + reattach LEFT. |
+| 2 | P4 kernel daemon/socket | PARTIAL | `KernelProcess.runTurn` wired (`f48c610`); NDJSON transport seam DONE: `protocols/transport-socket.ts` over byte-stream interface, built on `socket-frames.ts` (no duplication), reconnect replay proven; handler live-tail race fixed. LEFT: real socket listener/daemon, reattach recovery across processes. |
 | 2 | C1 TUI thin client | PARTIAL | Live-text cap done (`f48c610`); thin-client transport LEFT. |
 | 2 | C2 classic hardening | LEFT — blocked | `classic/repl*` dirty in other session. |
 | 2 | A3 acceptance/ledger | LEFT — blocked | `core/src/verify/*` dirty in other session. |
 | 2 | A7 pack loader/spans | LEFT — blocked | `ontology/packs/*` dirty in other session. |
 | 3 | E2 perf harness + baselines | PARTIAL | bench-harness fixed (`97e8588`); committed baselines + gate wiring LEFT (needs real-surface metrics, C3). |
 | 3 | P3, A5, A8, C3 | LEFT | Depend on W1/W2 spine. `--surface` parse (W1 seam for C3) done in `f48c610`. |
-| 4-5 | P5 P6 C4 A6 A9 E4 / C5 C7 A12 C6 mesh | LEFT | Downstream of spine. |
+| 4-5 | P5 P6 C4 A6 A9 E4 / C5 C7 A12 C6 mesh | LEFT (P5 partial) | P5 pulled forward by user direction: server SSE replay DONE this round (`apps/server`: buffered events seq 1.., `id:` frames, `?since=`/`Last-Event-ID`, cap 1000). LEFT: WS transport, scoped auth/tenancy (P6), rest downstream of spine. |
 
-Next focus order for this session: D0 -> P2 -> A4-expand (now), then
-P0 (spine head, quiet tree) -> P1 -> P2-complete -> P4. E0/A2/C2/A3/A7 stay
+Next focus order for this session: D0 done -> P2 done -> A4-expand done ->
+P1 core done -> Wave-1 exit proven (`71035c2`) -> P4 transport leaf (NDJSON
+framing over byte-stream interface, subagent) -> P4 socket daemon ->
+P0 (spine head, quiet tree) -> journal adoption. E0/A2/C2/A3/A7 stay
 with the other session until their dirty zones settle.
 
 ## Claimed-by-other-session zones (not touched by this session)

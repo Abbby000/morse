@@ -14,8 +14,13 @@ export type ServerOptions = {
 };
 
 export type EventSubscriber = {
-  readonly send: (event: AgentEvent) => void;
+  readonly send: (event: AgentEvent, seq: number) => void;
   readonly close: () => void;
+};
+
+export type BufferedServerEvent = {
+  readonly seq: number;
+  readonly event: AgentEvent;
 };
 
 export type SessionEntry = {
@@ -26,6 +31,7 @@ export type SessionEntry = {
   readonly agent: Agent;
   readonly runs: Set<AbortController>;
   readonly subscribers: Set<EventSubscriber>;
+  readonly bufferedEvents: BufferedServerEvent[];
 };
 
 export type MorseServerHandle = {

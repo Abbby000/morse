@@ -65,6 +65,7 @@ export function createServerSessions(
         agent,
         runs: new Set(),
         subscribers: new Set(),
+        bufferedEvents: [],
       };
       sessions.set(id, entry);
     }
@@ -171,6 +172,7 @@ export function createServerSessions(
       agent: buildAgent({ id, ...input }),
       runs: new Set(),
       subscribers: new Set(),
+      bufferedEvents: [],
     };
     sessions.set(id, entry);
     if (config.sessionDir !== undefined) {

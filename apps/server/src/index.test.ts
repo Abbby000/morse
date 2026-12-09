@@ -33,10 +33,11 @@ function jsonRequest(
     method?: string;
     body?: unknown;
     token?: string | null;
+    headers?: Record<string, string>;
   } = {},
 ): Request {
   const token = init.token === undefined ? "test-token" : init.token;
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...init.headers };
   if (token !== null) headers["authorization"] = `Bearer ${token}`;
   if (init.body !== undefined) headers["content-type"] = "application/json";
   return new Request(`http://morse.local${path}`, {
@@ -357,6 +358,85 @@ test("GET /sessions/:id/events streams run events and closes on delete", async (
   ]);
   expect(frames.startsWith(": connected\n\n")).toBe(true);
   expect(frames).toContain('"type":"run_complete"');
+});
+
+test("GET /sessions/:id/events replays buffered events by since and Last-Event-ID", async () => {
+  const created = await handle.handler(
+    jsonRequest("/sessions", { method: "POST", body: {} }),
+  );
+  const { id } = (await created.json()) as { id: string };
+
+  const usage = { inputTokens: 0, outputTokens: 0 };
+  const fake: Agent = {
+    run: async (_prompt, options) => {
+      options?.onEvent?.({ type: "assistant_text_delta", text: "a" });
+      options?.onEvent?.({ type: "assistant_text_delta", text: "b" });
+      options?.onEvent?.({
+        type: "run_complete",
+        stopReason: "end_turn",
+        usage,
+        durationMs: 0,
+        model: "test",
+        contextPercent: 0,
+      });
+      return { text: "", stopReason: "end_turn", usage };
+    },
+    reset: () => {},
+    resume: () => {},
+    snapshot: () => [],
+    checkpoint: async () => null,
+    restore: async () => true,
+    listCheckpoints: async () => [],
+  };
+  const entry = handle.sessions.get(id)!;
+  const liveEntry = { ...entry, agent: fake };
+  handle.sessions.set(id, liveEntry);
+
+  const run = await handle.handler(
+    jsonRequest(`/sessions/${id}/runs`, {
+      method: "POST",
+      body: { prompt: "say hi" },
+    }),
+  );
+  await run.text();
+  expect(liveEntry.bufferedEvents.map((e) => e.seq)).toEqual([1, 2, 3]);
+
+  async function readFrames(
+    response: Response,
+    needle: string,
+  ): Promise<string> {
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    const deadline = Date.now() + 3000;
+    while (!buf.includes(needle) && Date.now() < deadline) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+    }
+    await reader.cancel().catch(() => {});
+    return buf;
+  }
+
+  const sinceOne = await handle.handler(
+    jsonRequest(`/sessions/${id}/events?since=1`),
+  );
+  expect(sinceOne.status).toBe(200);
+  const replayed = await readFrames(sinceOne, '"type":"run_complete"');
+  expect(replayed).toContain("id: 2\n");
+  expect(replayed).toContain("id: 3\n");
+  expect(replayed).not.toContain("id: 1\n");
+
+  const byHeader = await handle.handler(
+    jsonRequest(`/sessions/${id}/events`, {
+      headers: { "last-event-id": "2" },
+    }),
+  );
+  const headerReplayed = await readFrames(byHeader, '"type":"run_complete"');
+  expect(headerReplayed).toContain("id: 3\n");
+  expect(headerReplayed).not.toContain("id: 2\n");
+
+  await handle.handler(jsonRequest(`/sessions/${id}`, { method: "DELETE" }));
 });
 
 test("session checkpoint endpoints list, save, and restore", async () => {
