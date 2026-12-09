@@ -148,15 +148,22 @@ export function createSessionHandler(
         let wake: (() => void) | undefined;
         try {
           for (;;) {
-            for (const sequenced of eventLog.replay(cursor)) {
-              cursor = sequenced.seq;
-              yield { seq: sequenced.seq, ...sequenced.event };
-            }
-            await new Promise<void>((resolve) => {
+            // Register the waiter before the replay snapshot, so an emit
+            // between snapshot and wait cannot be missed.
+            const woke = new Promise<void>((resolve) => {
               wake = resolve;
               waiters.add(resolve);
             });
-            wake = undefined;
+            const missed = eventLog.replay(cursor);
+            if (missed.length === 0) await woke;
+            if (wake) {
+              waiters.delete(wake);
+              wake = undefined;
+            }
+            for (const sequenced of missed) {
+              cursor = sequenced.seq;
+              yield { seq: sequenced.seq, ...sequenced.event };
+            }
           }
         } finally {
           if (wake) waiters.delete(wake);
