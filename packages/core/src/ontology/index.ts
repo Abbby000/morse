@@ -8,6 +8,7 @@ export {
   type TrustLabel,
 } from "./types";
 export { createWorldModel, type WorldModel } from "./world-model";
+export { factsForAction, targetPathsOf } from "./facts";
 export {
   CODE_WORKSPACE_PACK,
   CORE_PACK,

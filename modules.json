@@ -40,6 +40,7 @@
         "projection.ts",
         "sanitize.ts",
         "constraints.ts",
+        "facts.ts",
         "index.ts"
       ],
       "rule": "Core owns the session world model, entity ids, and trust labels. Hosts may supply a world model."

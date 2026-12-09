@@ -13,6 +13,7 @@ Core treats projected spans by trust label.
 | `ids.ts`         | `entityId`, `fileEntityId`, `normalizePath`                    |
 | `world-model.ts` | `createWorldModel`, entity and relation writes                 |
 | `projection.ts`  | `projectWorldModel`, `canActAsInstruction`                     |
+| `facts.ts`       | World model facts for one proposed action                      |
 | `index.ts`       | Public exports                                                 |
 
 ## Rules that matter here

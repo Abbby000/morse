@@ -49,4 +49,3 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 | `bun run test`               | `bun test --timeout 20000`                                          |
 | `bun run test-accompaniment` | `bun scripts/check-test-accompaniment.ts`                           |
 | `bun run verify-connect`     | `bun scripts/verify-connect.ts`                                     |
-| `bun run verify-opencode`    | `bun scripts/verify-opencode.ts`                                    |
