@@ -9,6 +9,7 @@
         "@morse/adapters-local": "workspace:*",
         "@morse/connect": "workspace:*",
         "@morse/core": "workspace:*",
+        "@morse/ontology": "workspace:*",
         "@morse/ui": "workspace:*",
         "@types/bun": "^1.4.4",
         "@types/node": "^26.6.11",
@@ -30,6 +31,7 @@
         "@morse/adapters-local": "workspace:*",
         "@morse/connect": "workspace:*",
         "@morse/core": "workspace:*",
+        "@morse/ontology": "workspace:*",
         "@morse/ui": "workspace:*",
         "@types/react": "^19.3.0",
         "ink": "^8.0.0",
@@ -46,6 +48,7 @@
         "@morse/adapters-local": "workspace:*",
         "@morse/connect": "workspace:*",
         "@morse/core": "workspace:*",
+        "@morse/ontology": "workspace:*",
       },
     },
     "packages/adapters/codex": {
@@ -75,8 +78,13 @@
       "name": "@morse/core",
       "version": "0.0.0",
       "dependencies": {
+        "@morse/ontology": "workspace:*",
         "zod": "^4.6.7",
       },
+    },
+    "packages/ontology": {
+      "name": "@morse/ontology",
+      "version": "0.0.0",
     },
     "packages/ui": {
       "name": "@morse/ui",
@@ -101,6 +109,8 @@
     "@morse/connect": ["@morse/connect@workspace:packages/connect"],
 
     "@morse/core": ["@morse/core@workspace:packages/core"],
+
+    "@morse/ontology": ["@morse/ontology@workspace:packages/ontology"],
 
     "@morse/server": ["@morse/server@workspace:apps/server"],
 
