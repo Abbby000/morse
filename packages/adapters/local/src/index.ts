@@ -10,6 +10,7 @@ export {
 } from "./platform";
 export { spawnCommandRunner } from "./runner";
 export { createFileSessionStore } from "./session-store";
+export { createSocketServer } from "./socket-server";
 
 /** The local implementation of every environment adapter slot. */
 export const localAdapter = {
