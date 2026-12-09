@@ -169,4 +169,81 @@ describe("createAsyncToolScheduler", () => {
       "disk exploded",
     );
   });
+
+  test("steer on a queued serial call reprioritizes and is drained at start", async () => {
+    const order: string[] = [];
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const scheduler = createAsyncToolScheduler({
+      run: async (request, ctx) => {
+        order.push(request.id);
+        if (request.id === "blocker") await firstGate;
+        if (request.id === "fast") {
+          expect(ctx.drainSteer()).toEqual(["go first"]);
+        }
+        return "ok";
+      },
+    });
+    scheduler.submit(
+      baseRequest({
+        id: "blocker",
+        idempotencyKey: "k-blocker",
+        concurrencyClass: "serial",
+      }),
+    );
+    const slow = scheduler.submit(
+      baseRequest({
+        id: "slow",
+        idempotencyKey: "k-slow",
+        concurrencyClass: "serial",
+      }),
+    );
+    const fast = scheduler.submit(
+      baseRequest({
+        id: "fast",
+        idempotencyKey: "k-fast",
+        concurrencyClass: "serial",
+      }),
+    );
+    expect(fast.steer("go first", { priority: 10 })).toBe(true);
+    expect(slow.steer("")).toBe(false);
+    releaseFirst();
+    await scheduler.result("blocker");
+    await scheduler.result("fast");
+    await scheduler.result("slow");
+    expect(order).toEqual(["blocker", "fast", "slow"]);
+  });
+
+  test("steer while running is deferred until the runner drains, and ledgered", async () => {
+    const steered: { id: string; message: string }[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let drainedAtSafePoint: readonly string[] = [];
+    const scheduler = createAsyncToolScheduler({
+      run: async (_request, ctx) => {
+        await gate;
+        drainedAtSafePoint = ctx.drainSteer();
+        return ctx.drainSteer();
+      },
+      onSteer: (record) => {
+        steered.push({ id: record.id, message: record.message });
+      },
+    });
+    const handle = scheduler.submit(baseRequest());
+    expect(handle.steer("stop that, do this instead")).toBe(true);
+    expect(handle.status).toBe("running");
+    release();
+    await scheduler.result("call-1");
+    expect(drainedAtSafePoint).toEqual(["stop that, do this instead"]);
+    expect(steered).toEqual([
+      { id: "call-1", message: "stop that, do this instead" },
+    ]);
+    // Settled handles refuse further steering.
+    expect(handle.steer("too late")).toBe(false);
+    expect(scheduler.steer("nope", "hello")).toBe(false);
+  });
 });

@@ -17,17 +17,40 @@ export type AsyncToolHandle = {
   readonly id: string;
   readonly idempotencyKey: string;
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  /**
+   * Queue a steer message for this call. Applies at safe points only:
+   * drained by the runner via ctx.drainSteer() between its own rounds,
+   * or seen at start when queued. Never interrupts mid-call.
+   * Returns false for unknown/settled ids or empty messages.
+   */
+  steer(message: string, opts?: { priority?: number }): boolean;
+  /** Cancel this call. See scheduler.cancel. */
+  cancel(): boolean;
+};
+
+/** Ledger record emitted for every accepted steer (host persists). */
+export type AsyncToolSteerRecord = {
+  readonly id: string;
+  readonly idempotencyKey: string;
+  readonly message: string;
+  readonly ts: string;
 };
 
 export type AsyncToolRunner = (
   request: AsyncToolRequest,
-  ctx: { readonly signal: AbortSignal },
+  ctx: {
+    readonly signal: AbortSignal;
+    /** Take pending steer messages in order; clears the mailbox. */
+    drainSteer(): readonly string[];
+  },
 ) => Promise<unknown>;
 
 export type AsyncToolScheduler = {
   submit(request: AsyncToolRequest): AsyncToolHandle;
   result(id: string): Promise<unknown>;
   cancel(id: string): boolean;
+  /** Queue a steer message; see AsyncToolHandle.steer. */
+  steer(id: string, message: string, opts?: { priority?: number }): boolean;
 };
 
 type Entry = {
@@ -37,6 +60,8 @@ type Entry = {
   readonly promise: Promise<unknown>;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
+  readonly steerBox: string[];
+  priorityOverride?: number;
   settled: boolean;
   timeout?: ReturnType<typeof setTimeout>;
 };
@@ -44,6 +69,7 @@ type Entry = {
 export function createAsyncToolScheduler(deps: {
   readonly run: AsyncToolRunner;
   readonly onEvent?: (event: AsyncToolEvent) => void;
+  readonly onSteer?: (record: AsyncToolSteerRecord) => void;
   readonly now?: () => string;
 }): AsyncToolScheduler {
   const now = deps.now ?? (() => new Date().toISOString());
@@ -83,7 +109,8 @@ export function createAsyncToolScheduler(deps: {
     if (serialRunning) return;
     serialQueue.sort(
       (a, b) =>
-        (b.request.priority ?? 0) - (a.request.priority ?? 0),
+        (b.priorityOverride ?? b.request.priority ?? 0) -
+        (a.priorityOverride ?? a.request.priority ?? 0),
     );
     const next = serialQueue.shift();
     if (next === undefined) return;
@@ -104,6 +131,7 @@ export function createAsyncToolScheduler(deps: {
     try {
       const value = await deps.run(entry.request, {
         signal: entry.controller.signal,
+        drainSteer: () => entry.steerBox.splice(0),
       });
       if (entry.settled) return;
       settle(entry);
@@ -124,6 +152,25 @@ export function createAsyncToolScheduler(deps: {
     }
   };
 
+  function steerEntry(
+    entry: Entry,
+    message: string,
+    opts?: { priority?: number },
+  ): boolean {
+    if (entry.settled || message.trim() === "") return false;
+    entry.steerBox.push(message);
+    if (entry.handle.status === "queued" && opts?.priority !== undefined) {
+      entry.priorityOverride = opts.priority;
+    }
+    deps.onSteer?.({
+      id: entry.request.id,
+      idempotencyKey: entry.request.idempotencyKey,
+      message,
+      ts: now(),
+    });
+    return true;
+  }
+
   const submit = (request: AsyncToolRequest): AsyncToolHandle => {
     const existing = byIdempotencyKey.get(request.idempotencyKey);
     if (existing !== undefined) return existing.handle;
@@ -141,6 +188,8 @@ export function createAsyncToolScheduler(deps: {
       id: request.id,
       idempotencyKey: request.idempotencyKey,
       status: "queued",
+      steer: () => false,
+      cancel: () => false,
     };
     const entry: Entry = {
       request,
@@ -149,8 +198,11 @@ export function createAsyncToolScheduler(deps: {
       promise: resultPromise,
       resolve,
       reject,
+      steerBox: [],
       settled: false,
     };
+    handle.steer = (message, opts) => steerEntry(entry, message, opts);
+    handle.cancel = () => cancel(request.id);
     byId.set(request.id, entry);
     byIdempotencyKey.set(request.idempotencyKey, entry);
     emit(entry, "tool.queued");
@@ -197,5 +249,14 @@ export function createAsyncToolScheduler(deps: {
     return true;
   };
 
-  return { submit, result, cancel };
+  const steer = (
+    id: string,
+    message: string,
+    opts?: { priority?: number },
+  ): boolean => {
+    const entry = byId.get(id);
+    return entry === undefined ? false : steerEntry(entry, message, opts);
+  };
+
+  return { submit, result, cancel, steer };
 }
