@@ -22,6 +22,13 @@ export function authorized(request: Request, apiToken: string): boolean {
   return match !== null && safeEqual(match[1]!, apiToken);
 }
 
+/** Replay cursor: Last-Event-ID header wins over ?since=; invalid means 0. */
+export function parseSinceSeq(request: Request): number {
+  const url = new URL(request.url);
+  const raw = request.headers.get("last-event-id") ?? url.searchParams.get("since");
+  return raw !== null && /^\d+$/.test(raw) ? Number(raw) : 0;
+}
+
 export function sessionResponse(entry: SessionEntry): Response {
   return Response.json({
     id: entry.id,

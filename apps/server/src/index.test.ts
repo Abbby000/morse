@@ -439,6 +439,82 @@ test("GET /sessions/:id/events replays buffered events by since and Last-Event-I
   await handle.handler(jsonRequest(`/sessions/${id}`, { method: "DELETE" }));
 });
 
+test("GET /sessions/:id/ws streams buffered events as JSON messages", async () => {
+  const base = `http://127.0.0.1:${handle.port}`;
+  const auth = { authorization: "Bearer test-token" };
+  const created = await fetch(`${base}/sessions`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: "{}",
+  });
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+
+  const usage = { inputTokens: 0, outputTokens: 0 };
+  const fake: Agent = {
+    run: async (_prompt, options) => {
+      options?.onEvent?.({ type: "assistant_text_delta", text: "a" });
+      options?.onEvent?.({ type: "assistant_text_delta", text: "b" });
+      options?.onEvent?.({
+        type: "run_complete",
+        stopReason: "end_turn",
+        usage,
+        durationMs: 0,
+        model: "test",
+        contextPercent: 0,
+      });
+      return { text: "", stopReason: "end_turn", usage };
+    },
+    reset: () => {},
+    resume: () => {},
+    snapshot: () => [],
+    checkpoint: async () => null,
+    restore: async () => true,
+    listCheckpoints: async () => [],
+  };
+  const entry = handle.sessions.get(id)!;
+  handle.sessions.set(id, { ...entry, agent: fake });
+
+  const run = await fetch(`${base}/sessions/${id}/runs`, {
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "say hi" }),
+  });
+  await run.text();
+
+  const messages: string[] = [];
+  // Bun's WebSocket client accepts headers at runtime; lib.dom typing does not.
+  const socket = new (WebSocket as unknown as new (
+    url: string,
+    options: { headers: Record<string, string> },
+  ) => WebSocket)(
+    `ws://127.0.0.1:${handle.port}/sessions/${id}/ws?since=1`,
+    { headers: { authorization: "Bearer test-token" } },
+  );
+  const received = new Promise<void>((resolve) => {
+    socket.addEventListener("message", (event) => {
+      messages.push(String(event.data));
+      if (messages.length >= 2) resolve();
+    });
+  });
+  await Promise.race([
+    received,
+    Bun.sleep(3000).then(() => {
+      throw new Error("ws replay did not arrive");
+    }),
+  ]);
+  socket.close();
+
+  const frames = messages.map(
+    (m) => JSON.parse(m) as { seq: number; event: { type: string } },
+  );
+  expect(frames.map((f) => f.seq)).toEqual([2, 3]);
+  expect(frames.map((f) => f.event.type)).toEqual([
+    "assistant_text_delta",
+    "run_complete",
+  ]);
+});
+
 test("session checkpoint endpoints list, save, and restore", async () => {
   const dir = await mkdtemp(join(tmpdir(), "morse-server-checkpoints-"));
   const handle = createMorseServer({

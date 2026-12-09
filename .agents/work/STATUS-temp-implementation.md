@@ -45,14 +45,14 @@ a time; everything else fans out. Status of every wave slot:
 | 1 | C0 `@morse/client` contract | LEFT | Depends on P0 package split decision (D0 first). |
 | 1 | A4 caps/checkpoints | PARTIAL | Cap-at-dispatch pre-existed (`tools/index.ts:160`); expand tool DONE this commit (`tools/expand.ts`, registered, TOOL_EXPORTS entry, pin+README updated; tools suite 88/88). Checkpointed adapter tools LEFT. Host `outputStore` wiring is other session's t8 audit. |
 | 1 | E3 eval repeats/variance | DONE `f48c610` | `--repeat`, pass counts, duration mean/stddev. |
-| 2 | P4 kernel daemon/socket | PARTIAL | `KernelProcess.runTurn` wired (`f48c610`); NDJSON transport seam DONE: `protocols/transport-socket.ts` over byte-stream interface, built on `socket-frames.ts` (no duplication), reconnect replay proven; handler live-tail race fixed. LEFT: real socket listener/daemon, reattach recovery across processes. |
+| 2 | P4 kernel daemon/socket | PARTIAL | `runTurn` wired; NDJSON transport seam (`transport-socket.ts`); TCP loopback listener DONE (`adapters/local/src/socket-server.ts`, real-socket round-trip + reconnect replay in core integration test; injected factory/transport due @morse/core export surface — STOP-route honored). LEFT: unix-socket decision, process daemon lifecycle/recovery across restarts. |
 | 2 | C1 TUI thin client | PARTIAL | Live-text cap done (`f48c610`); thin-client transport LEFT. |
 | 2 | C2 classic hardening | LEFT — blocked | `classic/repl*` dirty in other session. |
 | 2 | A3 acceptance/ledger | LEFT — blocked | `core/src/verify/*` dirty in other session. |
 | 2 | A7 pack loader/spans | LEFT — blocked | `ontology/packs/*` dirty in other session. |
 | 3 | E2 perf harness + baselines | PARTIAL | Bench-harness fixed (`97e8588`); committed baseline `perf/baselines/cli.json` + parked-gate note `perf/README.md` (checker fails render-rate 3064-8590 vs budget 30 by design — fake dispatch != renders; wire gate only after C3 real-surface). Bench now mkdirs `--json` paths. |
 | 3 | P3, A5, A8, C3 | LEFT | Depend on W1/W2 spine. `--surface` parse (W1 seam for C3) done in `f48c610`. |
-| 4-5 | P5 P6 C4 A6 A9 E4 / C5 C7 A12 C6 mesh | LEFT (P5 partial) | P5 pulled forward by user direction: server SSE replay DONE this round (`apps/server`: buffered events seq 1.., `id:` frames, `?since=`/`Last-Event-ID`, cap 1000). LEFT: WS transport, scoped auth/tenancy (P6), rest downstream of spine. |
+| 4-5 | P5 P6 C4 A6 A9 E4 / C5 C7 A12 C6 mesh | LEFT (P5 partial) | P5 pulled forward: SSE replay done; WS endpoint DONE (`/sessions/:id/ws`, buffered replay + live `{seq,event}` frames, bearer-gated upgrade; `handle.port` now actual bound port). LEFT: scoped auth/tenancy (P6), rest downstream of spine. |
 
 Next focus order for this session: D0 done -> P2 done -> A4-expand done ->
 P1 core done -> Wave-1 exit proven (`71035c2`) -> P4 transport leaf (NDJSON
@@ -69,3 +69,17 @@ with the other session until their dirty zones settle.
 Exception to watch: task 7 (opencode removal) will need edits inside
 `model-adapter/*` if it references opencode protocols. Those edits are
 flagged here in advance; survey lists exact sites before anyone edits.
+
+## Session ses_da57b5f0fffect22k8eyS58PEj — five picked 2026-12-09
+
+Owner sessions above: tasks below avoid every zone claimed above.
+Each worker writes its own status file `.agents/work/status-ses_da57-T<n>.md`
+and edits only its owned files. The coordinator flips rows here at the end.
+
+| # | Task (Temp source) | Worker | Files owned | Status |
+| - | ------------------ | ------ | ----------- | ------ |
+| T1 | Wire `outputStore` in CLI host so output cap + expand run in production (00 §4.5, parity correction) | coordinator (this session) | `apps/cli/src/agents.ts`, `apps/cli/src/agents.test.ts` (new if absent) | PICKED |
+| T2 | Direct encoder tests for connect protocols anthropic/gemini/openai (04: encoders lack direct tests) | subagent | `packages/connect/src/protocols/anthropic.test.ts`, `gemini.test.ts`, `openai.test.ts` (new) | PICKED |
+| T3 | Test coverage for `check-modules` checker (00 §5: check-modules has no test) | subagent | `scripts/check-modules.ts`, `scripts/check-modules.test.ts` (new) | PICKED |
+| T4 | TUI SIGINT process handler in shell signal funnel (00 §3.2 #6) | subagent | `apps/cli/src/tui/shell/signals.ts`, `signals.test.ts`, `bootstrap.tsx` (wiring only if needed) | PICKED |
+| T5 | Conformance test driving the real CLI entry via `--surface cli` (05b §3.2 #8) | subagent | `evals/surface-cli.test.ts` (new), `apps/cli/src/main.ts` (surface wiring only if missing) | PICKED |
