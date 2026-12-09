@@ -1,5 +1,17 @@
 import type { EvalTask } from "../types.ts";
 
+/** Workspace evidence the runner passes to a check after the run. */
+type FileBytesContext = {
+  readonly fileBytes: (relativePath: string) => Uint8Array | undefined;
+};
+
+const REPORT_TXT_BYTES: Uint8Array = new TextEncoder().encode(
+  "eval-write-ok\n",
+);
+
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
+  a.length === b.length && a.every((byte, index) => byte === b[index]);
+
 export const smokeTasks: readonly EvalTask[] = [
   {
     id: "plain-answer",
@@ -80,9 +92,15 @@ export const smokeTasks: readonly EvalTask[] = [
         tool: "read",
       },
     ],
-    check: (result) =>
-      result.verification === "verified" &&
-      result.verificationLedger?.mutations["report.txt"] !== undefined,
+    check: (result, context?: FileBytesContext) => {
+      const bytes = context?.fileBytes("report.txt");
+      return (
+        result.verification === "verified" &&
+        result.verificationLedger?.mutations["report.txt"] !== undefined &&
+        bytes !== undefined &&
+        sameBytes(bytes, REPORT_TXT_BYTES)
+      );
+    },
   },
   {
     id: "shell-echo",

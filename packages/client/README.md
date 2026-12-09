@@ -10,7 +10,6 @@ Slice 1 ships the contract, the store, the reducer, the selectors, and the embed
 Slice 2a ships the socket transport.
 Slice 3 ships the HTTP plus SSE transport for browser surfaces.
 The WebSocket transport ships in `src/transports/ws.ts`.
-The conformance suite lands with those transports.
 
 ## Transport status
 
@@ -59,7 +58,7 @@ Types that stay local are client only.
 `ClientSurface` and `ClientOptions` describe a rendering surface.
 `ClientState` and `ViewItem` live in `src/state/reducer.ts`.
 `SessionEndpoint` and `Unsubscribe` describe the client endpoint interface.
-`EndpointInfo` stays local because it names a live endpoint (`transport`, optional `sessionId`, optional `capabilities`).
+`EndpointInfo` stays local because it names a live endpoint (`transport`, optional `protocolVersion`, optional `sessionId`, optional `capabilities`).
 That is a different concept from the protocol `SessionProfile` handshake shape (`protocolVersion`, `approve`, `policyCeiling`).
 
 The socket transport keeps its local frame guard.

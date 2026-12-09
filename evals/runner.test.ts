@@ -1,5 +1,16 @@
 import { expect, test } from "bun:test";
-import { formatReport, parseRepeat, runEvals, summarize } from "./runner.ts";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { RunResult } from "@morse/core";
+import {
+  formatReport,
+  parseRepeat,
+  runEvals,
+  summarize,
+  workspaceContextRunner,
+  type TaskCheckContext,
+} from "./runner.ts";
 import { smokeTasks } from "./tasks/smoke.ts";
 import type { EvalResult, EvalTask, TaskRunner } from "./types.ts";
 
@@ -156,6 +167,162 @@ test("parseRepeat parses --repeat and rejects bad values", () => {
   expect(() => parseRepeat(["--repeat", "0"])).toThrow("--repeat needs");
   expect(() => parseRepeat(["--repeat", "x"])).toThrow("--repeat needs");
   expect(() => parseRepeat(["--repeat", "1.5"])).toThrow("--repeat needs");
+});
+
+const runResult = (overrides: Partial<RunResult> = {}): RunResult => ({
+  text: "done",
+  stopReason: "end_turn",
+  usage: { inputTokens: 0, outputTokens: 0 },
+  ...overrides,
+});
+
+/** Mimics the agent runner contract. It calls the check once, with no context. */
+const checkingRunner =
+  (makeResult: () => RunResult): TaskRunner =>
+  async (item) => {
+    const result = makeResult();
+    return { id: item.id, pass: item.check(result), detail: "end_turn" };
+  };
+
+const tempWorkspace = async (): Promise<string> =>
+  mkdtemp(join(tmpdir(), "morse-runner-context-"));
+
+test("workspace context exposes exact bytes of files written in the workspace", async () => {
+  const workspace = await tempWorkspace();
+  await writeFile(join(workspace, "report.txt"), "eval-write-ok\n");
+  await mkdir(join(workspace, "notes"));
+  await writeFile(join(workspace, "notes", "readme.md"), "hello\n");
+  const seen: TaskCheckContext[] = [];
+  const item: EvalTask = {
+    id: "bytes",
+    prompt: "bytes",
+    script: [{ text: "done" }],
+    check: (result, context?: TaskCheckContext) => {
+      if (context !== undefined) seen.push(context);
+      const report = context?.fileBytes("report.txt");
+      const nested = context?.fileBytes("notes/readme.md");
+      return (
+        result.text === "done" &&
+        report !== undefined &&
+        new TextDecoder().decode(report) === "eval-write-ok\n" &&
+        nested !== undefined &&
+        new TextDecoder().decode(nested) === "hello\n"
+      );
+    },
+  };
+  const runner = workspaceContextRunner(
+    checkingRunner(() => runResult()),
+    workspace,
+  );
+  const result = await runner(item);
+  expect(result.pass).toBe(true);
+  expect(seen).toHaveLength(1);
+  expect(seen[0]?.workspace).toBe(workspace);
+  expect(seen[0]?.files.get("report.txt")).toEqual(
+    new TextEncoder().encode("eval-write-ok\n"),
+  );
+});
+
+test("workspace context reads a missing file as absent, not a throw", async () => {
+  const workspace = await tempWorkspace();
+  await writeFile(join(workspace, "report.txt"), "wrong\n");
+  const missingIsAbsent: EvalTask = {
+    id: "missing",
+    prompt: "missing",
+    script: [{ text: "done" }],
+    check: (result, context?: TaskCheckContext) =>
+      result.text === "done" &&
+      context !== undefined &&
+      context.fileBytes("missing.txt") === undefined &&
+      !context.files.has("missing.txt"),
+  };
+  const wrongBytesFail: EvalTask = {
+    id: "wrong-bytes",
+    prompt: "wrong bytes",
+    script: [{ text: "done" }],
+    check: (result, context?: TaskCheckContext) => {
+      const bytes = context?.fileBytes("report.txt");
+      return (
+        result.text === "done" &&
+        bytes !== undefined &&
+        new TextDecoder().decode(bytes) === "eval-write-ok\n"
+      );
+    },
+  };
+  const runner = workspaceContextRunner(
+    checkingRunner(() => runResult()),
+    workspace,
+  );
+  await expect(runner(missingIsAbsent)).resolves.toMatchObject({ pass: true });
+  await expect(runner(wrongBytesFail)).resolves.toMatchObject({ pass: false });
+});
+
+test("workspace context leaves existing one-argument checks unchanged", async () => {
+  const workspace = await tempWorkspace();
+  const runner = workspaceContextRunner(
+    checkingRunner(() => runResult()),
+    workspace,
+  );
+  const passing: EvalTask = {
+    id: "legacy-pass",
+    prompt: "legacy",
+    script: [{ text: "done" }],
+    check: (result) => result.text === "done",
+  };
+  const failing: EvalTask = {
+    ...passing,
+    id: "legacy-fail",
+    check: (result) => result.text === "nope",
+  };
+  await expect(runner(passing)).resolves.toMatchObject({ pass: true });
+  await expect(runner(failing)).resolves.toMatchObject({ pass: false });
+  const silent: TaskRunner = async (item) => ({
+    id: item.id,
+    pass: true,
+    detail: "ok",
+  });
+  await expect(
+    workspaceContextRunner(silent, workspace)(passing),
+  ).resolves.toEqual({ id: "legacy-pass", pass: true, detail: "ok" });
+});
+
+test("write-and-verify smoke check requires the exact report bytes", () => {
+  type SmokeCheck = (result: RunResult, context?: TaskCheckContext) => boolean;
+  const writeTask = smokeTasks.find((item) => item.id === "write-and-verify");
+  const check = writeTask?.check as SmokeCheck | undefined;
+  const contextWith = (bytes: Uint8Array | undefined): TaskCheckContext => {
+    const files = new Map<string, Uint8Array>();
+    if (bytes !== undefined) files.set("report.txt", bytes);
+    return {
+      workspace: "unused",
+      files,
+      fileBytes: (path) => files.get(path),
+    };
+  };
+  const verified = runResult({
+    verification: "verified",
+    verificationLedger: {
+      evidence: [],
+      mutations: { "report.txt": 1 },
+      claims: [],
+    },
+  });
+  const exact = new TextEncoder().encode("eval-write-ok\n");
+  expect(check?.(verified, contextWith(exact))).toBe(true);
+  expect(check?.(verified, contextWith(new TextEncoder().encode("no\n")))).toBe(
+    false,
+  );
+  expect(check?.(verified, contextWith(undefined))).toBe(false);
+  expect(check?.(verified)).toBe(false);
+  expect(
+    check?.(runResult({ verification: "verified" }), contextWith(exact)),
+  ).toBe(false);
+  const shellTask = smokeTasks.find((item) => item.id === "shell-echo");
+  expect(
+    shellTask?.check(
+      runResult({ text: "eval-shell-ok", verification: "verified" }),
+    ),
+  ).toBe(true);
 });
 
 test("smoke set has six deterministic tasks", () => {

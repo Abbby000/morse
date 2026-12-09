@@ -2,9 +2,10 @@
  * Deterministic eval runner. Tasks use the scripted provider, so no network,
  * credentials or API key are needed. Run: bun evals/runner.ts [--smoke] [--repeat N]
  */
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RunResult } from "@morse/core";
 import { agentTaskRunner } from "./agent-runner.ts";
 import { allTasks, smokeTasks } from "./tasks/index.ts";
 import type {
@@ -29,6 +30,22 @@ export type EvalTaskSummary = {
   readonly durationMeanMs: number;
   readonly durationStddevMs: number;
 };
+
+/**
+ * Workspace evidence handed to a task check on its second call. `files` keys
+ * are workspace-relative paths with forward slashes. A path the run did not
+ * produce is absent from the map, so `fileBytes` returns `undefined` for it.
+ */
+export type TaskCheckContext = {
+  readonly workspace: string;
+  readonly files: ReadonlyMap<string, Uint8Array>;
+  readonly fileBytes: (relativePath: string) => Uint8Array | undefined;
+};
+
+type CheckWithContext = (
+  result: RunResult,
+  context?: TaskCheckContext,
+) => boolean;
 
 export type RunEvalsOptions = {
   readonly repeat?: number;
@@ -151,6 +168,78 @@ export function formatReport(suite: RunEvalsResult): string {
   return lines.join("\n");
 }
 
+function relativeKey(path: string): string {
+  return path.replace(/\\/g, "/").replace(/^\.\//, "");
+}
+
+async function collectWorkspacePaths(
+  dir: string,
+  prefix: string,
+): Promise<string[]> {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        return collectWorkspacePaths(join(dir, entry.name), relative);
+      }
+      return entry.isFile() || entry.isSymbolicLink() ? [relative] : [];
+    }),
+  );
+  return nested.flat();
+}
+
+async function snapshotWorkspaceFiles(
+  workspace: string,
+): Promise<Map<string, Uint8Array>> {
+  const paths = await collectWorkspacePaths(workspace, "");
+  const files = new Map<string, Uint8Array>();
+  await Promise.all(
+    paths.map(async (path) => {
+      files.set(path, await readFile(join(workspace, path)));
+    }),
+  );
+  return files;
+}
+
+/**
+ * Wraps a task runner so the task check runs again after the run with the
+ * workspace file bytes as a second argument. The wrapped runner calls the
+ * check once without a context, so a check that needs file bytes fails
+ * closed on that first call and is judged on the second. A runner that
+ * never calls the check passes its result through unchanged.
+ */
+export function workspaceContextRunner(
+  base: TaskRunner,
+  workspace: string,
+): TaskRunner {
+  return async (task) => {
+    let captured: RunResult | undefined;
+    const check = task.check as CheckWithContext;
+    const result = await base({
+      ...task,
+      check: (runResult) => {
+        captured = runResult;
+        return check(runResult);
+      },
+    });
+    if (captured === undefined) return result;
+    const files = await snapshotWorkspaceFiles(workspace);
+    const context: TaskCheckContext = {
+      workspace,
+      files,
+      fileBytes: (relativePath) => files.get(relativeKey(relativePath)),
+    };
+    const pass = check(captured, context);
+    return pass === result.pass ? result : { ...result, pass };
+  };
+}
+
 if (import.meta.main) {
   const smokeOnly = process.argv.includes("--smoke");
   let repeat: number;
@@ -163,7 +252,11 @@ if (import.meta.main) {
   const tasks = smokeOnly ? smokeTasks : allTasks;
   const workspace = await mkdtemp(join(tmpdir(), "morse-evals-"));
   await writeFile(join(workspace, "eval.ts"), "export const ok = true;\n");
-  const suite = await runEvals(tasks, agentTaskRunner(workspace), { repeat });
+  const suite = await runEvals(
+    tasks,
+    workspaceContextRunner(agentTaskRunner(workspace), workspace),
+    { repeat },
+  );
   console.log(formatReport(suite));
   process.exit(suite.failed === 0 ? 0 : 1);
 }

@@ -6,6 +6,7 @@ No network call is made.
 No provider credential is needed.
 The real core kernel host runs in process.
 `embedHost` builds a kernel host from `@morse/core/kernel` and returns its embed endpoint through a lazy factory.
+The walkthrough code below is the file `embed-bot.ts` in this folder.
 
 ## Walkthrough
 
@@ -65,11 +66,15 @@ console.log("session:", session.sessionId);
   The host it built internally runs for the process lifetime.
   A caller who needs `host.stop()` control builds a `KernelHost` with `createKernelHost` and passes it to `createMorseAgent` instead.
 
-## Measured output
+## Run it
 
-The block above was extracted to a scratch file inside `packages/sdk`, run with `bun run`, and typechecked with `tsc --strict`.
-The import resolved through the `@morse/sdk` self-reference from inside `packages/sdk`.
-The scratch file was deleted after the run.
+Run from the repository root.
+
+```
+bun run examples/embed-bot/embed-bot.ts
+```
+
+Measured output:
 
 ```
 2 turn.accepted demo-session
@@ -86,6 +91,6 @@ The executable proof for this API shape is the SDK test suite.
 bun test packages/sdk
 ```
 
-`src/hosts.test.ts` drives this same path against the real kernel host.
+`packages/sdk/src/hosts.test.ts` drives this same path against the real kernel host.
 It covers the full create, send, events, and close flow with a scripted `runTurn`.
 It also covers factory reuse and the transport mapping.
