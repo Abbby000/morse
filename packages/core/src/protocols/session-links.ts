@@ -17,7 +17,11 @@ import {
   type WorldProjection,
 } from "../ontology/projection";
 import type { WorldModel } from "../ontology/world-model";
-import type { SessionEvent, SessionProtocol } from "./session";
+import type {
+  SessionEvent,
+  SessionProtocol,
+  SessionResponse,
+} from "./session";
 
 export type SessionLinkMode = "tap" | "borrow" | "delegate";
 
@@ -248,4 +252,58 @@ export function queryBorrowedWorld(
     ...(deps.goal === undefined ? {} : { goal: deps.goal }),
     budgetTokens: deps.budgetTokens,
   });
+}
+
+/**
+ * Delegate spawn path: fork the parent into a child session through the
+ * handler, record the delegation on the link, then submit the work text
+ * to the child. The link's parentSessionId is the claim provenance the
+ * child results carry back (ledger enforcement lives in A6/A3).
+ * Throws before any submit when the link cannot delegate or the fork
+ * fails; a submit error response is returned, not thrown.
+ */
+export async function delegateToChild(
+  handler: Pick<SessionProtocol, "dispatch">,
+  links: SessionLinks,
+  linkId: string,
+  childSessionId: string,
+  text: string,
+): Promise<{
+  readonly parentSessionId: string;
+  readonly childSessionId: string;
+  readonly response: SessionResponse;
+}> {
+  const link = links.get(linkId);
+  if (link === undefined || link.revokedAt !== undefined) {
+    throw new Error(`link "${linkId}" is not active`);
+  }
+  if (link.mode !== "delegate") {
+    throw new Error(`link "${linkId}" is not a delegate link`);
+  }
+  if (link.childSessionId !== undefined) {
+    throw new Error(`link "${linkId}" already has a child session`);
+  }
+  const forked = await handler.dispatch({
+    jsonrpc: "2.0",
+    method: "session.fork",
+    params: { sessionId: link.parentSessionId, newSessionId: childSessionId },
+    id: 1,
+  });
+  if (forked.error !== undefined) {
+    throw new Error(`delegate fork failed: ${forked.error.message}`);
+  }
+  if (!links.markDelegated(linkId, childSessionId)) {
+    throw new Error(`link "${linkId}" is not active`);
+  }
+  const response = await handler.dispatch({
+    jsonrpc: "2.0",
+    method: "turn.submit",
+    params: { sessionId: childSessionId, text },
+    id: 2,
+  });
+  return {
+    parentSessionId: link.parentSessionId,
+    childSessionId,
+    response,
+  };
 }

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { fileEntityId } from "../ontology/ids";
 import { createWorldModel } from "../ontology/world-model";
-import type { SessionEvent } from "./session";
+import type { SessionEvent, SessionRequest, SessionResponse } from "./session";
 import {
   createSessionLinks,
+  delegateToChild,
   queryBorrowedWorld,
   tapSessionEvents,
   LINK_GRANT_CEILINGS,
@@ -262,5 +263,79 @@ describe("createSessionLinks", () => {
         budgetTokens: 100,
       }),
     ).toBeUndefined();
+  });
+
+  test("delegateToChild forks, records delegation, and submits to the child", async () => {
+    const { links } = collect();
+    const delegate = links.grant({
+      mode: "delegate",
+      parentSessionId: "parent",
+    });
+    const calls: string[] = [];
+    const handler = {
+      dispatch: async (request: SessionRequest): Promise<SessionResponse> => {
+        calls.push(request.method);
+        const params = (request.params ?? {}) as Record<string, unknown>;
+        return {
+          jsonrpc: "2.0",
+          id: request.id ?? null,
+          result: { sessionId: params["sessionId"] },
+        };
+      },
+    };
+    const outcome = await delegateToChild(
+      handler,
+      links,
+      delegate.id,
+      "child-1",
+      "do the thing",
+    );
+    expect(calls).toEqual(["session.fork", "turn.submit"]);
+    expect(outcome.parentSessionId).toBe("parent");
+    expect(outcome.childSessionId).toBe("child-1");
+    expect(outcome.response.result).toMatchObject({
+      sessionId: "child-1",
+    });
+    expect(links.get(delegate.id)?.childSessionId).toBe("child-1");
+
+    await expect(
+      delegateToChild(handler, links, delegate.id, "child-2", "again"),
+    ).rejects.toThrow("already has a child session");
+    expect(calls).toEqual(["session.fork", "turn.submit"]);
+  });
+
+  test("delegateToChild refuses tap links and fork failures leave no child", async () => {
+    const { links } = collect();
+    const tap = links.grant({
+      mode: "tap",
+      parentSessionId: "parent",
+      childSessionId: "target",
+    });
+    const okHandler = {
+      dispatch: async (): Promise<SessionResponse> => ({
+        jsonrpc: "2.0",
+        id: 1,
+        result: {},
+      }),
+    };
+    await expect(
+      delegateToChild(okHandler, links, tap.id, "child", "x"),
+    ).rejects.toThrow("is not a delegate link");
+
+    const delegate = links.grant({
+      mode: "delegate",
+      parentSessionId: "parent",
+    });
+    const failingHandler = {
+      dispatch: async (): Promise<SessionResponse> => ({
+        jsonrpc: "2.0",
+        id: 1,
+        error: { code: -32004, message: "session not found: parent" },
+      }),
+    };
+    await expect(
+      delegateToChild(failingHandler, links, delegate.id, "child", "x"),
+    ).rejects.toThrow("delegate fork failed");
+    expect(links.get(delegate.id)?.childSessionId).toBeUndefined();
   });
 });
