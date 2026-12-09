@@ -4,7 +4,8 @@ This folder owns session and execution protocol types.
 The session protocol frames commands and events between a surface and a backend.
 The execution protocol frames actions that pass the policy gate.
 Validation and handshake negotiation live here.
-No transport lives here.
+Transport framing (NDJSON over a byte-stream peer) lives here;
+listeners live in hosts and adapters.
 
 Read `docs/adr/0001-session-protocol.md` before you change framing.
 Read `.agents/skills/morse-core-framework/SKILL.md` for the deep rules.
@@ -18,6 +19,11 @@ Read `.agents/skills/morse-core-framework/SKILL.md` for the deep rules.
 | `schema.ts`        | `validateEnvelope`, `validateEvent`, JSON-RPC error codes      |
 | `handshake.ts`     | `negotiate`, SemVer handshake and profile checks               |
 | `local-backend.ts` | Local backend over the session protocol                        |
+| `session-handler.ts` | `SessionProtocol` dispatch over backend + kernel seams       |
+| `session-client.ts` | Demux client over a byte-stream peer                           |
+| `session-links.ts` | Tap/borrow/delegate link registry with grant ceilings          |
+| `transport-socket.ts` | NDJSON attach between handler and byte-stream peer          |
+| `approval-responder.ts` | Pending-approval decision registry                         |
 | `index.ts`         | Public exports                                                 |
 
 ## Rules that matter here
