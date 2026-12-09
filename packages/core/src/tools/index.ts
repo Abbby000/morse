@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toolCapabilityId } from "../capabilities";
-import { dispatch } from "../policy";
+import { evaluatePolicy } from "../policy";
 import { MorseError } from "../agent/errors";
 import { bashTool } from "./bash";
 import { editTool } from "./edit";
@@ -140,18 +140,22 @@ export async function runToolIn(
   }
 
   if (ctx.pep !== undefined) {
-    const request = dispatch(ctx.pep, {
+    const { evaluation, request } = evaluatePolicy(ctx.pep, {
       action: {
         id: `${tool.name}:${crypto.randomUUID()}`,
         capability: tool.name,
         params: paramsRecord(args),
       },
       mode: ctx.policyMode ?? "apply",
+      cwd: ctx.cwd,
     });
     if (request === null) {
+      const reason = evaluation.decision.reason;
       return {
         ok: false,
-        error: `tool "${tool.name}" was denied by policy`,
+        error: reason
+          ? `tool "${tool.name}" was denied by policy: ${reason}`
+          : `tool "${tool.name}" was denied by policy`,
       };
     }
   }

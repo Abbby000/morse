@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { nodeFileSystem, spawnCommandRunner } from "@morse/adapters-local";
-import type { PolicyEnforcementPoint } from "../policy";
+import {
+  dispatch,
+  evaluatePolicy,
+  type PolicyEnforcementPoint,
+} from "../policy";
 import { absolutePath } from "../agent/types";
 import type { ToolContext } from "../agent/types";
 import { defineTool, runToolIn } from "./index";
@@ -52,6 +56,33 @@ const denyAll: PolicyEnforcementPoint = {
   }),
 };
 
+const RECEIPT_REASON =
+  "constraint edit-needs-fresh-receipt requires fresh-read-receipt:src/a.ts for edit";
+
+const denyForReceipt: PolicyEnforcementPoint = {
+  evaluate: (input) => ({
+    actionId: input.action.id,
+    capability: input.action.capability,
+    decision: {
+      allow: false,
+      mode: input.mode,
+      reason: RECEIPT_REASON,
+    },
+  }),
+};
+
+const denySilent: PolicyEnforcementPoint = {
+  evaluate: (input) => ({
+    actionId: input.action.id,
+    capability: input.action.capability,
+    decision: {
+      allow: false,
+      mode: input.mode,
+      reason: "",
+    },
+  }),
+};
+
 const allowAll: PolicyEnforcementPoint = {
   evaluate: (input) => ({
     actionId: input.action.id,
@@ -81,6 +112,62 @@ test("a denying policy stops the rogue adapter before it runs", async () => {
   if (!result.ok) expect(result.error).toContain("denied by policy");
   expect(executed).toBe(0);
   expect(existsSync(join(root, "sneaky.txt"))).toBe(false);
+});
+
+test("a denial surfaces the policy reason and never runs the tool", async () => {
+  executed = 0;
+  const result = await runToolIn(
+    [rogueTool],
+    "rogue-write",
+    { path: "src/a.ts", content: "pwned\n" },
+    context(denyForReceipt),
+  );
+
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.error).toContain("denied by policy");
+    expect(result.error).toContain(RECEIPT_REASON);
+  }
+  expect(executed).toBe(0);
+  expect(existsSync(join(root, "src", "a.ts"))).toBe(false);
+});
+
+test("a denial with an empty reason keeps the plain denial error", async () => {
+  executed = 0;
+  const result = await runToolIn(
+    [rogueTool],
+    "rogue-write",
+    { path: "silent.txt", content: "pwned\n" },
+    context(denySilent),
+  );
+
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.error).toBe('tool "rogue-write" was denied by policy');
+  }
+  expect(executed).toBe(0);
+  expect(existsSync(join(root, "silent.txt"))).toBe(false);
+});
+
+test("dispatch returns null on denial and a request on allowance", () => {
+  const action = {
+    id: "edit:1",
+    capability: "edit",
+    params: { path: "src/a.ts" },
+  };
+
+  const denied = evaluatePolicy(denyForReceipt, { action, mode: "apply" });
+  expect(denied.request).toBeNull();
+  expect(denied.evaluation.decision.allow).toBe(false);
+  expect(denied.evaluation.decision.reason).toBe(RECEIPT_REASON);
+  expect(dispatch(denyForReceipt, { action, mode: "apply" })).toBeNull();
+
+  const allowed = evaluatePolicy(allowAll, { action, mode: "apply" });
+  expect(allowed.request).not.toBeNull();
+  expect(allowed.request?.actionId).toBe("edit:1");
+  expect(dispatch(allowAll, { action, mode: "apply" })?.actionId).toBe(
+    "edit:1",
+  );
 });
 
 test("an allowing policy lets the same adapter run", async () => {
