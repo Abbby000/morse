@@ -163,7 +163,8 @@ export function createAsyncToolScheduler(deps: {
         (a.priorityOverride ?? a.request.priority ?? 0),
     );
     for (let i = pendingDisjoint.length - 1; i >= 0; i--) {
-      const candidate = pendingDisjoint[i]!;
+      const candidate = pendingDisjoint[i];
+      if (candidate === undefined) continue;
       if (!overlapsRunningDisjoint(candidate)) {
         pendingDisjoint.splice(i, 1);
         void start(candidate.request.id);
@@ -279,8 +280,8 @@ export function createAsyncToolScheduler(deps: {
     const existing = byIdempotencyKey.get(request.idempotencyKey);
     if (existing !== undefined) return existing.handle;
 
-    let resolve!: (value: unknown) => void;
-    let reject!: (error: Error) => void;
+    let resolve!: (value: unknown) => void; // typed-ok: promise executor below assigns synchronously
+    let reject!: (error: Error) => void; // typed-ok: promise executor below assigns synchronously
     const resultPromise = new Promise<unknown>((res, rej) => {
       resolve = res;
       reject = rej;

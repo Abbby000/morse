@@ -132,4 +132,17 @@ describe("createSessionClient over attachSessionTransport", () => {
     await expect(pending).rejects.toThrow("session transport closed");
     transport.close();
   });
+
+  test("handshake after close rejects instead of hanging", async () => {
+    const { client, transport } = makeStack();
+    client.close();
+    await expect(
+      client.handshake({
+        protocolVersion: PROTOCOL_VERSION,
+        approve: "sync",
+        policyCeiling: "apply",
+      }),
+    ).rejects.toThrow("session transport closed");
+    transport.close();
+  });
 });

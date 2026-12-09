@@ -75,6 +75,7 @@ export function createSessionClient(peer: ByteStreamPeer): SessionClient {
   const client: SessionClient = {
     events,
     async handshake(profile) {
+      if (closed) throw new Error("session transport closed");
       const id = nextId++;
       const response = new Promise<SessionResponse>((resolve, reject) => {
         pending.set(id, { resolve, reject });
