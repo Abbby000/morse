@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { MorseError } from "@morse/core/errors";
+import { MorseError } from "@morse/protocol";
 import type {
   Credential,
   ModelInfo,

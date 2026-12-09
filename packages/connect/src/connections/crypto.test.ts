@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MorseError } from "@morse/core/errors";
+import { MorseError } from "@morse/protocol";
 import { decodeSealed, loadMasterKey, open, seal } from "./crypto";
 
 const ENV_NAME = "MORSE_TEST_CONNECT_KEY";

@@ -1,4 +1,5 @@
-import { MorseError, type ModelInfo, type TurnOutput } from "@morse/core";
+import { MorseError } from "@morse/protocol";
+import type { ModelInfo, TurnOutput } from "@morse/core";
 import { modelRefOf, toModelInfo } from "../domain";
 import { adapterFor } from "../protocols";
 import { createShadowRouter } from "./shadow";

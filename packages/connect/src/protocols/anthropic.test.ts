@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { MorseError } from "@morse/core/errors";
+import { MorseError } from "@morse/protocol";
 import type { HistoryItem, ToolSchema, TurnRequest } from "@morse/core";
 import type { DiscoveredModel } from "../domain";
 import { anthropicAdapter } from "./anthropic";
