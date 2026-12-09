@@ -4,6 +4,7 @@ import type {
   PolicyEvaluation,
   PolicyEvaluationInput,
 } from "../policy/types";
+import { targetPathsOf } from "./facts";
 import type { OntologyPack } from "./packs/core";
 
 /**
@@ -30,10 +31,13 @@ import type { OntologyPack } from "./packs/core";
  * Pass `requireAnnotation: false` to turn it off.
  *
  * Evaluation is bounded forward chaining. Facts start as the action
- * tokens plus the pack's capability strings. Each satisfied constraint
- * derives a `satisfied:<name>` fact that later constraints may require.
- * Rounds repeat until no new fact appears or `MAX_CONSTRAINT_ROUNDS`
- * rounds have run, whichever comes first.
+ * tokens plus the pack's capability strings plus any extra facts the
+ * caller supplies. Each satisfied constraint derives a
+ * `satisfied:<name>` fact that later constraints may require. Rounds
+ * repeat until no new fact appears or `MAX_CONSTRAINT_ROUNDS` rounds
+ * have run, whichever comes first. A `requires` value containing
+ * `{path}` is resolved against each target path extracted from the
+ * action params, and every resolved fact must be present.
  */
 
 export type PackConstraintKind = "deny-unless-annotated" | "requires";
@@ -85,8 +89,11 @@ export type ConstraintEvaluation = PolicyDecision & {
 
 export type EvaluateConstraintsOptions = {
   readonly constraints?: readonly PackConstraint[];
+  readonly facts?: Iterable<string>;
   readonly requireAnnotation?: boolean;
   readonly mode?: PolicyDecision["mode"];
+  /** Dispatch cwd. Template targets absolutize against it like facts do. */
+  readonly cwd?: string;
 };
 
 export const MAX_CONSTRAINT_ROUNDS = 8;
@@ -246,7 +253,53 @@ function appliesTo(constraint: PackConstraint, capability: string): boolean {
 type EvaluationContext = {
   readonly capability: string;
   readonly capabilities: readonly string[];
+  readonly targetPaths: readonly string[];
 };
+
+/**
+ * First missing concrete fact for a `{path}` template, or undefined when
+ * every resolved fact is present. With no target path the template itself
+ * is the missing fact, so the rule fails closed.
+ */
+function missingTemplateFact(
+  template: string,
+  facts: ReadonlySet<string>,
+  targetPaths: readonly string[],
+): string | undefined {
+  if (targetPaths.length === 0) return template;
+  for (const path of targetPaths) {
+    const concrete = template.split("{path}").join(path);
+    if (!facts.has(concrete)) return concrete;
+  }
+  return undefined;
+}
+
+function evaluateRequires(
+  constraint: PackConstraint,
+  facts: ReadonlySet<string>,
+  context: EvaluationContext,
+): { readonly satisfied: boolean; readonly missing: string } {
+  const needed = constraint.requires ?? constraint.annotation ?? ANNOTATED;
+  const template = constraint.requires;
+  if (template !== undefined && template.includes("{path}")) {
+    const firstMissing = missingTemplateFact(
+      template,
+      facts,
+      context.targetPaths,
+    );
+    return {
+      satisfied: firstMissing === undefined,
+      missing: firstMissing ?? template,
+    };
+  }
+  return {
+    satisfied:
+      facts.has(needed) ||
+      (needed === ANNOTATED &&
+        isAnnotated(context.capabilities, context.capability, facts)),
+    missing: needed,
+  };
+}
 
 function evaluateOne(
   constraint: PackConstraint,
@@ -282,12 +335,7 @@ function evaluateOne(
     );
     missing = needed ?? ANNOTATED;
   } else {
-    const needed = constraint.requires ?? constraint.annotation ?? ANNOTATED;
-    satisfied =
-      facts.has(needed) ||
-      (needed === ANNOTATED &&
-        isAnnotated(context.capabilities, context.capability, facts));
-    missing = needed;
+    ({ satisfied, missing } = evaluateRequires(constraint, facts, context));
   }
   if (satisfied) {
     return {
@@ -350,10 +398,12 @@ export function evaluateConstraints(
   const context: EvaluationContext = {
     capability: action.capability,
     capabilities,
+    targetPaths: targetPathsOf(action, options?.cwd),
   };
   const initialFacts = new Set<string>([
     ...actionTokens(action),
     ...capabilities,
+    ...(options?.facts ?? []),
   ]);
   const chained = chainTypedConstraints(typed, initialFacts, context);
   const outcomes: ConstraintOutcome[] = [...chained.outcomes];
@@ -410,15 +460,23 @@ function mergePacks(packs: readonly OntologyPack[]): ConstraintPack {
 export function constraintPep(
   base: PolicyEnforcementPoint,
   packs: readonly OntologyPack[],
-  options?: { readonly requireAnnotation?: boolean },
+  options?: {
+    readonly requireAnnotation?: boolean;
+    readonly factsForAction?: (
+      action: ExecutionAction,
+      input: PolicyEvaluationInput,
+    ) => Iterable<string>;
+  },
 ): PolicyEnforcementPoint {
   if (packs.length === 0) return base;
   const merged = mergePacks(packs);
   return {
     evaluate(input: PolicyEvaluationInput): PolicyEvaluation {
       const evaluation = evaluateConstraints(merged, input.action, {
+        facts: options?.factsForAction?.(input.action, input),
         requireAnnotation: options?.requireAnnotation,
         mode: input.mode,
+        cwd: input.cwd,
       });
       if (!evaluation.decision.allow) {
         return {

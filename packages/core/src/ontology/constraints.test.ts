@@ -229,6 +229,175 @@ describe("evaluateConstraints", () => {
       missing.outcomes.find((entry) => entry.name === "ready")?.status,
     ).toBe("violated");
   });
+
+  test("extra facts satisfy a requires rule that action tokens alone cannot", () => {
+    const pack = packWith(
+      ["fs.edit"],
+      [
+        {
+          name: "edit-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:src/a.ts",
+          policy: "deny",
+        },
+      ],
+    );
+    const act = action("fs.edit", { path: "src/a.ts" });
+    expect(evaluateConstraints(pack, act).decision.allow).toBe(false);
+    const result = evaluateConstraints(pack, act, {
+      facts: ["fresh-read-receipt:src/a.ts"],
+    });
+    expect(result.decision.allow).toBe(true);
+    expect(
+      result.outcomes.find((entry) => entry.name === "edit-needs-fresh-receipt")
+        ?.status,
+    ).toBe("satisfied");
+  });
+
+  test("a template rule is satisfied when the concrete fact for the target path is present", () => {
+    const pack = packWith(
+      ["fs.edit"],
+      [
+        {
+          name: "edit-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:{path}",
+          policy: "deny",
+        },
+      ],
+    );
+    const result = evaluateConstraints(
+      pack,
+      action("fs.edit", { path: "src/a.ts" }),
+      { facts: ["fresh-read-receipt:src/a.ts"] },
+    );
+    expect(result.decision.allow).toBe(true);
+    expect(
+      result.outcomes.find((entry) => entry.name === "edit-needs-fresh-receipt")
+        ?.status,
+    ).toBe("satisfied");
+  });
+
+  test("a template rule is violated when the concrete fact is absent and names it in the reason", () => {
+    const pack = packWith(
+      ["fs.edit"],
+      [
+        {
+          name: "edit-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:{path}",
+          policy: "deny",
+        },
+      ],
+    );
+    const result = evaluateConstraints(
+      pack,
+      action("fs.edit", { path: "src/a.ts" }),
+    );
+    expect(result.decision.allow).toBe(false);
+    const outcome = result.outcomes.find(
+      (entry) => entry.name === "edit-needs-fresh-receipt",
+    );
+    expect(outcome?.status).toBe("violated");
+    expect(outcome?.reason).toContain("fresh-read-receipt:src/a.ts");
+  });
+
+  test("a template rule over a files array is violated when only one concrete fact is present", () => {
+    const pack = packWith(
+      ["fs.write"],
+      [
+        {
+          name: "write-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:{path}",
+          policy: "deny",
+        },
+      ],
+    );
+    const result = evaluateConstraints(
+      pack,
+      action("fs.write", {
+        files: [{ path: "src/a.ts" }, "src/b.ts"],
+      }),
+      { facts: ["fresh-read-receipt:src/a.ts"] },
+    );
+    expect(result.decision.allow).toBe(false);
+    const outcome = result.outcomes.find(
+      (entry) => entry.name === "write-needs-fresh-receipt",
+    );
+    expect(outcome?.status).toBe("violated");
+    expect(outcome?.reason).toContain("fresh-read-receipt:src/b.ts");
+  });
+
+  test("a template rule with no extractable target path is violated", () => {
+    const pack = packWith(
+      ["fs.edit"],
+      [
+        {
+          name: "edit-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:{path}",
+          policy: "deny",
+        },
+      ],
+    );
+    const result = evaluateConstraints(pack, action("fs.edit", {}), {
+      facts: ["fresh-read-receipt:src/a.ts"],
+    });
+    expect(result.decision.allow).toBe(false);
+    const outcome = result.outcomes.find(
+      (entry) => entry.name === "edit-needs-fresh-receipt",
+    );
+    expect(outcome?.status).toBe("violated");
+    expect(outcome?.reason).toContain("fresh-read-receipt:{path}");
+  });
+
+  test("a template resolves paths through the same normalization as facts", () => {
+    const pack = packWith(
+      ["fs.edit"],
+      [
+        {
+          name: "edit-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:{path}",
+          policy: "deny",
+        },
+      ],
+    );
+    const result = evaluateConstraints(
+      pack,
+      action("fs.edit", { path: "./src\\a.ts" }),
+      { facts: ["fresh-read-receipt:src/a.ts"] },
+    );
+    expect(result.decision.allow).toBe(true);
+    expect(
+      result.outcomes.find((entry) => entry.name === "edit-needs-fresh-receipt")
+        ?.status,
+    ).toBe("satisfied");
+  });
+
+  test("a template absolutizes relative targets against the cwd option", () => {
+    const pack = packWith(
+      ["fs.edit"],
+      [
+        {
+          name: "edit-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:{path}",
+          policy: "deny",
+        },
+      ],
+    );
+    const result = evaluateConstraints(
+      pack,
+      action("fs.edit", { path: "src/a.ts" }),
+      {
+        facts: ["fresh-read-receipt:/work/repo/src/a.ts"],
+        cwd: "/work/repo",
+      },
+    );
+    expect(result.decision.allow).toBe(true);
+  });
 });
 
 describe("constraintPep", () => {
@@ -269,6 +438,38 @@ describe("constraintPep", () => {
     expect(
       pep.evaluate({ action: action(), mode: "apply" }).decision.allow,
     ).toBe(false);
+  });
+
+  test("factsForAction denies without the fact and allows when the callback supplies it", () => {
+    const pack = packWith(
+      ["fs.edit"],
+      [
+        {
+          name: "edit-needs-fresh-receipt",
+          kind: "requires",
+          requires: "fresh-read-receipt:{path}",
+          policy: "deny",
+        },
+      ],
+    );
+    const calls = { count: 0 };
+    const act = action("fs.edit", { path: "src/a.ts" });
+    const unfacted = constraintPep(allowingBase(calls), [pack], {
+      factsForAction: () => [],
+    });
+    const denied = unfacted.evaluate({ action: act, mode: "apply" });
+    expect(denied.decision.allow).toBe(false);
+    expect(calls.count).toBe(0);
+
+    const facted = constraintPep(allowingBase(calls), [pack], {
+      factsForAction: (candidate) => [
+        `fresh-read-receipt:${String(candidate.params["path"])}`,
+      ],
+    });
+    const allowed = facted.evaluate({ action: act, mode: "apply" });
+    expect(allowed.decision.allow).toBe(true);
+    expect(allowed.decision.reason).toBe("capability granted by base");
+    expect(calls.count).toBe(1);
   });
 
   test("with no packs the wrapper is the base PEP itself", () => {

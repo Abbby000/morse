@@ -4,6 +4,8 @@ import type { ExecutionAction, PolicyDecision } from "../protocols";
 export type PolicyEvaluationInput = {
   readonly action: ExecutionAction;
   readonly mode: PolicyDecision["mode"];
+  /** Tool dispatch working directory. Fact resolution absolutizes targets against it. */
+  readonly cwd?: string;
 };
 
 /** The outcome of the gate for one action; nothing dispatches on a bare action. */
