@@ -8,8 +8,7 @@ import {
   type FakeSurface,
 } from "./surface-harness";
 import { createKernelProcess } from "../packages/core/src/kernel/process";
-import { fileEntityId } from "../packages/core/src/ontology/ids";
-import { createWorldModel } from "../packages/core/src/ontology/world-model";
+import { createWorldModel, fileEntityId } from "@morse/ontology";
 import { createLocalBackend } from "../packages/core/src/protocols/local-backend";
 import { createSessionHandler } from "../packages/core/src/protocols/session-handler";
 import { createApprovalResponder } from "../packages/core/src/protocols/approval-responder";
@@ -606,7 +605,10 @@ describe("real surface conformance", () => {
       history: [],
     };
     const store = {
-      save: async () => ({ id: checkpoint.id, createdAt: checkpoint.createdAt }),
+      save: async () => ({
+        id: checkpoint.id,
+        createdAt: checkpoint.createdAt,
+      }),
       load: async (id?: string) => (id === "cp1" ? checkpoint : null),
     };
     const checkpointHandler = createSessionHandler({
@@ -677,9 +679,8 @@ describe("real surface conformance", () => {
 
     const listed = await client.dispatch("session.list", {});
     expect(listed.error).toBeUndefined();
-    const sessions = (
-      listed.result as { sessions: { sessionId: string }[] }
-    ).sessions;
+    const sessions = (listed.result as { sessions: { sessionId: string }[] })
+      .sessions;
     expect(sessions).toContainEqual(
       expect.objectContaining({ sessionId: "s1" }),
     );

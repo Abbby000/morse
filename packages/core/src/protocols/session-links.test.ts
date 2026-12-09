@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fileEntityId } from "../ontology/ids";
-import { createWorldModel } from "../ontology/world-model";
+import { createWorldModel, fileEntityId } from "@morse/ontology";
 import type { SessionEvent, SessionRequest, SessionResponse } from "./session";
 import {
   createSessionLinks,
@@ -73,9 +72,9 @@ describe("createSessionLinks", () => {
 
   test("tap and borrow require a target session", () => {
     const { links } = collect();
-    expect(() =>
-      links.grant({ mode: "borrow", parentSessionId: "p" }),
-    ).toThrow("borrow link requires a childSessionId");
+    expect(() => links.grant({ mode: "borrow", parentSessionId: "p" })).toThrow(
+      "borrow link requires a childSessionId",
+    );
   });
 
   test("revocation is immediate and retained on the record", () => {
@@ -90,10 +89,7 @@ describe("createSessionLinks", () => {
     expect(links.revoke(link.id)).toBe(false);
     expect(links.get(link.id)?.revokedAt).toBe("2026-12-09T00:00:00.000Z");
     expect(links.listFor("parent")).toEqual([]);
-    expect(events.map((e) => e.kind)).toEqual([
-      "link.created",
-      "link.revoked",
-    ]);
+    expect(events.map((e) => e.kind)).toEqual(["link.created", "link.revoked"]);
   });
 
   test("delegate lifecycle: grant, markDelegated once, presence changes emit", () => {

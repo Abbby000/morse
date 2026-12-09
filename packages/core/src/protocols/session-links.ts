@@ -14,14 +14,10 @@
 import {
   projectWorldModel,
   type ProjectionInput,
+  type WorldModel,
   type WorldProjection,
-} from "../ontology/projection";
-import type { WorldModel } from "../ontology/world-model";
-import type {
-  SessionEvent,
-  SessionProtocol,
-  SessionResponse,
-} from "./session";
+} from "@morse/ontology";
+import type { SessionEvent, SessionProtocol, SessionResponse } from "./session";
 
 export type SessionLinkMode = "tap" | "borrow" | "delegate";
 
@@ -37,10 +33,7 @@ export type SessionLink = {
 };
 
 export type SessionLinkEventKind =
-  | "link.created"
-  | "link.revoked"
-  | "link.delegated"
-  | "link.presence";
+  "link.created" | "link.revoked" | "link.delegated" | "link.presence";
 
 export type SessionLinkEvent = {
   readonly kind: SessionLinkEventKind;
@@ -228,9 +221,7 @@ export function queryBorrowedWorld(
   links: SessionLinks,
   linkId: string,
   deps: {
-    readonly worldFor: (
-      sessionId: string,
-    ) => WorldModel | undefined;
+    readonly worldFor: (sessionId: string) => WorldModel | undefined;
     readonly project?: (input: ProjectionInput) => WorldProjection;
     readonly budgetTokens: number;
     readonly goal?: string;
