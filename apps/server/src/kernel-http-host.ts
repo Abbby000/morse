@@ -9,7 +9,10 @@ import {
   type SessionEvent,
   type SessionResponse,
 } from "@morse/core/protocols";
-import { authorized, parseSinceSeq, SERVER_EVENT_VERSION } from "./http";
+import { authorized, parseSinceSeq } from "./http";
+
+// Matches the event-stream version the client HTTP transport expects.
+const SERVER_EVENT_VERSION = 1;
 
 /**
  * Kernel host deps plus loopback listen address and bearer token
