@@ -18,6 +18,8 @@ export type ApprovalResponder = {
   waitForApproval(input: PendingApprovalRequest): Promise<boolean>;
   /** Deliver a decision. Returns false when the id is unknown or settled. */
   respond(id: string, approved: boolean): boolean;
+  /** Drop a pending approval without settling it. Returns false when unknown. */
+  forget(id: string): boolean;
   /** True while an approval id is still awaiting a decision. */
   pending(id: string): boolean;
 };
@@ -45,6 +47,9 @@ export function createApprovalResponder(): ApprovalResponder {
       pending.delete(id);
       entry.resolve(approved);
       return true;
+    },
+    forget(id) {
+      return pending.delete(id);
     },
     pending(id) {
       return pending.has(id);
