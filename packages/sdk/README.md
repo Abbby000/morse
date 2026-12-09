@@ -87,6 +87,14 @@ Call `host.stop()` after the last session closes.
 `session.close()` closes one session.
 It does not stop the host.
 
+`localHost` starts its socket host lazily on first use in the same way.
+The socket server and the kernel host behind it stay owned by the starter handle.
+`LocalHost.start()` resolves that handle.
+`LocalHost.stop()` stops it.
+The handle closes the client endpoint, the socket server, and the kernel host in that order.
+A plain `EndpointFactory` cannot stop any of them.
+Call `stop()` after the last session closes.
+
 ## Public API
 
 - `createMorseAgent(options)` returns a `MorseAgent`.
@@ -109,19 +117,38 @@ It does not stop the host.
   The deps are `KernelHostDeps` from `@morse/core/kernel`.
   The factory lazily creates the kernel host and starts it on first use.
   Every later call returns the same embed endpoint.
-- `localHost(deps)` and `serverHost(deps)` return endpoint factories over the same kernel deps.
+- `localHost(deps)` returns a `LocalHost` factory over the same kernel deps plus a loopback listen address.
+  The deps carry `host` and `port` for the socket server.
+  They default to `127.0.0.1` and an ephemeral port.
+  The transport is TCP on loopback.
+  It is not a unix socket.
+  `replayFromSeq` passes through to the socket server.
+  Construction does not throw and does not listen.
+  The first factory call starts the socket host lazily through `startSocketHost` from `@morse/adapters-local`.
+  Every later call returns the same endpoint.
+  The old `socketPath` field is removed.
+  It never named a live listener.
+  Callers pass `host` and `port` instead.
+- `serverHost(deps)` keeps returning an endpoint factory over the same kernel deps.
   Construction does not throw.
   The first factory call builds the kernel host and asks it for the mapped transport.
-  The socket and http-sse transports do not exist in core yet.
+  The http-sse transport does not exist in core yet.
   The factory call therefore rejects with the core `UnsupportedTransportError`.
   The error names the core transport in its `transport` field and its message.
   Nothing catches or replaces that error.
-  `socketPath` on local deps and `baseUrl` plus `token` on server deps stay in the deps types.
+  `baseUrl` plus `token` on server deps stay in the deps types.
   They have no effect today.
   Do not read a value in them as a live connection.
-  The fields stay because the socket and http-sse slices will consume them.
+  The fields stay because the http-sse slice will consume them.
   Deleting and re-adding them would churn every caller twice.
   They are documented here as unwired so no caller mistakes them for a transport.
+- `LocalHost.start()` resolves the `SocketHostHandle` the factory lazily starts.
+  The handle carries `endpoint`, `hostname`, `port`, and `stop()`.
+- `LocalHost.stop()` stops that handle.
+  It is a no-op before the first start and safe to call twice.
+  A plain `EndpointFactory` has no stop.
+  The factory alone cannot stop the socket server or the kernel host.
+  The caller who creates a `LocalHost` owns `stop()` through the handle.
 - `createEndpoint(host, transport)` maps the SDK transport with `toCoreTransport` and returns the endpoint the host builds for it.
   The default transport is `"embed"`.
 - `toCoreTransport(transport)` maps an SDK `TransportKind` to a core transport name.
@@ -140,8 +167,6 @@ Kernel-side per-session close behind the handler tracking remains later core wor
 
 ## Gaps
 
-- Real socket transport behind `localHost` is a later slice.
-  Invoking its factory rejects today.
 - Real http-sse transport behind `serverHost` is a later slice.
   Invoking its factory rejects today.
 - Server host auth and storage wiring lands with the http-sse transport.
@@ -156,7 +181,7 @@ bun test packages/sdk
 ```
 
 `src/hosts.test.ts` drives the full SDK path against the real kernel host with a scripted `runTurn`.
-It covers factory reuse, the transport mapping, and the `UnsupportedTransportError` rejections for local and server.
+It covers factory reuse, the transport mapping, a real loopback socket run through `localHost`, and the `UnsupportedTransportError` rejection for server.
 `src/session.test.ts` covers sessions over a fake endpoint.
 
 No network or provider is needed.

@@ -11,6 +11,12 @@ export {
 export { spawnCommandRunner } from "./runner";
 export { createFileSessionStore } from "./session-store";
 export { createSocketServer } from "./socket-server";
+export {
+  startSocketHost,
+  type SocketHostDeps,
+  type SocketHostEndpoint,
+  type SocketHostHandle,
+} from "./socket-host";
 
 /** The local implementation of every environment adapter slot. */
 export const localAdapter = {

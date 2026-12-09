@@ -268,6 +268,9 @@ describe("host builders and host injection", () => {
         transports.push(transport);
         return fake;
       },
+      sessionProtocol() {
+        throw new Error("fake host has no session protocol");
+      },
       async stop() {},
     };
 

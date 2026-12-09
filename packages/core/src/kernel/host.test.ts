@@ -132,6 +132,58 @@ describe("kernel host", () => {
     }
   });
 
+  test("sessionProtocol is shared after start and throws when not started", async () => {
+    const { host } = makeHost();
+
+    expect(() => host.sessionProtocol()).toThrow("kernel host is not started");
+
+    await host.start();
+    const handler = host.sessionProtocol();
+    expect(host.sessionProtocol()).toBe(handler);
+
+    const created = await handler.dispatch(
+      req("session.create", { sessionId: "s1" }),
+    );
+    expect(created.error).toBeUndefined();
+
+    await host.stop();
+    expect(() => host.sessionProtocol()).toThrow("kernel host is not started");
+  });
+
+  test("endpointFor socket returns the injected endpoint once", async () => {
+    let builds = 0;
+    const injected = createKernelHost({
+      runTurn: async () => {},
+      createSocketEndpoint: () => {
+        builds += 1;
+        return {
+          info: {
+            transport: "socket",
+            protocolVersion: PROTOCOL_VERSION,
+          },
+          request: async (request) => ({
+            jsonrpc: "2.0",
+            id: request.id ?? null,
+            result: { via: "socket" },
+          }),
+          subscribe: () => () => undefined,
+        };
+      },
+    });
+
+    expect(builds).toBe(0);
+    const first = injected.endpointFor("socket");
+    const second = injected.endpointFor("socket");
+    expect(second).toBe(first);
+    expect(builds).toBe(1);
+    expect(first.info.transport).toBe("socket");
+
+    await injected.start();
+    const response = await first.request(req("session.list"));
+    expect(response.result).toEqual({ via: "socket" });
+    await injected.stop();
+  });
+
   test("createKernelHost requires a kernel or a runTurn", () => {
     expect(() => createKernelHost({})).toThrow(TypeError);
   });

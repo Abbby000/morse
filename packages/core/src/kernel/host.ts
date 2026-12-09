@@ -17,7 +17,7 @@ export type KernelHostTransport = "embed" | "socket" | "http-sse" | "ws";
 export type TransportKind = KernelHostTransport;
 
 export type KernelHostInfo = {
-  readonly transport: "embed";
+  readonly transport: KernelHostTransport;
   readonly protocolVersion: string;
 };
 
@@ -35,6 +35,12 @@ export interface KernelSessionEndpoint {
 export interface KernelHost {
   start(): Promise<KernelHostInfo>;
   endpointFor(transport: KernelHostTransport): KernelSessionEndpoint;
+  /**
+   * The shared session handler hosts attach to a transport server.
+   * Throws before `start()` resolves and after `stop()`, so a server
+   * cannot attach to a host that is not running.
+   */
+  sessionProtocol(): SessionProtocol;
   stop(): Promise<void>;
 }
 
@@ -64,6 +70,12 @@ export type KernelHostDeps = Omit<SessionHandlerDeps, "kernel"> & {
   readonly kernel?: KernelProcess;
   readonly runTurn?: RunTurn;
   readonly profile?: SessionProfile;
+  /**
+   * Builds the endpoint `endpointFor("socket")` returns. The composing
+   * host owns the server and listener behind that endpoint and its
+   * teardown. Absent means the socket transport stays unsupported.
+   */
+  readonly createSocketEndpoint?: () => KernelSessionEndpoint;
 };
 
 export function createKernelHost(deps: KernelHostDeps): KernelHost {
@@ -80,6 +92,7 @@ export function createKernelHost(deps: KernelHostDeps): KernelHost {
   const subscriptions = new Set<KernelHostUnsubscribe>();
   let built: { kernel: KernelProcess; handler: SessionProtocol } | undefined;
   let started = false;
+  let socketEndpoint: KernelSessionEndpoint | undefined;
 
   const ensureBuilt = (): {
     kernel: KernelProcess;
@@ -100,11 +113,13 @@ export function createKernelHost(deps: KernelHostDeps): KernelHost {
       kernel: _kernel,
       runTurn: _runTurn,
       profile: _profile,
+      createSocketEndpoint: _createSocketEndpoint,
       ...rest
     } = deps;
     void _kernel;
     void _runTurn;
     void _profile;
+    void _createSocketEndpoint;
     const handler = createSessionHandler({
       ...rest,
       kernel,
@@ -185,10 +200,15 @@ export function createKernelHost(deps: KernelHostDeps): KernelHost {
       return info;
     },
     endpointFor(transport) {
-      if (transport !== "embed") {
-        throw new UnsupportedTransportError(transport);
+      if (transport === "embed") return endpoint;
+      if (transport === "socket" && deps.createSocketEndpoint !== undefined) {
+        socketEndpoint ??= deps.createSocketEndpoint();
+        return socketEndpoint;
       }
-      return endpoint;
+      throw new UnsupportedTransportError(transport);
+    },
+    sessionProtocol() {
+      return requireStarted();
     },
     async stop() {
       if (!started) return;

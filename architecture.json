@@ -119,7 +119,7 @@
         "builtins": true,
         "self": true,
         "external": "listed",
-        "packages": ["@morse/core", "@morse/protocol"],
+        "packages": ["@morse/core", "@morse/protocol", "@morse/client"],
         "deepImportDenied": []
       },
       "deny": []
@@ -158,7 +158,12 @@
         "builtins": true,
         "self": false,
         "external": "listed",
-        "packages": ["@morse/core", "@morse/protocol", "@morse/client"],
+        "packages": [
+          "@morse/core",
+          "@morse/protocol",
+          "@morse/client",
+          "@morse/adapters-local"
+        ],
         "deepImportDenied": []
       },
       "deny": []

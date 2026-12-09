@@ -13,10 +13,10 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 | `@morse/cli`            | `apps/cli/src`                | relative, all packages                                                                                                        | @morse/core, @morse/connect, @morse/adapters-codex, @morse/adapters-local |
 | `@morse/server`         | `apps/server/src`             | relative, builtins, @morse/core, @morse/connect, @morse/adapters-codex, @morse/adapters-local, @morse/ontology                | none                                                                      |
 | `@morse/adapters-codex` | `packages/adapters/codex/src` | relative, builtins, @morse/core, @morse/protocol                                                                              | none                                                                      |
-| `@morse/adapters-local` | `packages/adapters/local/src` | relative, builtins, @morse/core, @morse/protocol                                                                              | none                                                                      |
+| `@morse/adapters-local` | `packages/adapters/local/src` | relative, builtins, @morse/core, @morse/protocol, @morse/client                                                               | none                                                                      |
 | `@morse/protocol`       | `packages/protocol/src`       | relative, builtins, zod                                                                                                       | none                                                                      |
 | `@morse/client`         | `packages/client/src`         | relative, builtins, @morse/protocol                                                                                           | none                                                                      |
-| `@morse/sdk`            | `packages/sdk/src`            | relative, builtins, @morse/core, @morse/protocol, @morse/client                                                               | none                                                                      |
+| `@morse/sdk`            | `packages/sdk/src`            | relative, builtins, @morse/core, @morse/protocol, @morse/client, @morse/adapters-local                                        | none                                                                      |
 
 ## Scripts
 

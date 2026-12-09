@@ -1,4 +1,9 @@
 import {
+  startSocketHost,
+  type SocketHostDeps,
+  type SocketHostHandle,
+} from "@morse/adapters-local";
+import {
   createKernelHost,
   UnsupportedTransportError,
   type KernelHost,
@@ -12,11 +17,24 @@ import type {
 import { toCoreTransport } from "./endpoint";
 
 export { UnsupportedTransportError };
-export type { KernelHostDeps };
+export type { KernelHostDeps, SocketHostHandle };
 
-export interface LocalHostDeps extends KernelHostDeps {
-  readonly socketPath?: string;
-}
+/**
+ * Kernel host deps plus the loopback listen address for the socket
+ * server. The address defaults to 127.0.0.1 on an ephemeral port.
+ */
+export type LocalHostDeps = SocketHostDeps;
+
+/**
+ * An endpoint factory that also owns the socket host lifecycle.
+ * `start()` resolves the handle the factory lazily starts on first use.
+ * `stop()` stops that handle and is a no-op before the first start.
+ * A plain `EndpointFactory` cannot stop the server or the kernel host.
+ */
+export type LocalHost = EndpointFactory & {
+  start(): Promise<SocketHostHandle>;
+  stop(): Promise<void>;
+};
 
 export interface ServerHostDeps extends KernelHostDeps {
   readonly baseUrl?: string;
@@ -25,7 +43,7 @@ export interface ServerHostDeps extends KernelHostDeps {
 
 function lazyEndpointFactory(
   deps: KernelHostDeps,
-  transport: TransportKind,
+  transport: Exclude<TransportKind, "local">,
 ): EndpointFactory {
   let endpoint: SessionEndpoint | undefined;
   let startPromise: Promise<unknown> | undefined;
@@ -47,10 +65,27 @@ export function embedHost(deps: KernelHostDeps): EndpointFactory {
   return lazyEndpointFactory(deps, "embed");
 }
 
-export function localHost(deps: LocalHostDeps): EndpointFactory {
-  const { socketPath: _socketPath, ...kernelDeps } = deps;
-  void _socketPath;
-  return lazyEndpointFactory(kernelDeps, "local");
+export function localHost(deps: LocalHostDeps): LocalHost {
+  let handlePromise: Promise<SocketHostHandle> | undefined;
+
+  const start = (): Promise<SocketHostHandle> => {
+    handlePromise ??= startSocketHost(deps);
+    return handlePromise;
+  };
+
+  const factory = async (): Promise<SessionEndpoint> => {
+    const handle = await start();
+    return handle.endpoint;
+  };
+
+  return Object.assign(factory, {
+    start,
+    async stop(): Promise<void> {
+      if (handlePromise === undefined) return;
+      const handle = await handlePromise.catch(() => undefined);
+      await handle?.stop();
+    },
+  });
 }
 
 export function serverHost(deps: ServerHostDeps): EndpointFactory {

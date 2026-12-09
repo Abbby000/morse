@@ -12,7 +12,13 @@ export {
   serverHost,
   UnsupportedTransportError,
 } from "./hosts";
-export type { KernelHostDeps, LocalHostDeps, ServerHostDeps } from "./hosts";
+export type {
+  KernelHostDeps,
+  LocalHost,
+  LocalHostDeps,
+  ServerHostDeps,
+  SocketHostHandle,
+} from "./hosts";
 export { toCoreTransport } from "./endpoint";
 export { openSession, SessionClosedError } from "./session";
 export type { MorseSession, OpenSessionOptions } from "./session";
