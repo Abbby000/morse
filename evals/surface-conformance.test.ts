@@ -23,7 +23,7 @@ import {
   PROTOCOL_VERSION,
   type SessionEvent,
   type SessionRequest,
-} from "../packages/core/src/protocols/session";
+} from "@morse/protocol";
 import {
   createSessionLinks,
   delegateToChild,
@@ -811,6 +811,33 @@ describe("real surface conformance", () => {
       kind: "approval_not_found",
     });
     await expect(asking).resolves.toBe(true);
+
+    client.close();
+    transport.close();
+  });
+
+  test("wire surface: incompatible handshake is refused, client stays usable", async () => {
+    const handler = makeRealHandler();
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(handler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    const rejected = await client.handshake({
+      protocolVersion: "99.0.0",
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    expect(rejected.error?.data).toMatchObject({
+      kind: "handshake_rejected",
+    });
+
+    const accepted = await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    expect(accepted.error).toBeUndefined();
+    expect(accepted.result).toMatchObject({ accepted: true });
 
     client.close();
     transport.close();
