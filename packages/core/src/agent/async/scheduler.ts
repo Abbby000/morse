@@ -5,7 +5,7 @@
  *
  * Scope of this seed: idempotent handles, concurrency classes (serial lane
  * is one-at-a-time; read-only and disjoint-write run immediately), timeout
- * and cancel via AbortSignal. Steering is not implemented yet.
+ * and cancel via AbortSignal, steer mailbox applied at safe points.
  */
 import {
   validateAsyncToolRequest,
@@ -92,17 +92,53 @@ export function createAsyncToolScheduler(deps: {
     });
   };
 
-  const settle = (entry: Entry): void => {
+  const settle = (id: string): void => {
+    const entry = byId.get(id);
+    if (entry === undefined) return;
     entry.settled = true;
     if (entry.timeout !== undefined) clearTimeout(entry.timeout);
   };
 
-  const fail = (entry: Entry, message: string): void => {
-    if (entry.settled) return;
-    settle(entry);
+  const fail = (id: string, message: string): void => {
+    const entry = byId.get(id);
+    if (entry === undefined || entry.settled) return;
+    settle(id);
     entry.handle.status = "failed";
     emit(entry, "tool.failed", { error: message });
     entry.reject(new Error(message));
+  };
+
+  const start = async (id: string): Promise<void> => {
+    const entry = byId.get(id);
+    if (entry === undefined) return;
+    entry.handle.status = "running";
+    emit(entry, "tool.started");
+    entry.timeout = setTimeout(() => {
+      entry.controller.abort();
+      fail(id, `async tool timed out after ${entry.request.timeoutMs}ms`);
+    }, entry.request.timeoutMs);
+    try {
+      const value = await deps.run(entry.request, {
+        signal: entry.controller.signal,
+        drainSteer: () => entry.steerBox.splice(0),
+      });
+      if (entry.settled) return;
+      settle(id);
+      entry.handle.status = "completed";
+      emit(entry, "tool.completed", { result: value });
+      entry.resolve(value);
+    } catch (error) {
+      if (entry.settled) return;
+      const message = error instanceof Error ? error.message : String(error);
+      if (entry.controller.signal.aborted) {
+        settle(id);
+        entry.handle.status = "cancelled";
+        emit(entry, "tool.cancelled");
+        entry.reject(new Error("async tool cancelled"));
+        return;
+      }
+      fail(id, message);
+    }
   };
 
   const pumpSerial = (): void => {
@@ -115,49 +151,21 @@ export function createAsyncToolScheduler(deps: {
     const next = serialQueue.shift();
     if (next === undefined) return;
     serialRunning = true;
-    void start(next).finally(() => {
+    void start(next.request.id).finally(() => {
       serialRunning = false;
       pumpSerial();
     });
   };
 
-  const start = async (entry: Entry): Promise<void> => {
-    entry.handle.status = "running";
-    emit(entry, "tool.started");
-    entry.timeout = setTimeout(() => {
-      entry.controller.abort();
-      fail(entry, `async tool timed out after ${entry.request.timeoutMs}ms`);
-    }, entry.request.timeoutMs);
-    try {
-      const value = await deps.run(entry.request, {
-        signal: entry.controller.signal,
-        drainSteer: () => entry.steerBox.splice(0),
-      });
-      if (entry.settled) return;
-      settle(entry);
-      entry.handle.status = "completed";
-      emit(entry, "tool.completed", { result: value });
-      entry.resolve(value);
-    } catch (error) {
-      if (entry.settled) return;
-      const message = error instanceof Error ? error.message : String(error);
-      if (entry.controller.signal.aborted) {
-        settle(entry);
-        entry.handle.status = "cancelled";
-        emit(entry, "tool.cancelled");
-        entry.reject(new Error("async tool cancelled"));
-        return;
-      }
-      fail(entry, message);
-    }
-  };
-
   function steerEntry(
-    entry: Entry,
+    id: string,
     message: string,
     opts?: { priority?: number },
   ): boolean {
-    if (entry.settled || message.trim() === "") return false;
+    const entry = byId.get(id);
+    if (entry === undefined || entry.settled || message.trim() === "") {
+      return false;
+    }
     entry.steerBox.push(message);
     if (entry.handle.status === "queued" && opts?.priority !== undefined) {
       entry.priorityOverride = opts.priority;
@@ -170,6 +178,27 @@ export function createAsyncToolScheduler(deps: {
     });
     return true;
   }
+
+  const markCancelled = (id: string): void => {
+    const entry = byId.get(id);
+    if (entry === undefined) return;
+    entry.controller.abort();
+    settle(id);
+    entry.handle.status = "cancelled";
+    emit(entry, "tool.cancelled");
+    entry.reject(new Error("async tool cancelled"));
+  };
+
+  const cancel = (id: string): boolean => {
+    const entry = byId.get(id);
+    if (entry === undefined || entry.settled) return false;
+    if (entry.handle.status === "queued") {
+      const index = serialQueue.indexOf(entry);
+      if (index >= 0) serialQueue.splice(index, 1);
+    }
+    markCancelled(id);
+    return true;
+  };
 
   const submit = (request: AsyncToolRequest): AsyncToolHandle => {
     const existing = byIdempotencyKey.get(request.idempotencyKey);
@@ -188,8 +217,8 @@ export function createAsyncToolScheduler(deps: {
       id: request.id,
       idempotencyKey: request.idempotencyKey,
       status: "queued",
-      steer: () => false,
-      cancel: () => false,
+      steer: (message, opts) => steerEntry(request.id, message, opts),
+      cancel: () => cancel(request.id),
     };
     const entry: Entry = {
       request,
@@ -201,15 +230,13 @@ export function createAsyncToolScheduler(deps: {
       steerBox: [],
       settled: false,
     };
-    handle.steer = (message, opts) => steerEntry(entry, message, opts);
-    handle.cancel = () => cancel(request.id);
     byId.set(request.id, entry);
     byIdempotencyKey.set(request.idempotencyKey, entry);
     emit(entry, "tool.queued");
 
     const validation = validateAsyncToolRequest(request);
     if (!validation.ok) {
-      fail(entry, validation.message);
+      fail(request.id, validation.message);
       return handle;
     }
 
@@ -217,7 +244,7 @@ export function createAsyncToolScheduler(deps: {
       serialQueue.push(entry);
       pumpSerial();
     } else {
-      void start(entry);
+      void start(request.id);
     }
     return handle;
   };
@@ -230,33 +257,11 @@ export function createAsyncToolScheduler(deps: {
     return entry.promise;
   };
 
-  const markCancelled = (entry: Entry): void => {
-    entry.controller.abort();
-    settle(entry);
-    entry.handle.status = "cancelled";
-    emit(entry, "tool.cancelled");
-    entry.reject(new Error("async tool cancelled"));
-  };
-
-  const cancel = (id: string): boolean => {
-    const entry = byId.get(id);
-    if (entry === undefined || entry.settled) return false;
-    if (entry.handle.status === "queued") {
-      const index = serialQueue.indexOf(entry);
-      if (index >= 0) serialQueue.splice(index, 1);
-    }
-    markCancelled(entry);
-    return true;
-  };
-
   const steer = (
     id: string,
     message: string,
     opts?: { priority?: number },
-  ): boolean => {
-    const entry = byId.get(id);
-    return entry === undefined ? false : steerEntry(entry, message, opts);
-  };
+  ): boolean => steerEntry(id, message, opts);
 
   return { submit, result, cancel, steer };
 }
