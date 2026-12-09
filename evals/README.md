@@ -44,5 +44,5 @@ bun run eval:smoke
 bun run check
 ```
 
-The smoke run needs a model backend.
-Say so in your report when credentials block it.
+The smoke run uses the scripted provider.
+It needs no model backend, network, or credentials.

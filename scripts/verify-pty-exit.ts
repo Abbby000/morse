@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 type CheckStatus = "PASS" | "FAIL" | "SKIP";
 
 type Check = {
@@ -204,6 +206,201 @@ async function eofTrial(): Promise<void> {
   }
 }
 
+function ptyTuiChildScript(shellEntry: string): string {
+  return `
+(async () => {
+  const view = { backend: "codex", activeModelRef: null, activeModelLabel: null, activeKeyId: null, effort: null, keys: [], models: [] };
+  const connect = {
+    view: async () => view, providers: () => [], resolveProvider: () => undefined,
+    agentSelection: () => ({ backend: "codex", modelRef: null, keyId: null, effort: null, updatedAt: 1 }),
+    addKey: async () => view, loginChatGpt: async () => view, removeKey: async () => view,
+    selectKey: async () => view, refresh: async () => view, use: async () => view,
+    useCodex: async () => view, useCodexModel: async () => view, setEffort: async () => view,
+    remoteDeps: () => undefined,
+    exportCredentialRef: async () => ({ kind: "connect-key-ref", providerId: "x", keyId: "k", label: "l", fingerprint: "f", createdAt: 1 }),
+    importCredentialRef: async () => view,
+  };
+  const session = { run: async () => undefined, reset: () => undefined, resume: () => undefined, respondApproval: () => undefined, onApprovalRequest: () => () => undefined, close: () => undefined };
+  const shell = await import(${JSON.stringify(shellEntry)});
+  process.stdout.write("PTYMAIN\\n");
+  const done = shell.startInkTui({ model: "luna", cwd: process.cwd(), session, connect });
+  const iv = setInterval(() => { process.stdout.write("DURINGPTY raw=" + String(process.stdin.isRaw) + "\\n"); }, 250);
+  await done;
+  clearInterval(iv);
+  await new Promise((resolve) => process.stdout.write("AFTEREXIT raw=" + String(process.stdin.isRaw) + "\\n", resolve));
+  await new Promise((resolve) => setTimeout(resolve, 800));
+})().catch((e) => { process.stdout.write("CHILDERR " + String((e && e.stack) || e).slice(0, 400) + "\\n"); process.exit(3); });
+`;
+}
+
+type PtyAssessment = {
+  readonly duringRaw: boolean;
+  readonly afterRaw: boolean;
+  readonly altRestored: boolean;
+  readonly mainRepainted: boolean;
+  readonly altSequences: boolean;
+  readonly cursorLast: string;
+  readonly cursorShown: boolean;
+  readonly passed: boolean;
+};
+
+function lastCursorShow(stream: string): { last: string; lastShowAt: number } {
+  let last = "";
+  let lastShowAt = -1;
+  for (const match of stream.matchAll(/\u001b\[\?25([hl])/g)) {
+    last = match[1] ?? "";
+    if (last === "h") lastShowAt = match.index;
+  }
+  return { last, lastShowAt };
+}
+
+function assessPtyStream(
+  stream: string,
+  exited: boolean,
+  code: number | null,
+): PtyAssessment {
+  const duringRaw = stream.includes("DURINGPTY raw=true");
+  const afterRaw =
+    stream.includes("AFTEREXIT raw=false") &&
+    stream.indexOf("AFTEREXIT") > stream.indexOf("DURINGPTY");
+  const firstMain = stream.indexOf("PTYMAIN");
+  const lastMain = stream.lastIndexOf("PTYMAIN");
+  const firstAlt = stream.indexOf("luna");
+  const lastAlt = stream.lastIndexOf("luna");
+  const mainRepainted =
+    firstMain !== -1 &&
+    lastAlt !== -1 &&
+    lastMain > lastAlt &&
+    firstMain < firstAlt;
+  const enterAlt = stream.indexOf("\u001b[?1049h");
+  const leaveAlt = stream.indexOf("\u001b[?1049l");
+  const altSequences = enterAlt !== -1 && leaveAlt > enterAlt;
+  const altRestored =
+    process.platform === "win32" ? mainRepainted : altSequences;
+  const cursor = lastCursorShow(stream);
+  const cursorShown =
+    cursor.last === "h" &&
+    (process.platform === "win32" ? cursor.lastShowAt > lastAlt : true);
+  const passed =
+    duringRaw && afterRaw && exited && code === 0 && altRestored && cursorShown;
+  return {
+    duringRaw,
+    afterRaw,
+    altRestored,
+    mainRepainted,
+    altSequences,
+    cursorLast: cursor.last,
+    cursorShown,
+    passed,
+  };
+}
+
+function waitForStreamText(
+  read: () => string,
+  needle: string,
+  ms: number,
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const deadline = Date.now() + ms;
+    const poll = (): void => {
+      if (read().includes(needle)) {
+        resolve(true);
+        return;
+      }
+      if (Date.now() >= deadline) {
+        resolve(false);
+        return;
+      }
+      setTimeout(poll, 25);
+    };
+    poll();
+  });
+}
+
+async function ptyRestorationTrial(): Promise<void> {
+  const name = "real PTY TUI restoration on double Ctrl+C (Bun.spawn terminal)";
+  const cliDir = fileURLToPath(new URL("../apps/cli/", import.meta.url));
+  const shellEntry = new URL(
+    "../apps/cli/src/tui/shell/index.ts",
+    import.meta.url,
+  ).href;
+  let stream = "";
+  const decoder = new TextDecoder();
+  let proc: ReturnType<typeof Bun.spawn>;
+  try {
+    proc = Bun.spawn([process.execPath, "-e", ptyTuiChildScript(shellEntry)], {
+      cwd: cliDir,
+      terminal: {
+        cols: 80,
+        rows: 24,
+        data: (_terminal, data) => {
+          stream += decoder.decode(data, { stream: true });
+        },
+      },
+    });
+  } catch (error) {
+    record(
+      name,
+      "FAIL",
+      `Bun.spawn terminal failed: ${String(error).split("\n")[0] ?? ""}`,
+    );
+    return;
+  }
+  const terminal = proc.terminal;
+  if (terminal === undefined) {
+    record(
+      name,
+      "FAIL",
+      "Bun.spawn returned no terminal for the terminal option",
+    );
+    try {
+      proc.kill();
+    } catch {
+      return;
+    }
+    await Promise.race([proc.exited, Bun.sleep(2000)]);
+    return;
+  }
+  const waitForStream = (needle: string, ms: number): Promise<boolean> =>
+    waitForStreamText(() => stream, needle, ms);
+  try {
+    if (!(await waitForStream("DURINGPTY", 15000))) {
+      const tail = stream.replace(/\s+/g, " ").slice(-200);
+      record(name, "FAIL", `TUI never painted on the PTY; tail=${tail}`);
+      return;
+    }
+    terminal.write("\u0003");
+    await Bun.sleep(250);
+    terminal.write("\u0003");
+    await waitForStream("AFTEREXIT", 5000);
+    const result = await exitedWithin(proc, 10000);
+    await Bun.sleep(300);
+    const a = assessPtyStream(stream, result.exited, result.code);
+    record(
+      name,
+      a.passed ? "PASS" : "FAIL",
+      `Bun PTY 80x24 real TUI: duringRaw=${a.duringRaw} exited=${result.exited} code=${result.code} afterRawOff=${a.afterRaw} altRestored=${a.altRestored} mainRepaint=${a.mainRepainted} altSeq=${a.altSequences} cursorLast=${a.cursorLast === "" ? "none" : a.cursorLast} cursorShown=${a.cursorShown}`,
+    );
+  } catch (error) {
+    record(name, "FAIL", String(error).split("\n")[0] ?? "");
+  } finally {
+    if (proc.exitCode === null && proc.signalCode === null) {
+      try {
+        proc.kill();
+      } catch {
+        terminal.close();
+        return;
+      }
+      await Promise.race([proc.exited, Bun.sleep(2000)]);
+    }
+    try {
+      terminal.close();
+    } catch {
+      return;
+    }
+  }
+}
+
 const before = stdioFlags();
 
 await killTrial("default kill() terminates loop child");
@@ -220,11 +417,7 @@ record(
   `before=${JSON.stringify(before)} after=${JSON.stringify(after)}`,
 );
 
-record(
-  "real PTY raw mode, alternate screen, and Ctrl+C/Ctrl+D keypress restoration",
-  "SKIP",
-  "children here use pipes, not a PTY, so no terminal mode exists for this probe to restore or observe",
-);
+await ptyRestorationTrial();
 
 const failed = checks.filter((check) => check.status === "FAIL").length;
 const skipped = checks.filter((check) => check.status === "SKIP").length;

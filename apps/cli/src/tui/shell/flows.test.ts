@@ -237,6 +237,27 @@ test("a submit while a run is active is ignored", async () => {
   }
 });
 
+test("a queued type-ahead prompt starts the next run after the first finishes", async () => {
+  const driver = await driveTui({}, { gate: true });
+  try {
+    await submit(driver, "first prompt");
+    await driver.waitForFrame("morsing");
+    await submit(driver, "second prompt");
+    expect(driver.runs()).toEqual(["first prompt"]);
+    driver.releaseRun();
+    const deadline = Date.now() + 2000;
+    while (driver.runs().length < 2 && Date.now() < deadline) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+    }
+    expect(driver.runs()).toEqual(["first prompt", "second prompt"]);
+    await driver.waitForFrame("morsing");
+    expect(driver.runs()).toEqual(["first prompt", "second prompt"]);
+    driver.releaseRun();
+  } finally {
+    await driver.stop();
+  }
+});
+
 test("an aborted run settles as cancelled once when the agent ignores the signal", async () => {
   const driver = await driveTui({}, { gate: true });
   try {

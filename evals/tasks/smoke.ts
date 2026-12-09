@@ -53,4 +53,57 @@ export const smokeTasks: readonly EvalTask[] = [
     ],
     check: (result) => result.verification === "refuted",
   },
+  {
+    id: "write-and-verify",
+    prompt:
+      "create report.txt containing eval-write-ok, then read report.txt back",
+    script: [
+      {
+        calls: [
+          {
+            id: "w1",
+            name: "write",
+            args: {
+              files: [{ path: "report.txt", content: "eval-write-ok\n" }],
+            },
+          },
+        ],
+      },
+      { calls: [{ id: "w2", name: "read", args: { path: "report.txt" } }] },
+      { text: "done" },
+    ],
+    acceptance: [
+      {
+        id: "write-report",
+        type: "file_write",
+        subject: "report.txt",
+        tool: "read",
+      },
+    ],
+    check: (result) =>
+      result.verification === "verified" &&
+      result.verificationLedger?.mutations["report.txt"] !== undefined,
+  },
+  {
+    id: "shell-echo",
+    prompt: "run echo eval-shell-ok",
+    script: [
+      {
+        calls: [
+          { id: "s1", name: "bash", args: { command: "echo eval-shell-ok" } },
+        ],
+      },
+      { text: "eval-shell-ok" },
+    ],
+    acceptance: [
+      {
+        id: "shell-echo-run",
+        type: "command",
+        subject: "echo eval-shell-ok",
+        tool: "bash",
+      },
+    ],
+    check: (result) =>
+      result.verification === "verified" && result.text === "eval-shell-ok",
+  },
 ];

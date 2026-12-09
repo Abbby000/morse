@@ -38,18 +38,19 @@ Read the subfolder README before you edit files in that subfolder.
 Skills hold the deep rules for each area.
 Load the skill that matches your task.
 
-| Skill                  | Use when you touch                                                         |
-| ---------------------- | -------------------------------------------------------------------------- |
-| `morse-repo-map`       | You are new to the repo. Any task that crosses packages.                   |
-| `morse-core-agent`     | Agent loop, tools, context, compaction, approvals, checkpoints.            |
-| `morse-core-framework` | Ports, protocols, policy, kernel, ontology, capabilities, sandbox, verify. |
-| `morse-cli`            | Args, TUI state, slash commands, classic renderer, hot reload.             |
-| `morse-server`         | Routes, sessions, auth, SSE streams, checkpoints over HTTP.                |
-| `morse-connect`        | Remote providers, connection store, credentials, model catalog.            |
-| `morse-ui`             | Themes, glyphs, markdown parsing, bars, tool presentation data.            |
-| `morse-adapters`       | Codex wire format, Codex auth, local filesystem, shell runner.             |
-| `verification`         | You need the smallest proof for a change.                                  |
-| `dirty-worktree`       | The tree has edits you did not make.                                       |
+| Skill                  | Use when you touch                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `morse-repo-map`       | You are new to the repo. Any task that crosses packages.                             |
+| `morse-core-agent`     | Agent loop, tools, context, compaction, approvals, checkpoints.                      |
+| `morse-core-framework` | Ports, protocols, policy, kernel, ontology, capabilities, sandbox, verify.           |
+| `morse-cli`            | Args, TUI state, slash commands, classic renderer, hot reload.                       |
+| `morse-server`         | Routes, sessions, auth, SSE streams, checkpoints over HTTP.                          |
+| `morse-release`        | Version numbering, coordinated train, silent in-flight patches, tagging, publishing. |
+| `morse-connect`        | Remote providers, connection store, credentials, model catalog.                      |
+| `morse-ui`             | Themes, glyphs, markdown parsing, bars, tool presentation data.                      |
+| `morse-adapters`       | Codex wire format, Codex auth, local filesystem, shell runner.                       |
+| `verification`         | You need the smallest proof for a change.                                            |
+| `dirty-worktree`       | The tree has edits you did not make.                                                 |
 
 ## Static gates
 

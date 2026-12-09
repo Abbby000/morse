@@ -61,6 +61,27 @@ test("json format emits one object with the final text and usage", () => {
   });
 });
 
+test("json format includes the verification verdict when present", () => {
+  const { emitter, stdout } = captured("json");
+  for (const event of events) emitter.handle(event);
+  emitter.finish("end_turn", "verified");
+  expect(JSON.parse(stdout())).toEqual({
+    text: "Hello",
+    stopReason: "end_turn",
+    numTurns: 0,
+    verification: "verified",
+  });
+});
+
+test("plain format reports the verification verdict on stderr only", () => {
+  const { emitter, stdout, stderr } = captured("plain");
+  for (const event of events) emitter.handle(event);
+  emitter.finish("end_turn", "refuted");
+  expect(stdout()).toBe("Hello\n");
+  expect(stderr()).toContain("verification: refuted");
+  expect(stdout()).not.toContain("verification");
+});
+
 test("json format emits an error object on failure", () => {
   const { emitter, stdout } = captured("json");
   emitter.fail("boom");

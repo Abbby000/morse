@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Agent, HistoryItem } from "@morse/core";
+import { createOutputStore, type Agent, type HistoryItem } from "@morse/core";
 import { createCoreRuntime } from "@morse/core/runtime";
 import { createAgentDeps, createReloadableAgent } from "./agents";
 
@@ -100,6 +100,29 @@ test("deps accept host-provided tools", () => {
   );
 
   expect(deps.tools.map((tool) => tool.name)).toContain("record_decision");
+});
+
+test("deps carry a working output store by default", () => {
+  const runtime = createCoreRuntime();
+  const deps = createAgentDeps({ approve: async () => false }, runtime);
+
+  if (deps.outputStore === undefined)
+    throw new Error("deps carry no output store");
+  const ref = deps.outputStore.put("full tool output");
+  expect(deps.outputStore.expand(ref)).toBe("full tool output");
+});
+
+test("a host output store is shared across deps rebuilds", () => {
+  const runtime = createCoreRuntime();
+  const store = createOutputStore();
+  const options = { approve: async () => false, outputStore: store };
+  const before = createAgentDeps(options, runtime);
+  const after = createAgentDeps(options, runtime);
+
+  expect(before.outputStore).toBe(store);
+  expect(after.outputStore).toBe(store);
+  const ref = before.outputStore?.put("capped before a reload");
+  expect(after.outputStore?.expand(ref ?? "")).toBe("capped before a reload");
 });
 
 test("deps carry a policy gate and a world model by default", () => {

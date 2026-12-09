@@ -56,8 +56,10 @@ criteria for the whole framework.
 
 Part 1 is mid-flight (typed errors landed; plan validation and the
 rogue-adapter gate are the other agent's current work). Part 2 has the
-protocol, launcher, kernel process, and socket landed; the thin client
-and budget enforcement still need landing. Part 3 has the world model
+protocol types, launcher, kernel process, and socket modules written;
+the terminal host wires the handler, kernel process, and client over
+an in-memory transport. Budget enforcement still needs landing, as
+does the launcher process split over a local socket. Part 3 has the world model
 and the start of the ontology packs. Part 4 has the stack, test-integrity,
 decision-pointer, manifest-sync, canary, license, and injection checks
 written and passing locally.

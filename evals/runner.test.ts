@@ -80,16 +80,30 @@ test("runEvals with repeat=3 reports per-task counts and duration spread", async
   const [pass, flaky, fail] = suite.summaries ?? [];
   expect(pass?.totalRuns).toBe(3);
   expect(pass?.passCount).toBe(3);
-  expect(pass?.repetitions.map((item) => item.pass)).toEqual([true, true, true]);
-  expect(pass?.repetitions.map((item) => item.durationMs)).toEqual([10, 20, 30]);
+  expect(pass?.repetitions.map((item) => item.pass)).toEqual([
+    true,
+    true,
+    true,
+  ]);
+  expect(pass?.repetitions.map((item) => item.durationMs)).toEqual([
+    10, 20, 30,
+  ]);
   expect(pass?.durationMeanMs).toBe(20);
   expect(pass?.durationStddevMs).toBeCloseTo(Math.sqrt(200 / 3), 10);
   expect(flaky?.passCount).toBe(2);
-  expect(flaky?.repetitions.map((item) => item.pass)).toEqual([true, false, true]);
+  expect(flaky?.repetitions.map((item) => item.pass)).toEqual([
+    true,
+    false,
+    true,
+  ]);
   expect(flaky?.durationMeanMs).toBe(10);
   expect(flaky?.durationStddevMs).toBe(0);
   expect(fail?.passCount).toBe(0);
-  expect(fail?.repetitions.map((item) => item.pass)).toEqual([false, false, false]);
+  expect(fail?.repetitions.map((item) => item.pass)).toEqual([
+    false,
+    false,
+    false,
+  ]);
   expect(fail?.durationMeanMs).toBe(5);
   expect(fail?.durationStddevMs).toBe(0);
   expect(formatReport(suite)).toContain("variance  flaky  pass 2/3");
@@ -144,11 +158,13 @@ test("parseRepeat parses --repeat and rejects bad values", () => {
   expect(() => parseRepeat(["--repeat", "1.5"])).toThrow("--repeat needs");
 });
 
-test("smoke set has four deterministic tasks", () => {
+test("smoke set has six deterministic tasks", () => {
   expect(smokeTasks.map((item) => item.id)).toEqual([
     "plain-answer",
     "read-evidence",
     "code-workspace-read",
     "failed-read-is-refuted",
+    "write-and-verify",
+    "shell-echo",
   ]);
 });

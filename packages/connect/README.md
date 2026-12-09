@@ -53,5 +53,5 @@ bun run boundaries
 bun run check
 ```
 
-`bun run verify-connect` needs live provider access for some checks.
-Say so in your report when you skip it.
+`bun run verify-connect` runs against a local fake provider server.
+It needs no live provider access.

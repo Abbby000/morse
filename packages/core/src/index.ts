@@ -93,6 +93,7 @@ export {
   type ResolvedClaim,
   type VerificationLedger,
 } from "./verify";
+export { negotiate, type SessionProfile } from "./protocols";
 export { splitSegments } from "./agent/approval";
 export { resolveInside, type PathResolution } from "./tools/paths";
 export { MorseError, type ErrorKind } from "./agent/errors";
@@ -102,7 +103,13 @@ export {
   startCoreRuntimeReload,
   type CoreRuntime,
 } from "./agent/runtime";
-export { defineTool, type ToolDefinition, type ToolEntry } from "./tools/index";
+export {
+  createOutputStore,
+  defineTool,
+  type OutputStore,
+  type ToolDefinition,
+  type ToolEntry,
+} from "./tools/index";
 export {
   contextBudget,
   pickDefault,

@@ -204,8 +204,9 @@ async function streamTurn(input: RoutedTurnRequest): Promise<TurnOutput> {
       }
       const rawCalls = delta["tool_calls"];
       if (!Array.isArray(rawCalls)) continue;
-      for (const [index, raw] of rawCalls.entries()) {
+      for (const [position, raw] of rawCalls.entries()) {
         if (!isRecord(raw)) continue;
+        const index = numberOr(raw, "index", position);
         const previous = calls.get(index);
         const fn = isRecord(raw["function"]) ? raw["function"] : {};
         calls.set(index, {

@@ -106,6 +106,7 @@ function ensureColumns(sqlite: ConnectDatabase): void {
     const rows = sqlite
       .query<{ name: string }, []>(`PRAGMA table_info(${table})`)
       .all();
+    if (rows.length === 0) continue;
     const existing = new Set(rows.map((row) => row.name));
     for (const [name, definition] of Object.entries(columns)) {
       if (!existing.has(name)) {
@@ -122,8 +123,9 @@ export class ConnectStore {
   constructor(dataDir: string) {
     mkdirSync(dataDir, { recursive: true });
     this.sqlite = new ConnectDatabase(join(dataDir, "connect.sqlite"));
-    this.sqlite.run(MIGRATIONS);
+    // Legacy tables may lack columns that MIGRATIONS indexes reference.
     ensureColumns(this.sqlite);
+    this.sqlite.run(MIGRATIONS);
     this.db = drizzle(this.sqlite, { schema });
   }
 

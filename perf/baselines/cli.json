@@ -1,15 +1,15 @@
 {
   "turns": 200,
-  "firstFrameMs": 1.9728,
-  "renderRate": 3064.0258848906756,
-  "clientIdleBytes": 18878464,
-  "clientPeakBytes": 20893696,
-  "kernelGrowthBytes": 2015232,
+  "firstFrameMs": 7.7766,
+  "renderRate": 8043.143421311917,
+  "clientIdleBytes": 18632704,
+  "clientPeakBytes": 19927040,
+  "kernelGrowthBytes": 1294336,
   "source": "evals/surface-harness fake surface (resolved \"cli\", requested \"cli\"); renderRate=measured dispatched turns/sec; firstFrameMs=measured first-turn ms (handshake+dispatch+events)",
-  "recordedAt": "2026-12-09T11:56:29.130Z",
+  "recordedAt": "2026-12-09T12:33:35.551Z",
   "platform": "win32",
   "surface": "cli",
-  "totalMs": 65.2736,
+  "totalMs": 24.8659,
   "eventsReceived": 400,
   "okTurns": 200
 }

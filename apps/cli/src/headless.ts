@@ -1,4 +1,4 @@
-import type { AgentEvent, Usage } from "@morse/core";
+import type { AgentEvent, Usage, VerificationStatus } from "@morse/core";
 
 export type OutputFormat = "plain" | "json";
 
@@ -9,7 +9,7 @@ export type HeadlessSink = {
 
 export type HeadlessEmitter = {
   handle: (event: AgentEvent) => void;
-  finish: (stopReason: string) => void;
+  finish: (stopReason: string, verification?: VerificationStatus) => void;
   fail: (message: string) => void;
 };
 
@@ -57,8 +57,14 @@ export function createHeadlessEmitter(
     }
   };
 
-  const finish = (stopReason: string): void => {
+  const finish = (
+    stopReason: string,
+    verification?: VerificationStatus,
+  ): void => {
     if (format === "plain") {
+      if (verification !== undefined) {
+        sink.stderr(`verification: ${verification}\n`);
+      }
       sink.stdout("\n");
       return;
     }
@@ -68,6 +74,7 @@ export function createHeadlessEmitter(
       numTurns: turns,
     };
     if (usage !== undefined) result["usage"] = usage;
+    if (verification !== undefined) result["verification"] = verification;
     sink.stdout(`${JSON.stringify(result, null, 2)}\n`);
   };
 

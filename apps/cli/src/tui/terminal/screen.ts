@@ -19,6 +19,7 @@ export function createScreen(columns = 80, rows = 24): Screen {
   let cells: string[][] = empty(columns, rows);
   let row = 0;
   let col = 0;
+  let pending = "";
 
   const scroll = (): void => {
     cells.shift();
@@ -40,11 +41,13 @@ export function createScreen(columns = 80, rows = 24): Screen {
   };
 
   const write = (chunk: string): void => {
-    for (let i = 0; i < chunk.length; i += 1) {
-      const ch = chunk[i];
+    const input = pending + chunk;
+    pending = "";
+    for (let i = 0; i < input.length; i += 1) {
+      const ch = input[i];
       if (ch === undefined) continue;
       if (ch === "\u001b") {
-        const rest = chunk.slice(i);
+        const rest = input.slice(i);
         const osc = /^\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/.exec(rest);
         if (osc !== null) {
           i += osc[0].length - 1;
@@ -116,6 +119,10 @@ export function createScreen(columns = 80, rows = 24): Screen {
           }
           continue;
         }
+        if (/^\u001b(?:\[[0-9;?]*|\][^\u0007\u001b]*)?$/.test(rest)) {
+          pending = rest;
+          break;
+        }
         i += 1;
         continue;
       }
@@ -135,6 +142,10 @@ export function createScreen(columns = 80, rows = 24): Screen {
       }
       if (ch === "\u0007") continue;
       const code = ch.codePointAt(0) ?? 0;
+      if (code >= 0xd800 && code <= 0xdbff && i === input.length - 1) {
+        pending = ch;
+        break;
+      }
       const width = cellWidth(code);
       put(code > 0xffff ? String.fromCodePoint(code) : ch, width);
       if (code > 0xffff) i += 1;

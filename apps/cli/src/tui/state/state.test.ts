@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "@morse/core";
 import {
+  MAX_LIVE_ITEMS,
   MAX_LIVE_TEXT_CHARS,
+  MAX_SETTLED_ITEMS,
   initialState,
   notice,
   reduce,
@@ -300,5 +302,74 @@ describe("tui reducer", () => {
     expect(state.settled).toContainEqual(
       expect.objectContaining({ kind: "user", text: "hi" }),
     );
+  });
+
+  test("200 turns keep settled items and the live tail bounded", () => {
+    let state = initialState(config);
+    let maxLive = 0;
+    let maxSettled = 0;
+    let maxLiveText = 0;
+    for (let turn = 0; turn < 200; turn += 1) {
+      const call = { name: "read", args: { path: `file-${turn}.ts` } };
+      const events: AgentEvent[] = [
+        { type: "run_start" },
+        { type: "user_message", text: `question ${turn}` },
+        { type: "assistant_text_delta", text: "checking " },
+        { type: "assistant_text_delta", text: `file ${turn}` },
+        { type: "tool_call", call },
+        {
+          type: "tool_result",
+          call,
+          result: { ok: true, output: `contents ${turn}` },
+        },
+        { type: "assistant_text_delta", text: `answer ${turn}` },
+        {
+          type: "run_complete",
+          stopReason: "end_turn",
+          usage: { inputTokens: 1, outputTokens: 1 },
+          durationMs: 1,
+          model: "luna",
+          contextPercent: 1,
+        },
+      ];
+      for (const event of events) {
+        state = reduce(state, event);
+        maxLive = Math.max(maxLive, state.live.length);
+        maxSettled = Math.max(maxSettled, state.settled.length);
+        for (const item of state.live) {
+          if (item.kind === "assistant" || item.kind === "reasoning") {
+            maxLiveText = Math.max(maxLiveText, item.text.length);
+          }
+        }
+      }
+    }
+    expect(maxSettled).toBeLessThanOrEqual(MAX_SETTLED_ITEMS);
+    expect(state.settled.length).toBeLessThanOrEqual(MAX_SETTLED_ITEMS);
+    expect(state.settled.at(-1)).toMatchObject({ kind: "run_summary" });
+    expect(state.live).toHaveLength(0);
+    expect(maxLive).toBeLessThanOrEqual(MAX_LIVE_ITEMS);
+    expect(maxLiveText).toBeLessThanOrEqual(MAX_LIVE_TEXT_CHARS);
+
+    let liveState = reduce(state, { type: "run_start" });
+    for (let i = 0; i < 550; i += 1) {
+      liveState = reduce(liveState, {
+        type: "reasoning_delta",
+        text: `thought ${i} `,
+      });
+      liveState = reduce(liveState, {
+        type: "assistant_text_delta",
+        text: `reply ${i} `,
+      });
+    }
+    expect(liveState.live.length).toBeLessThanOrEqual(MAX_LIVE_ITEMS);
+    expect(liveState.live.at(-1)).toMatchObject({
+      kind: "assistant",
+      text: "reply 549 ",
+    });
+    for (const item of liveState.live) {
+      if (item.kind === "assistant" || item.kind === "reasoning") {
+        expect(item.text.length).toBeLessThanOrEqual(MAX_LIVE_TEXT_CHARS);
+      }
+    }
   });
 });

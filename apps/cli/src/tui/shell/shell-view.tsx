@@ -31,7 +31,12 @@ import { useRun } from "./use-run";
 import { useConnectCommands } from "./use-connect-commands";
 import { useEffects } from "./use-effects";
 import { useTerminalInput } from "./terminal-input";
-import { installTerminationSignals, terminateTui } from "./signals";
+import {
+  formatCrash,
+  installCrashHandlers,
+  installTerminationSignals,
+  terminateTui,
+} from "./signals";
 import { SIDEBAR_GAP, sidebarWidth } from "../terminal/sidebar-width";
 
 export function MorseTui({
@@ -88,10 +93,20 @@ export function MorseTui({
     void run(initialPrompt);
   }, [initialPrompt, run]);
 
-  useEffect(
-    () => installTerminationSignals(process, () => terminateTui(abort, exit)),
-    [exit],
-  );
+  useEffect(() => {
+    const stopSignals = installTerminationSignals(process, () =>
+      terminateTui(abort, exit),
+    );
+    const stopCrash = installCrashHandlers(process, (error) => {
+      process.stderr.write(`${formatCrash(error)}\n`);
+      process.exitCode = 1;
+      terminateTui(abort, exit);
+    });
+    return () => {
+      stopSignals();
+      stopCrash();
+    };
+  }, [exit]);
 
   return (
     <ShellView

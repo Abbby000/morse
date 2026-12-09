@@ -5,10 +5,15 @@ import type {
   HistoryItem,
   RunOptions,
   RunResult,
+  OutputStore,
   ToolEntry,
   WorldModel,
 } from "@morse/core";
-import { constraintPep, createWorldModel } from "@morse/core";
+import {
+  constraintPep,
+  createOutputStore,
+  createWorldModel,
+} from "@morse/core";
 import {
   CODE_WORKSPACE_PACK,
   factsForAction as worldFactsForAction,
@@ -41,6 +46,7 @@ type Options = {
   connect?: ConnectManager;
   remote?: RemoteDeps;
   sessionStore?: SessionStore;
+  outputStore?: OutputStore;
   tools?: readonly ToolEntry[];
   worldModel?: WorldModel;
 };
@@ -97,6 +103,7 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
     sandbox: composition.sandbox,
     instructions: runtime.instructions,
     sessionStore: options.sessionStore,
+    outputStore: options.outputStore ?? createOutputStore(),
     worldModel,
     pep,
   };

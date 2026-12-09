@@ -6,11 +6,12 @@ shell runner, platform detection, and the file session store.
 ## Filesystem
 
 Atomic write (temp plus rename) preserving mode, counterpoint to the
-checkpoint rules in Part 1. Containment is enforced twice by design:
-tools resolve inside the workspace through core runtime, and the
-adapter refuses writes that escape after symlink resolution. Session
-checkpoints persist as files the server can list, restore, prune, and
-delete together with their session.
+checkpoint rules in Part 1. Containment for tool paths is enforced in
+core runtime: tools resolve inside the workspace there, after symlink
+resolution. The adapter filesystem exposes `realpath` but does not
+itself refuse writes that escape. Session checkpoints persist as files
+the server can list, restore, prune, and delete together with their
+session.
 
 ## Shell runner
 
@@ -31,4 +32,5 @@ protection from types alone.
 ## Proof
 
 Adapter tests cover atomicity under kill, runner timeout/cap/kill,
-checkpoint round-trips, and session delete removing files with data.
+and checkpoint round-trips. Session delete removing files with data
+is covered by server tests, not adapter tests.

@@ -7,9 +7,12 @@ import {
   assembleContext,
   createAgent,
   createCoreRuntime,
+  createOutputStore,
+  negotiate,
   createWorldModel,
   startCoreRuntimeReload,
   type AgentEvent,
+  type SessionProfile,
   type ToolEntry,
 } from "@morse/core";
 import { listModels } from "@morse/adapters-codex";
@@ -118,6 +121,76 @@ if (options.doctor) {
   });
   process.stdout.write(formatReport(report));
   process.exit(reportExitCode(report));
+}
+
+if (options.surface && !options.task) {
+  if (options.surface === "web" || options.surface === "desktop") {
+    process.stderr.write(
+      `surface "${options.surface}" is not implemented yet\n`,
+    );
+    process.exit(1);
+  }
+  let buffer = "";
+  for await (const chunk of stdin) {
+    buffer += String(chunk);
+    if (buffer.includes("\n")) break;
+  }
+  const line =
+    buffer
+      .split("\n")
+      .find((part) => part.trim() !== "")
+      ?.trim() ?? "";
+  const reply = (
+    id: string | number | null,
+    body:
+      | { result: unknown }
+      | { error: { code: number; message: string; data?: unknown } },
+  ): void => {
+    process.stdout.write(
+      `${JSON.stringify({ jsonrpc: "2.0", id, ...body })}\n`,
+    );
+  };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    reply(null, {
+      error: {
+        code: -32700,
+        message: "Parse error",
+        data: { kind: "parse_error" },
+      },
+    });
+    process.exit(1);
+  }
+  const record =
+    typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>) // typed-ok: the typeof guard above narrows parsed to an object
+      : null;
+  const rawId = record?.["id"];
+  const id =
+    typeof rawId === "string" || typeof rawId === "number" || rawId === null
+      ? rawId
+      : null;
+  if (record?.["method"] !== "rpc.handshake") {
+    reply(id, { error: { code: -32601, message: "Method not found" } });
+    process.exit(1);
+  }
+  // negotiate validates every profile field at runtime.
+  const profile = record["params"] as SessionProfile; // typed-ok: negotiate refuses a bad or non-object profile
+  const result = negotiate(profile);
+  if (result.accepted) {
+    reply(id, { result });
+    process.exit(0);
+  }
+  reply(id, {
+    error: {
+      code: result.code,
+      message: result.message,
+      data: { kind: "handshake_rejected", accepted: false },
+    },
+  });
+  process.exit(1);
 }
 
 if (options.promptFile && !options.task) {
@@ -246,6 +319,7 @@ function buildAgent(
     }),
   ];
   const worldModel = createWorldModel();
+  const outputStore = createOutputStore();
   const reloadable = createReloadableAgent(() =>
     createAgent({
       model: selectedModel(),
@@ -259,6 +333,7 @@ function buildAgent(
           cwd,
           remote: connect.remoteDeps() ?? undefined,
           sessionStore: decisionSession.sessionStore,
+          outputStore,
           tools: tools(),
           worldModel,
         },
@@ -403,7 +478,7 @@ if (launch.useTui) {
         onEvent,
         signal: controller.signal,
       });
-      headless?.finish(result.stopReason);
+      headless?.finish(result.stopReason, result.verification);
       process.exitCode =
         interruption ?? (result.stopReason === "end_turn" ? 0 : 1);
     } catch (error) {

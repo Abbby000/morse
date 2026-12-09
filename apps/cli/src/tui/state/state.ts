@@ -534,6 +534,9 @@ function applyToolResult(
 
 export const MAX_SETTLED_ITEMS = 1000;
 
+/** Live tail keeps the most recent items, like the settled trim. */
+export const MAX_LIVE_ITEMS = MAX_SETTLED_ITEMS;
+
 /** Per-item cap on live streaming text; the tail is kept, like settled trim. */
 export const MAX_LIVE_TEXT_CHARS = 30000;
 
@@ -571,7 +574,7 @@ function appendStream(
         streaming: true,
         ts: Date.now(),
       },
-    ],
+    ].slice(-MAX_LIVE_ITEMS),
   };
 }
 
@@ -596,8 +599,8 @@ function appendLiveCall(
   }
   return [
     ...live,
-    { id: id(), kind: "tool_group", calls: [call], ts: Date.now() },
-  ];
+    { id: id(), kind: "tool_group" as const, calls: [call], ts: Date.now() },
+  ].slice(-MAX_LIVE_ITEMS);
 }
 
 function finalizeStreaming(state: AppState): AppState {

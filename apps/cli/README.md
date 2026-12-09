@@ -1,7 +1,7 @@
 # @morse/cli
 
 The CLI is the terminal host.
-It owns argument parsing, the entry point, deps composition, approvals UI, the classic session, and the Ink TUI.
+It owns argument parsing, the entry point, deps composition, approvals UI, one-shot mode, and the Ink TUI.
 It builds one agent per session from core and adapters.
 It holds no domain rules of its own.
 
@@ -9,19 +9,20 @@ Read the skill in `.agents/skills/morse-cli/SKILL.md` before you change args, sl
 
 ## Start here
 
-| Task                    | Read first                                              |
-| ----------------------- | ------------------------------------------------------- |
-| Flags and task text     | `src/args.ts`, then `src/usage.ts`                      |
-| Entry and mode choice   | `src/main.ts`                                           |
-| Deps for one agent      | `src/agents.ts` (`createAgentDeps`)                     |
-| Reload between turns    | `src/agents.ts` (`createReloadableAgent`), `src/hot.ts` |
-| Classic session         | `src/repl.ts`, then `src/render.ts`                     |
-| Approvals in terminal   | `src/approve.ts`, then `src/tui/approval.ts`            |
-| Doctor check            | `src/doctor.ts`                                         |
-| Record and replay       | `src/record.ts`, `src/resume.ts`                        |
-| Session checkpoint file | `src/session-file.ts`                                   |
-| Connect command         | `src/connect-command.ts`, `src/connect.ts`              |
-| Skills from disk        | `src/skills.ts`                                         |
+| Task                    | Read first                                           |
+| ----------------------- | ---------------------------------------------------- |
+| Flags and task text     | `src/args.ts`, then `src/usage.ts`                   |
+| Entry and mode choice   | `src/main.ts`                                        |
+| Deps for one agent      | `src/agents.ts` (`createAgentDeps`)                  |
+| Kernel link             | `src/kernel-link.ts` (host handler plus thin client) |
+| Reload between turns    | `src/agents.ts` (`createReloadableAgent`)            |
+| One-shot mode           | `src/headless.ts`, then `src/launch.ts`              |
+| Approvals in terminal   | `src/approve.ts`, then `src/tui/approval.ts`         |
+| Doctor check            | `src/doctor.ts`                                      |
+| Record and replay       | `src/record.ts`, `src/resume.ts`                     |
+| Session checkpoint file | `src/session-file.ts`                                |
+| Connect command         | `src/connect-command.ts`, `src/connect/bridge.ts`    |
+| Skills from disk        | `src/skills.ts`                                      |
 
 The public entry is `src/main.ts`.
 The bin name is `morse`.
@@ -53,7 +54,7 @@ Then add tests in `src/tui/input/commands.test.ts`.
 A slash line with no match is unknown.
 It never reaches the model.
 
-Keep classic and TUI approval memory in one shared set.
+Keep one-shot and TUI approval memory in one shared set.
 The set lives in the session approval wiring in `src/main.ts` and `src/approve.ts`.
 
 ## Tests
