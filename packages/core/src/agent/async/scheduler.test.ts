@@ -173,6 +173,70 @@ describe("createAsyncToolScheduler", () => {
     );
   });
 
+  test("cancelling a queued serial call means it never starts (spec proof)", async () => {
+    const started: string[] = [];
+    let releaseBlocker!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseBlocker = resolve;
+    });
+    const { events, onEvent } = collect();
+    const scheduler = createAsyncToolScheduler({
+      run: async (request) => {
+        started.push(request.id);
+        if (request.id === "blocker") await gate;
+        return "ok";
+      },
+      onEvent,
+    });
+    scheduler.submit(
+      baseRequest({
+        id: "blocker",
+        idempotencyKey: "k-blocker",
+        concurrencyClass: "serial",
+      }),
+    );
+    const victim = scheduler.submit(
+      baseRequest({
+        id: "victim",
+        idempotencyKey: "k-victim",
+        concurrencyClass: "serial",
+      }),
+    );
+    expect(victim.status).toBe("queued");
+    expect(scheduler.cancel("victim")).toBe(true);
+    releaseBlocker();
+    await scheduler.result("blocker");
+    expect(started).toEqual(["blocker"]);
+    expect(victim.status).toBe("cancelled");
+    await expect(scheduler.result("victim")).rejects.toThrow(
+      "async tool cancelled",
+    );
+    expect(
+      events.filter((e) => e.id === "victim").map((e) => e.kind),
+    ).toEqual(["tool.queued", "tool.cancelled"]);
+  });
+
+  test("duplicate dispatch storm: same key or same id runs the tool once (spec proof)", async () => {
+    let runs = 0;
+    const scheduler = createAsyncToolScheduler({
+      run: async () => {
+        runs += 1;
+        return "once";
+      },
+    });
+    const handles = [
+      scheduler.submit(baseRequest({ id: "dup" })),
+      scheduler.submit(baseRequest({ id: "dup" })),
+      scheduler.submit(baseRequest({ id: "dup-other", idempotencyKey: "key-1" })),
+      scheduler.submit(baseRequest({ id: "dup", idempotencyKey: "key-other" })),
+    ];
+    for (const handle of handles) {
+      expect(handle.id).toBe("dup");
+    }
+    expect(await scheduler.result("dup")).toBe("once");
+    expect(runs).toBe(1);
+  });
+
   test("steer on a queued serial call reprioritizes and is drained at start", async () => {
     const order: string[] = [];
     let releaseFirst!: () => void;

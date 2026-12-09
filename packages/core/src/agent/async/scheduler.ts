@@ -201,6 +201,8 @@ export function createAsyncToolScheduler(deps: {
   };
 
   const submit = (request: AsyncToolRequest): AsyncToolHandle => {
+    const byExistingId = byId.get(request.id);
+    if (byExistingId !== undefined) return byExistingId.handle;
     const existing = byIdempotencyKey.get(request.idempotencyKey);
     if (existing !== undefined) return existing.handle;
 
