@@ -41,8 +41,18 @@ export function createKernelProcess(deps: {
       }
       const controller = new AbortController();
       running.set(input.sessionId, controller);
+      // The kernel machine is process-global (one Kernel per process):
+      // phase reflects turn activity overall, not per session. Tool
+      // transitions stay with the agent loop, which sees tool calls.
+      kernel.transition({ kind: "start" });
       try {
         await deps.runTurn({ ...input, signal: controller.signal });
+        kernel.transition({ kind: "finish" });
+      } catch (error) {
+        kernel.transition({
+          kind: controller.signal.aborted ? "cancel" : "finish",
+        });
+        throw error;
       } finally {
         if (running.get(input.sessionId) === controller) {
           running.delete(input.sessionId);

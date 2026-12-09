@@ -133,6 +133,69 @@ test("a second concurrent turn for the same session is rejected", async () => {
   expect(dispatches).toBe(2);
 });
 
+test("kernel phase tracks turn lifecycle: running during, done after", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const kernelProcess = createKernelProcess({
+    runTurn: async () => {
+      await gate;
+    },
+  });
+  await kernelProcess.start({ sessionId: "s1" });
+  expect(kernelProcess.kernel.snapshot()).toMatchObject({
+    phase: "idle",
+    turns: 0,
+  });
+  const running = kernelProcess.runTurn({ sessionId: "s1", text: "long" });
+  expect(kernelProcess.kernel.snapshot()).toMatchObject({
+    phase: "running",
+    turns: 1,
+  });
+  release();
+  await running;
+  expect(kernelProcess.kernel.snapshot()).toMatchObject({
+    phase: "done",
+    turns: 1,
+  });
+  await kernelProcess.runTurn({ sessionId: "s1", text: "again" });
+  expect(kernelProcess.kernel.snapshot()).toMatchObject({
+    phase: "done",
+    turns: 2,
+  });
+});
+
+test("kernel phase ends done on interrupt and on runner error", async () => {
+  const interrupted = createKernelProcess({
+    runTurn: async ({ signal }) => {
+      await new Promise<void>((resolve) => {
+        signal.addEventListener("abort", () => resolve());
+      });
+      if (signal.aborted) throw new Error("aborted");
+    },
+  });
+  await interrupted.start({ sessionId: "s1" });
+  const running = interrupted.runTurn({ sessionId: "s1", text: "long" });
+  await interrupted.interruptTurn({ sessionId: "s1" });
+  await expect(running).rejects.toThrow("aborted");
+  expect(interrupted.kernel.snapshot().phase).toBe("done");
+
+  const failing = createKernelProcess({
+    runTurn: async () => {
+      throw new Error("boom");
+    },
+  });
+  await failing.start({ sessionId: "s1" });
+  await expect(
+    failing.runTurn({ sessionId: "s1", text: "x" }),
+  ).rejects.toThrow("boom");
+  expect(failing.kernel.snapshot()).toMatchObject({
+    phase: "done",
+    turns: 1,
+  });
+});
+
 test("start after stop re-registers the session and dispatches turns", async () => {
   const calls: string[] = [];
   const kernelProcess = createKernelProcess({
