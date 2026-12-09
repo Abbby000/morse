@@ -42,10 +42,11 @@ actually in use (see `100x/04-06` below).
 | `05b-clients-classic-cli-findings.md` | 5 | 4 | 1 | 0 | "No fake-TTY test drives classic REPL exit" overstated: `resume.test.ts:326,344` drives `repl()` + `/exit`; untested is Ctrl+C/signal exit specifically |
 | `100x/00-03` | 12 | 6 | 5 | 1 | 03/A4 `capToolOutput` "no production call site" is STALE (third confirmation: dispatch at `tools/index.ts:160`); reframe A4 to "make cap+expand unconditional". Laws 1/2/4 in 00 are targets stated as laws: kernel host stub (`kernel/process.ts:11-28`), `pep?` optional and unsupplied |
 | `100x/04-06` | 9 | 4 | 3 | 2 | P0 `@morse/protocol` split has not happened (protocol still in core; server is REST/SSE, no WS). 06's P/A/C spine and registry do not match the 69 WS-A..H slices in `.agents/work/slices/` |
-| `100x/07-10` + manifest existence | pending | - | - | - | - |
+| `100x/07-10` + manifest existence | 11 (+257 paths) | 4 | 4 | 1 | 2 | Manifest honest: 257 paths checked, 106 exist, 151 missing — every missing path is planned-new per 07's own framing. FALSE x2 in 08: Wave-0 exit criteria unmet today (A2 mandatory PEP gate; E0 every checker wired-or-parked). 09 perf section stale both ways: `bench-harness.ts:51-62` exists but ignores `--surface/--turns/--json`; selected missing metrics already fail (`check-perf-budgets.ts:196-199`) — reconciles 05b's "missing defaults to pass" to unselected metrics only |
 
-Totals so far: 56 claims checked, 38 CONFIRMED, 15 PARTIAL, 3 STALE, 0 FALSE.
-One subagent left (`100x/07-10` + manifest existence). The `capToolOutput`
+Totals: 67 claims checked, 42 CONFIRMED, 19 PARTIAL, 4 STALE, 2 FALSE.
+Manifest existence: 257 paths checked, 106 present, 151 absent (planned-new).
+All ten subagents reported. The `capToolOutput`
 correction was found independently by three subagents (00, 04, 100x/03-A4).
 
 ### Confirmed gaps (evidence in subagent reports)
