@@ -20,7 +20,7 @@ function view(models: readonly ConnectModelView[]): ConnectView {
   };
 }
 
-test("loadComposerModels includes Codex and OpenCode models when available", async () => {
+test("loadComposerModels includes Codex and connect models", async () => {
   const models = await loadComposerModels(
     {
       agentSelection: () => ({
@@ -33,10 +33,10 @@ test("loadComposerModels includes Codex and OpenCode models when available", asy
       view: async () =>
         view([
           {
-            ref: "opencode/big-pickle",
-            providerId: "opencode",
-            displayName: "Big Pickle",
-            contextWindow: 200000,
+            ref: "openrouter/gpt-test",
+            providerId: "openrouter",
+            displayName: "GPT Test",
+            contextWindow: 8192,
             reasoningLevels: [],
             active: false,
           },
@@ -52,47 +52,14 @@ test("loadComposerModels includes Codex and OpenCode models when available", asy
           reasoningLevels: ["low", "medium", "high"],
         },
       ],
-      openCodeAvailable: () => true,
     },
   );
 
   expect(models.map((model) => model.ref)).toEqual([
     "codex/gpt-5-codex",
-    "opencode/big-pickle",
+    "openrouter/gpt-test",
   ]);
   expect(models[0]?.active).toBe(true);
-});
-
-test("loadComposerModels omits OpenCode models when OpenCode is unavailable", async () => {
-  const models = await loadComposerModels(
-    {
-      agentSelection: () => ({
-        backend: "codex",
-        modelRef: null,
-        keyId: null,
-        effort: null,
-        updatedAt: 1,
-      }),
-      view: async () =>
-        view([
-          {
-            ref: "opencode/big-pickle",
-            providerId: "opencode",
-            displayName: "Big Pickle",
-            contextWindow: 200000,
-            reasoningLevels: [],
-            active: false,
-          },
-        ]),
-      addKey: async () => view([]),
-    },
-    {
-      listCodexModels: async () => [],
-      openCodeAvailable: () => false,
-    },
-  );
-
-  expect(models).toEqual([]);
 });
 
 test("selectComposerModel routes Codex refs through useCodexModel", async () => {
@@ -140,9 +107,9 @@ test("mergeComposerModels keeps first-seen order within rank", () => {
     ),
     [
       {
-        ref: "opencode/big-pickle",
-        providerId: "opencode",
-        displayName: "Big Pickle",
+        ref: "openrouter/gpt-test",
+        providerId: "openrouter",
+        displayName: "GPT Test",
         contextWindow: 1,
         reasoningLevels: [],
         active: false,
@@ -151,6 +118,6 @@ test("mergeComposerModels keeps first-seen order within rank", () => {
   );
   expect(merged.map((model) => model.ref)).toEqual([
     "codex/a",
-    "opencode/big-pickle",
+    "openrouter/gpt-test",
   ]);
 });

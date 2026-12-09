@@ -27,7 +27,7 @@ It also exports the types in `src/domain.ts` and `src/types.ts`.
 ## Subfolders
 
 - [model-adapter](src/model-adapter/README.md) wraps protocol adapters in one `ModelProvider`.
-- [protocols](src/protocols/README.md) owns Anthropic, Gemini, OpenAI, and OpenCode wire formats.
+- [protocols](src/protocols/README.md) owns Anthropic, Gemini, and OpenAI wire formats.
 - [store](src/store/README.md) owns connection persistence behind the store index.
 
 ## How to change code here

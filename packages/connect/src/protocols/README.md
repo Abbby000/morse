@@ -12,8 +12,6 @@ Core sees none of this wire detail.
 | `anthropic.ts`       | Anthropic Messages wire format                 |
 | `gemini.ts`          | Gemini wire format                             |
 | `openai.ts`          | OpenAI wire format                             |
-| `opencode-server.ts` | OpenCode server wire format                    |
-| `opencode-hybrid.ts` | OpenCode hybrid wire format                    |
 | `transport.ts`       | Shared HTTP transport and stream handling      |
 | `types.ts`           | `ProviderDefinition` and shared protocol types |
 | `index.ts`           | Public exports                                 |

@@ -1,5 +1,5 @@
 import type { ConnectBridge, ConnectView } from "../connect/bridge";
-import { codexSlugOf, OPENCODE_MODEL_PREFIX } from "./model-catalog";
+import { codexSlugOf } from "./model-catalog";
 
 export type ComposerSelectionBridge = Pick<
   ConnectBridge,
@@ -39,8 +39,5 @@ async function useConnectModel(
   bridge: ComposerSelectionBridge,
   ref: string,
 ): Promise<ConnectView> {
-  if (ref.startsWith(OPENCODE_MODEL_PREFIX)) {
-    await bridge.addKey({ provider: "opencode", secret: "" });
-  }
   return bridge.use(ref);
 }

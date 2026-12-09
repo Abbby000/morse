@@ -55,12 +55,6 @@ const PROVIDERS: readonly ConnectProviderView[] = [
     keyHelpUrl: "https://console.x.ai",
     keyOptional: false,
   },
-  {
-    id: "opencode",
-    label: "OpenCode",
-    keyHelpUrl: "https://opencode.ai/docs/console/models/",
-    keyOptional: true,
-  },
 ];
 
 function emptyView(): ConnectView {
@@ -106,37 +100,6 @@ function modelView(): ConnectView {
   };
 }
 
-function openCodeView(): ConnectView {
-  return {
-    backend: "connect",
-    activeModelRef: null,
-    activeModelLabel: null,
-    activeKeyId: "key_opencode",
-    effort: null,
-    keys: [
-      {
-        id: "key_opencode",
-        providerId: "opencode",
-        label: "OpenCode key",
-        masked: "••••blic",
-        lastUsedAt: 1,
-        lastAuthErrorAt: null,
-        disabled: false,
-      },
-    ],
-    models: [
-      {
-        ref: "opencode/deepseek-v4.1-flash-free",
-        providerId: "opencode",
-        displayName: "DeepSeek V4.1 Flash Free",
-        contextWindow: 200_000,
-        reasoningLevels: ["low", "high", "max"],
-        active: false,
-      },
-    ],
-  };
-}
-
 function fakeConnect(
   initial: ConnectView = emptyView(),
   addKeyError?: string,
@@ -173,7 +136,6 @@ function fakeConnect(
       calls.push(`addKey:${provider}:${secret}`);
       if (addKeyError !== undefined) throw new Error(addKeyError);
       if (provider === "openrouter") return record("added", modelView());
-      if (provider === "opencode") return record("added", openCodeView());
       return record("added", current);
     },
     loginChatGpt: async (secret: string, label?: string) => {
@@ -358,40 +320,6 @@ describe("connect TUI", () => {
       expect(fake.calls).toContain("use:openrouter/gpt-test");
       expect(driver.frame()).toContain("C:/demo │ openrouter/gpt-test");
       expect(reloads).toBeGreaterThanOrEqual(2);
-    } finally {
-      await driver.stop();
-    }
-  });
-
-  test("a keyless provider adds without asking for a key", async () => {
-    const fake = fakeConnect();
-    const driver = await driveTui({ connect: fake.bridge });
-    try {
-      await submit(driver, "/connect add opencode");
-      await driver.waitForFrame("choose a model");
-      expect(driver.frame()).not.toContain("OpenCode API key");
-      expect(fake.calls).toContain("addKey:opencode:");
-      expect(driver.frame()).toContain("opencode/deepseek-v4.1-flash-free");
-
-      await driver.send("\r");
-      expect(fake.calls).toContain("use:opencode/deepseek-v4.1-flash-free");
-    } finally {
-      await driver.stop();
-    }
-  });
-
-  test("the wizard skips the secret step for a keyless provider", async () => {
-    const fake = fakeConnect();
-    const driver = await driveTui({ connect: fake.bridge });
-    try {
-      await submit(driver, "/connect");
-      await driver.waitForFrame("choose a provider");
-      await driver.send("9");
-      await driver.send("\r");
-      await driver.waitForFrame("choose a model");
-
-      expect(driver.frame()).not.toContain("OpenCode API key");
-      expect(fake.calls).toContain("addKey:opencode:");
     } finally {
       await driver.stop();
     }

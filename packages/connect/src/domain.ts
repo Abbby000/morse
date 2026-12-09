@@ -10,7 +10,6 @@ export const CONNECT_PROVIDER_IDS = [
   "mistral",
   "groq",
   "xai",
-  "opencode",
 ] as const;
 
 export type ConnectProviderId = (typeof CONNECT_PROVIDER_IDS)[number];
@@ -18,9 +17,7 @@ export type ConnectProviderId = (typeof CONNECT_PROVIDER_IDS)[number];
 export type ProviderProtocol =
   | "openai-chat"
   | "anthropic-messages"
-  | "gemini-generate-content"
-  | "opencode-server"
-  | "opencode-hybrid";
+  | "gemini-generate-content";
 
 export type AuthStyle = "bearer" | "x-api-key" | "google-api-key";
 

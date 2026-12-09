@@ -26,8 +26,7 @@ The original plan listed four open items. The current tree addresses durable ses
 3. `bun run boundaries`
 4. `bun run docs:check`
 5. `bun run verify-connect`
-6. `bun run verify-opencode`
-7. `bun run build`
+6. `bun run build`
 
 A live account check still uses `bun scripts/verify-auth.ts` and `bun scripts/verify-turn.ts`. Batch P0 additionally requires a manual approval check. `sed -i`, `env rm`, and `awk … > file` must each prompt, and a denial must prevent the child process from starting.
 

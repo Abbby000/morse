@@ -4,8 +4,8 @@ import { failure } from "./transport";
 import type { ProviderDefinition } from "./types";
 
 const provider = {
-  id: "opencode",
-  label: "OpenCode",
+  id: "openai",
+  label: "OpenAI",
   protocol: "openai-chat",
   auth: "bearer",
   baseUrl: "https://example.test/v1",
@@ -30,7 +30,7 @@ test("a provider error message reaches the user", async () => {
     ),
   );
   expect(error).toBeInstanceOf(MorseError);
-  expect(error.message).toContain("OpenCode request failed (429)");
+  expect(error.message).toContain("OpenAI request failed (429)");
   expect(error.message).toContain("Free usage limit reached");
   expect(error.message).not.toContain("FreeUsageLimitError");
 });

@@ -60,7 +60,6 @@
   "packages/connect/src/protocols/gemini.ts|complexity": 1,
   "packages/connect/src/protocols/gemini.ts|max-depth": 3,
   "packages/connect/src/protocols/openai.ts|complexity": 1,
-  "packages/connect/src/protocols/opencode-server.ts|complexity": 1,
   "packages/connect/src/store/database.ts|typescript/no-explicit-any": 1,
   "packages/connect/src/store/mappers.ts|complexity": 1,
   "packages/core/src/agent/agent.ts|complexity": 1,

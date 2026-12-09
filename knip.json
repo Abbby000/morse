@@ -13,6 +13,5 @@
     "scripts/**/*.ts",
     "evals/**/*.ts"
   ],
-  "ignore": [".agents/**"],
-  "ignoreBinaries": ["opencode"]
+  "ignore": [".agents/**"]
 }

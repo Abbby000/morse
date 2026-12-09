@@ -203,7 +203,6 @@ try {
       "mistral",
       "groq",
       "xai",
-      "opencode",
     ],
   );
 

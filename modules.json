@@ -143,8 +143,6 @@
         "anthropic.ts",
         "gemini.ts",
         "openai.ts",
-        "opencode-hybrid.ts",
-        "opencode-server.ts",
         "transport.ts",
         "types.ts",
         "index.ts"
