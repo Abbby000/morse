@@ -43,7 +43,7 @@ a time; everything else fans out. Status of every wave slot:
 | 1 | P1 event stream/seq/replay | LEFT — blocked on journal | `events/journal.ts` dirty in other session; revisit after. |
 | 1 | P2 session handler (12 methods) | IN PROGRESS (subagent) | New `protocols/session-handler.ts` + test against existing types/backend. |
 | 1 | C0 `@morse/client` contract | LEFT | Depends on P0 package split decision (D0 first). |
-| 1 | A4 caps/checkpoints | PARTIAL | Cap already dispatched (`tools/index.ts:160`, parity finding); expand tool IN PROGRESS (subagent, `tools/expand.ts`). Checkpointed adapter tools LEFT. |
+| 1 | A4 caps/checkpoints | PARTIAL | Cap-at-dispatch pre-existed (`tools/index.ts:160`); expand tool DONE this commit (`tools/expand.ts`, registered, TOOL_EXPORTS entry, pin+README updated; tools suite 88/88). Checkpointed adapter tools LEFT. Host `outputStore` wiring is other session's t8 audit. |
 | 1 | E3 eval repeats/variance | DONE `f48c610` | `--repeat`, pass counts, duration mean/stddev. |
 | 2 | P4 kernel daemon/socket | PARTIAL | `KernelProcess.runTurn` wired (`f48c610`); socket daemon + reattach LEFT. |
 | 2 | C1 TUI thin client | PARTIAL | Live-text cap done (`f48c610`); thin-client transport LEFT. |

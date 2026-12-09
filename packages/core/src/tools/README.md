@@ -1,8 +1,8 @@
 # tools
 
-This folder owns the six built in tools.
-The tools are `read`, `edit`, `write`, `search`, `list`, and `bash`.
-One list in `index.ts` holds all six tools.
+This folder owns the seven built in tools.
+The tools are `read`, `edit`, `write`, `search`, `list`, `bash`, and `expand`.
+One list in `index.ts` holds all seven tools.
 The registry and the model payload both derive from that list.
 
 Read the skill in `.agents/skills/morse-core-agent/SKILL.md` before you add or change a tool.
@@ -18,6 +18,7 @@ Read the skill in `.agents/skills/morse-core-agent/SKILL.md` before you add or c
 | `search.ts`   | Literal content search and file name glob search        |
 | `list.ts`     | Tree listing without following links                    |
 | `bash.ts`     | Shell runs through the approval gate and runner port    |
+| `expand.ts`   | Reads back output capped at dispatch, by ref or range   |
 | `paths.ts`    | `resolveInside` cwd containment                         |
 | `textfile.ts` | BOM, EOL, and binary detection                          |
 | `traverse.ts` | Directory walks that do not follow links                |

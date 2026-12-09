@@ -4,6 +4,7 @@ import { dispatch } from "../policy";
 import { MorseError } from "../agent/errors";
 import { bashTool } from "./bash";
 import { editTool } from "./edit";
+import { expandTool } from "./expand";
 import { listTool } from "./list";
 import { readTool } from "./read";
 import { capToolOutput } from "./output-cap";
@@ -65,6 +66,7 @@ export const TOOLS: readonly ToolEntry[] = [
   defineTool(searchTool),
   defineTool(listTool),
   defineTool(bashTool),
+  defineTool(expandTool),
 ];
 
 export function createToolRegistry(

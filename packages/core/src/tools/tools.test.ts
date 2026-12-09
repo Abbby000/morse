@@ -655,8 +655,9 @@ describe("registry", () => {
       "search",
       "list",
       "bash",
+      "expand",
     ]);
-    expect(TOOLS.length).toBe(6);
+    expect(TOOLS.length).toBe(7);
 
     const definitions = toolDefinitions();
     expect(definitions.map((definition) => definition.name)).toEqual(

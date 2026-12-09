@@ -26,6 +26,7 @@ const TOOL_EXPORTS: Record<string, string> = {
   list: "listTool",
   write: "writeTool",
   search: "searchTool",
+  expand: "expandTool",
 };
 
 const lastReloaded = new Map<string, number>();
