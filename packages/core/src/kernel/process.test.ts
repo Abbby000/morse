@@ -187,13 +187,47 @@ test("kernel phase ends done on interrupt and on runner error", async () => {
     },
   });
   await failing.start({ sessionId: "s1" });
-  await expect(
-    failing.runTurn({ sessionId: "s1", text: "x" }),
-  ).rejects.toThrow("boom");
+  await expect(failing.runTurn({ sessionId: "s1", text: "x" })).rejects.toThrow(
+    "boom",
+  );
   expect(failing.kernel.snapshot()).toMatchObject({
     phase: "done",
     turns: 1,
   });
+});
+
+test("closeSession removes the session and aborts its running turn", async () => {
+  let captured: AbortSignal | undefined;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const kernelProcess = createKernelProcess({
+    runTurn: async (input) => {
+      captured = input.signal;
+      await gate;
+    },
+  });
+  await kernelProcess.start({ sessionId: "s1" });
+  const running = kernelProcess.runTurn({ sessionId: "s1", text: "long" });
+  expect(captured!.aborted).toBe(false);
+  await kernelProcess.closeSession!({ sessionId: "s1" });
+  expect(captured!.aborted).toBe(true);
+  expect(kernelProcess.sessionIds()).toEqual([]);
+  release();
+  await running;
+  await kernelProcess.start({ sessionId: "s1" });
+  await kernelProcess.runTurn({ sessionId: "s1", text: "again" });
+  expect(kernelProcess.sessionIds()).toEqual(["s1"]);
+});
+
+test("closeSession for unknown and already closed sessions is a no-op", async () => {
+  const kernelProcess = createKernelProcess({ runTurn: async () => {} });
+  await kernelProcess.closeSession!({ sessionId: "nope" });
+  await kernelProcess.start({ sessionId: "s1" });
+  await kernelProcess.closeSession!({ sessionId: "s1" });
+  await kernelProcess.closeSession!({ sessionId: "s1" });
+  expect(kernelProcess.sessionIds()).toEqual([]);
 });
 
 test("start after stop re-registers the session and dispatches turns", async () => {

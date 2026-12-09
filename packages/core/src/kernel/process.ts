@@ -8,6 +8,8 @@ export type KernelProcess = {
   runTurn(input: { sessionId: string; text: string }): Promise<void>;
   /** Abort the in-flight turn for a session, if any. No-op otherwise. */
   interruptTurn(input: { sessionId: string }): Promise<void>;
+  /** Close one session and abort its in-flight turn, if any. No-op for unknown ids. */
+  closeSession?(input: { sessionId: string }): Promise<void>;
   stop(): Promise<void>;
 };
 
@@ -61,6 +63,11 @@ export function createKernelProcess(deps: {
     },
     interruptTurn: async ({ sessionId }) => {
       running.get(sessionId)?.abort();
+    },
+    closeSession: async ({ sessionId }) => {
+      running.get(sessionId)?.abort();
+      running.delete(sessionId);
+      sessions.delete(sessionId);
     },
     stop: async () => {
       for (const controller of running.values()) controller.abort();

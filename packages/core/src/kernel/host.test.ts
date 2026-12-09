@@ -272,4 +272,44 @@ describe("kernel host", () => {
     ]);
     await host.stop();
   });
+
+  test("session.close removes the kernel session id and is idempotent", async () => {
+    const { host, kernel } = makeHost();
+    await host.start();
+    const endpoint = host.endpointFor("embed");
+    await endpoint.request(req("session.create", { sessionId: "s1" }));
+    expect(kernel.sessionIds()).toEqual(["s1"]);
+
+    const closed = await endpoint.request(
+      req("session.close", { sessionId: "s1" }, 2),
+    );
+    expect(closed.error).toBeUndefined();
+    expect(kernel.sessionIds()).toEqual([]);
+
+    const again = await endpoint.request(
+      req("session.close", { sessionId: "s1" }, 3),
+    );
+    expect(again.error).toBeUndefined();
+    const unknown = await endpoint.request(
+      req("session.close", { sessionId: "ghost" }, 4),
+    );
+    expect(unknown.error).toBeUndefined();
+    await host.stop();
+  });
+
+  test("caller closeSession seam wins over the kernel default", async () => {
+    const calls: string[] = [];
+    const host = createKernelHost({
+      runTurn: async () => {},
+      closeSession: async ({ sessionId }) => {
+        calls.push(sessionId);
+      },
+    });
+    await host.start();
+    const endpoint = host.endpointFor("embed");
+    await endpoint.request(req("session.create", { sessionId: "s1" }));
+    await endpoint.request(req("session.close", { sessionId: "s1" }, 2));
+    expect(calls).toEqual(["s1"]);
+    await host.stop();
+  });
 });

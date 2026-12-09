@@ -131,6 +131,13 @@ export function createKernelHost(deps: KernelHostDeps): KernelHost {
     void _createHttpSseEndpoint;
     const handler = createSessionHandler({
       ...rest,
+      ...(rest.closeSession === undefined && kernel.closeSession !== undefined
+        ? {
+            closeSession: async (input: { sessionId: string }) => {
+              await kernel.closeSession?.(input);
+            },
+          }
+        : {}),
       kernel,
       backend: deps.backend ?? createLocalBackend(),
     });
