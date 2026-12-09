@@ -51,6 +51,29 @@ test("interruptTurn for an unknown or idle session is a no-op", async () => {
   await kernelProcess.interruptTurn({ sessionId: "s1" });
 });
 
+test("stop aborts in-flight turns and clears sessions", async () => {
+  let captured: AbortSignal | undefined;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const kernelProcess = createKernelProcess({
+    runTurn: async (input) => {
+      captured = input.signal;
+      await gate;
+    },
+  });
+  await kernelProcess.start({ sessionId: "s1" });
+  const running = kernelProcess.runTurn({ sessionId: "s1", text: "long" });
+  expect(captured).toBeInstanceOf(AbortSignal);
+  expect(captured!.aborted).toBe(false);
+  await kernelProcess.stop();
+  expect(captured!.aborted).toBe(true);
+  expect(kernelProcess.sessionIds()).toEqual([]);
+  release();
+  await running;
+});
+
 test("runTurn propagates errors from the injected runTurn", async () => {
   const kernelProcess = createKernelProcess({
     runTurn: async () => {
