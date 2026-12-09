@@ -20,7 +20,12 @@ import {
 import {
   PROTOCOL_VERSION,
   type SessionEvent,
+  type SessionRequest,
 } from "../packages/core/src/protocols/session";
+import {
+  createSessionLinks,
+  delegateToChild,
+} from "../packages/core/src/protocols/session-links";
 
 /**
  * Real surface: the actual P2 handler over a real KernelProcess and local
@@ -405,6 +410,59 @@ describe("real surface conformance", () => {
     });
     expect(denied.error).toBeUndefined();
     await expect(deniedAsking).resolves.toBe(false);
+
+    client.close();
+    transport.close();
+  });
+
+  test("wire surface: delegateToChild forks and submits over the transport", async () => {
+    const handler = makeRealHandler();
+    const links = createSessionLinks({
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const delegate = links.grant({
+      mode: "delegate",
+      parentSessionId: "parent",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(handler, serverPeer);
+    const client = createSessionClient(clientPeer);
+    const wireHandler = {
+      dispatch: (request: SessionRequest) =>
+        client.dispatch(request.method, request.params),
+    };
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "parent" });
+
+    const outcome = await delegateToChild(
+      wireHandler,
+      links,
+      delegate.id,
+      "child-1",
+      "do the delegated thing",
+    );
+    expect(outcome.parentSessionId).toBe("parent");
+    expect(outcome.childSessionId).toBe("child-1");
+    expect(outcome.response.error).toBeUndefined();
+    expect(links.get(delegate.id)?.childSessionId).toBe("child-1");
+
+    const seen: SessionEvent[] = [];
+    for await (const event of client.events) {
+      seen.push(event);
+      if (seen.length >= 4) break;
+    }
+    expect(seen.map((e) => e.type)).toEqual([
+      "session.created",
+      "session.forked",
+      "turn.accepted",
+      "turn.completed",
+    ]);
+    expect(seen.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
 
     client.close();
     transport.close();
