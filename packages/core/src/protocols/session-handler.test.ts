@@ -477,6 +477,39 @@ describe("createSessionHandler", () => {
     await expect(waiting).resolves.toBe(true);
   });
 
+  test("ledger.get returns the provider payload; hook overrides", async () => {
+    const ledger = { evidence: [], claims: [], mutations: {} };
+    const { handler } = makeHandler({
+      ledgerForSession: (sessionId) =>
+        sessionId === "s1" ? ledger : undefined,
+    });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+    await handler.dispatch(req("session.create", { sessionId: "s2" }, 2));
+
+    const found = await handler.dispatch(
+      req("ledger.get", { sessionId: "s1" }, 3),
+    );
+    expect(found.result).toEqual({ sessionId: "s1", ledger });
+
+    const missing = await handler.dispatch(
+      req("ledger.get", { sessionId: "s2" }, 4),
+    );
+    expect(missing.error?.data).toMatchObject({
+      kind: "ledger_not_found",
+      sessionId: "s2",
+    });
+
+    const hooked = makeHandler({
+      ledgerForSession: () => ledger,
+      getLedger: () => ({ custom: true }),
+    }).handler;
+    await hooked.dispatch(req("session.create", { sessionId: "s1" }));
+    const custom = await hooked.dispatch(
+      req("ledger.get", { sessionId: "s1" }, 2),
+    );
+    expect(custom.result).toEqual({ custom: true });
+  });
+
   test("all 12 methods are reachable through dispatch without throwing", async () => {
     const { handler } = makeHandler();
     expect(SESSION_METHODS).toHaveLength(12);

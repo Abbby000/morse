@@ -79,6 +79,16 @@ export type SessionHandlerDeps = {
     sessionId: string;
     params: Readonly<Record<string, unknown>>;
   }) => Promise<unknown> | unknown;
+  /**
+   * Host ledger provider (e.g. the verify ledger the agent loop built for
+   * the session). When no getLedger hook is given, ledger.get returns the
+   * provider's opaque payload for the session, or a typed
+   * ledger_not_found when the provider has none. Absent both, ledger.get
+   * is typed not-implemented.
+   */
+  readonly ledgerForSession?: (
+    sessionId: string,
+  ) => Readonly<Record<string, unknown>> | undefined;
   readonly restoreCheckpoint?: (input: {
     sessionId: string;
     params: Readonly<Record<string, unknown>>;
@@ -467,17 +477,35 @@ export function createSessionHandler(
               false,
             );
           }
-          case "ledger.get":
-            return scoped(
-              strParam(params, "sessionId"),
-              "sessionId",
-              () =>
-                deps.getLedger?.({
-                  sessionId: strParam(params, "sessionId") as string,
-                  params: params ?? {},
-                }),
-              deps.getLedger !== undefined,
-            );
+          case "ledger.get": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            if (deps.getLedger !== undefined) {
+              return scoped(
+                sessionId,
+                "sessionId",
+                () =>
+                  deps.getLedger?.({
+                    sessionId,
+                    params: params ?? {},
+                  }),
+                true,
+              );
+            }
+            if (deps.ledgerForSession !== undefined) {
+              if (!isKnown(sessionId)) return notFound(sessionId);
+              const ledger = deps.ledgerForSession(sessionId);
+              if (ledger === undefined) {
+                return fail(
+                  SESSION_ERROR_CODES.sessionNotFound,
+                  `ledger not found for session: ${sessionId}`,
+                  { kind: "ledger_not_found", sessionId },
+                );
+              }
+              return ok({ sessionId, ledger });
+            }
+            return scoped(sessionId, "sessionId", () => undefined, false);
+          }
           case "checkpoint.restore": {
             const sessionId = strParam(params, "sessionId");
             if (sessionId === undefined) return invalidParams("sessionId");
