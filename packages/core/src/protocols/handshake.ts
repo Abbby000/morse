@@ -10,7 +10,7 @@ import {
   type SessionProfile,
 } from "./session";
 
-const APPROVE_MODES = ["sync", "async", "none"] as const;
+export const APPROVE_MODES = ["sync", "async", "none"] as const;
 const CEILINGS = ["read-only", "propose", "apply", "autonomous"] as const;
 
 const refuse = (code: number, message: string): HandshakeRejection => ({

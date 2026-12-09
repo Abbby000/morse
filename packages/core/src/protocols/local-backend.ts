@@ -1,11 +1,19 @@
+import type { SessionProfile } from "./session";
+
 export type LocalBackendSession = {
   readonly sessionId: string;
   lastSeq: number;
+  /** Approve mode from the session profile; mode.set writes here. */
+  mode: SessionProfile["approve"];
 };
 
 export type LocalBackend = {
   readonly sessions: ReadonlyMap<string, LocalBackendSession>;
-  attach(input: { sessionId: string; lastSeq?: number }): LocalBackendSession;
+  attach(input: {
+    sessionId: string;
+    lastSeq?: number;
+    mode?: SessionProfile["approve"];
+  }): LocalBackendSession;
   detach(input: { sessionId: string }): void;
 };
 
@@ -14,11 +22,12 @@ export function createLocalBackend(): LocalBackend {
 
   return {
     sessions,
-    attach({ sessionId, lastSeq }) {
+    attach({ sessionId, lastSeq, mode }) {
       const existing = sessions.get(sessionId);
       const session: LocalBackendSession = {
         sessionId,
         lastSeq: lastSeq ?? existing?.lastSeq ?? 0,
+        mode: mode ?? existing?.mode ?? "sync",
       };
       sessions.set(sessionId, session);
       return session;

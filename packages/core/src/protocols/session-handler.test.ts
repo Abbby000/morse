@@ -262,18 +262,13 @@ describe("createSessionHandler", () => {
     for (const method of [
       "turn.interrupt",
       "approval.respond",
-      "mode.set",
       "world.query",
       "ledger.get",
       "checkpoint.restore",
       "capabilities.list",
     ] as const) {
       const params =
-        method === "mode.set"
-          ? { sessionId: "s1", mode: "propose" }
-          : method === "capabilities.list"
-            ? {}
-            : { sessionId: "s1" };
+        method === "capabilities.list" ? {} : { sessionId: "s1" };
       const res = await handler.dispatch(req(method, params));
       expect(res.error?.code).toBe(SESSION_ERROR_CODES.notImplemented);
       expect(res.error?.data).toMatchObject({ kind: "not_implemented" });
@@ -406,6 +401,33 @@ describe("createSessionHandler", () => {
       kind: "checkpoint_not_found",
       checkpointId: "nope",
     });
+  });
+
+  test("mode.set defaults to the backend approve mode; fork inherits it", async () => {
+    const backend = createLocalBackend();
+    const { kernel } = fakeKernel();
+    const handler = createSessionHandler({ backend, kernel });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+    expect(backend.sessions.get("s1")?.mode).toBe("sync");
+
+    const invalid = await handler.dispatch(
+      req("mode.set", { sessionId: "s1", mode: "propose" }, 2),
+    );
+    expect(invalid.error?.data).toMatchObject({
+      kind: "invalid_params",
+      field: "mode",
+    });
+
+    const set = await handler.dispatch(
+      req("mode.set", { sessionId: "s1", mode: "async" }, 3),
+    );
+    expect(set.result).toEqual({ sessionId: "s1", mode: "async" });
+    expect(backend.sessions.get("s1")?.mode).toBe("async");
+
+    await handler.dispatch(
+      req("session.fork", { sessionId: "s1", newSessionId: "s2" }, 4),
+    );
+    expect(backend.sessions.get("s2")?.mode).toBe("async");
   });
 
   test("all 12 methods are reachable through dispatch without throwing", async () => {

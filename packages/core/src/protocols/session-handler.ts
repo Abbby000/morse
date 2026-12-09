@@ -12,7 +12,7 @@ import {
 } from "../ontology/projection";
 import type { WorldModel } from "../ontology/world-model";
 import type { SessionStore } from "../ports/session";
-import { negotiate } from "./handshake";
+import { APPROVE_MODES, negotiate } from "./handshake";
 import { createLocalBackend, type LocalBackend } from "./local-backend";
 import {
   PROTOCOL_VERSION,
@@ -297,6 +297,7 @@ export function createSessionHandler(
             const forked = backend.attach({
               sessionId: newSessionId,
               lastSeq: source.lastSeq,
+              mode: source.mode,
             });
             await deps.kernel.start({ sessionId: newSessionId });
             emit(newSessionId, "session.forked", { from: sourceId });
@@ -372,11 +373,26 @@ export function createSessionHandler(
             if (sessionId === undefined) return invalidParams("sessionId");
             const mode = strParam(params, "mode");
             if (mode === undefined) return invalidParams("mode");
+            if (deps.setMode !== undefined) {
+              return scoped(
+                sessionId,
+                "sessionId",
+                () => deps.setMode?.({ sessionId, mode, params: params ?? {} }),
+                true,
+              );
+            }
+            if (!(APPROVE_MODES as readonly string[]).includes(mode)) {
+              return invalidParams("mode");
+            }
             return scoped(
               sessionId,
               "sessionId",
-              () => deps.setMode?.({ sessionId, mode, params: params ?? {} }),
-              deps.setMode !== undefined,
+              () => {
+                const session = backend.attach({ sessionId });
+                session.mode = mode as SessionProfile["approve"];
+                return { sessionId, mode: session.mode };
+              },
+              true,
             );
           }
           case "world.query": {
