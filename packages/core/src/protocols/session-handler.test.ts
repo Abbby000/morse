@@ -6,6 +6,7 @@ import {
 } from "../capabilities";
 import { fileEntityId } from "../ontology/ids";
 import { createWorldModel } from "../ontology/world-model";
+import { createApprovalResponder } from "./approval-responder";
 import type { SessionCheckpoint, SessionStore } from "../ports/session";
 
 function fakeStore(checkpoints: SessionCheckpoint[]): SessionStore {
@@ -428,6 +429,52 @@ describe("createSessionHandler", () => {
       req("session.fork", { sessionId: "s1", newSessionId: "s2" }, 4),
     );
     expect(backend.sessions.get("s2")?.mode).toBe("async");
+  });
+
+  test("approval.respond delivers to the injected responder registry", async () => {
+    const responder = createApprovalResponder();
+    const waiting = responder.waitForApproval({
+      id: "ap-9",
+      sessionId: "s1",
+    });
+    const { handler } = makeHandler({ approvalResponder: responder });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+
+    const missing = await handler.dispatch(
+      req("approval.respond", { sessionId: "s1", approvalId: "ap-9" }, 2),
+    );
+    expect(missing.error?.data).toMatchObject({
+      kind: "invalid_params",
+      field: "approved",
+    });
+    expect(responder.pending("ap-9")).toBe(true);
+
+    const unknown = await handler.dispatch(
+      req(
+        "approval.respond",
+        { sessionId: "s1", approvalId: "nope", approved: true },
+        3,
+      ),
+    );
+    expect(unknown.error?.data).toMatchObject({
+      kind: "approval_not_found",
+      approvalId: "nope",
+    });
+
+    const delivered = await handler.dispatch(
+      req(
+        "approval.respond",
+        { sessionId: "s1", approvalId: "ap-9", approved: true },
+        4,
+      ),
+    );
+    expect(delivered.result).toEqual({
+      sessionId: "s1",
+      approvalId: "ap-9",
+      approved: true,
+      delivered: true,
+    });
+    await expect(waiting).resolves.toBe(true);
   });
 
   test("all 12 methods are reachable through dispatch without throwing", async () => {

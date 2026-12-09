@@ -4,6 +4,7 @@
  * fail with a typed not-implemented JSON-RPC error instead of throwing.
  */
 import { createEventLog } from "../events/stream";
+import type { ApprovalResponder } from "./approval-responder";
 import type { CapabilityRegistry } from "../capabilities/registry";
 import {
   projectWorldModel,
@@ -51,6 +52,12 @@ export type SessionHandlerDeps = {
     sessionId: string;
     params: Readonly<Record<string, unknown>>;
   }) => Promise<unknown> | unknown;
+  /**
+   * Pending-approval registry. When no respondApproval hook is given,
+   * approval.respond delivers {approvalId, approved} to this registry.
+   * Absent both, approval.respond is typed not-implemented.
+   */
+  readonly approvalResponder?: ApprovalResponder;
   readonly setMode?: (input: {
     sessionId: string;
     mode: string;
@@ -357,17 +364,46 @@ export function createSessionHandler(
               deps.interruptTurn !== undefined ||
                 deps.kernel.interruptTurn !== undefined,
             );
-          case "approval.respond":
-            return scoped(
-              strParam(params, "sessionId"),
-              "sessionId",
-              () =>
-                deps.respondApproval?.({
-                  sessionId: strParam(params, "sessionId") as string,
-                  params: params ?? {},
-                }),
-              deps.respondApproval !== undefined,
-            );
+          case "approval.respond": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            if (deps.respondApproval !== undefined) {
+              return scoped(
+                sessionId,
+                "sessionId",
+                () =>
+                  deps.respondApproval?.({
+                    sessionId,
+                    params: params ?? {},
+                  }),
+                true,
+              );
+            }
+            if (deps.approvalResponder !== undefined) {
+              const approvalId = strParam(params, "approvalId");
+              if (approvalId === undefined) {
+                return invalidParams("approvalId");
+              }
+              const approved = params?.["approved"];
+              if (typeof approved !== "boolean") {
+                return invalidParams("approved");
+              }
+              if (!isKnown(sessionId)) return notFound(sessionId);
+              const delivered = deps.approvalResponder.respond(
+                approvalId,
+                approved,
+              );
+              if (!delivered) {
+                return fail(
+                  SESSION_ERROR_CODES.sessionNotFound,
+                  `approval not found: ${approvalId}`,
+                  { kind: "approval_not_found", approvalId },
+                );
+              }
+              return ok({ sessionId, approvalId, approved, delivered: true });
+            }
+            return scoped(sessionId, "sessionId", () => undefined, false);
+          }
           case "mode.set": {
             const sessionId = strParam(params, "sessionId");
             if (sessionId === undefined) return invalidParams("sessionId");
