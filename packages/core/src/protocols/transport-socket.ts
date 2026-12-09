@@ -157,9 +157,36 @@ export function attachSessionTransport(
     await peer.write(encodeResponseFrame(response));
   };
 
+  const methodOf = (text: string): string | undefined => {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        !("method" in parsed) ||
+        typeof parsed.method !== "string"
+      ) {
+        return undefined;
+      }
+      return parsed.method;
+    } catch {
+      return undefined;
+    }
+  };
+
   const enqueueLine = (line: string): void => {
+    const clean = line.replace(/\r$/, "");
+    const method = methodOf(clean);
+    if (method === "approval.respond" || method === "turn.interrupt") {
+      // These answer a turn already in flight. Queueing them behind
+      // that turn deadlocks sync approval and cancel.
+      void processLine(clean).catch(() => {
+        // A failed line must not stall the lines behind it.
+      });
+      return;
+    }
     queue = queue
-      .then(() => processLine(line.replace(/\r$/, "")))
+      .then(() => processLine(clean))
       .catch(() => {
         // A failed line must not stall the lines behind it.
       });

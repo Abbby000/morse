@@ -289,4 +289,73 @@ describe("real surface conformance", () => {
     client.close();
     transport.close();
   });
+
+  test("wire surface: turn.interrupt aborts the running kernel turn", async () => {
+    let releaseTurn!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseTurn = resolve;
+    });
+    let turnAborted = false;
+    let turnStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      turnStarted = resolve;
+    });
+    const gatedKernel = createKernelProcess({
+      runTurn: async ({ signal }) => {
+        turnStarted();
+        await new Promise<void>((resolve) => {
+          signal.addEventListener("abort", () => {
+            turnAborted = true;
+            resolve();
+          });
+          void gate.then(resolve);
+        });
+        if (signal.aborted) throw new Error("turn aborted");
+      },
+    });
+    const gatedHandler = createSessionHandler({
+      backend: createLocalBackend(),
+      kernel: gatedKernel,
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(gatedHandler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "s1" });
+
+    const submitted = client.dispatch("turn.submit", {
+      sessionId: "s1",
+      text: "long turn",
+    });
+    await started;
+
+    const interrupted = await client.dispatch("turn.interrupt", {
+      sessionId: "s1",
+    });
+    expect(interrupted.error).toBeUndefined();
+    const submitResponse = await submitted;
+    expect(turnAborted).toBe(true);
+    expect(submitResponse.error).toBeDefined();
+
+    const seen: SessionEvent[] = [];
+    for await (const event of client.events) {
+      seen.push(event);
+      if (seen.length >= 3) break;
+    }
+    expect(seen.map((e) => e.type)).toEqual([
+      "session.created",
+      "turn.accepted",
+      "turn.failed",
+    ]);
+
+    client.close();
+    transport.close();
+    releaseTurn();
+  });
 });
