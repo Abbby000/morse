@@ -10,6 +10,11 @@ import {
 import { createKernelProcess } from "../packages/core/src/kernel/process";
 import { createLocalBackend } from "../packages/core/src/protocols/local-backend";
 import { createSessionHandler } from "../packages/core/src/protocols/session-handler";
+import { createSessionClient } from "../packages/core/src/protocols/session-client";
+import {
+  attachSessionTransport,
+  type ByteStreamPeer,
+} from "../packages/core/src/protocols/transport-socket";
 import {
   PROTOCOL_VERSION,
   type SessionEvent,
@@ -20,7 +25,7 @@ import {
  * backend, conforming to the same FakeSurface shape the fake implements.
  * The agent boundary (runTurn) is the only stub.
  */
-function createRealSurface(): FakeSurface {
+function makeRealHandler() {
   const kernel = createKernelProcess({ runTurn: async () => {} });
   return createSessionHandler({
     backend: createLocalBackend(),
@@ -28,6 +33,41 @@ function createRealSurface(): FakeSurface {
     createSessionId: () => "real-1",
     now: () => "2026-12-09T00:00:00.000Z",
   });
+}
+
+function createRealSurface(): FakeSurface {
+  return makeRealHandler();
+}
+
+/** In-memory duplex pair (mirrors protocols/transport-socket.test.ts). */
+function createDuplexPair(): [ByteStreamPeer, ByteStreamPeer] {
+  const aListeners = new Set<(chunk: string | Uint8Array) => void>();
+  const bListeners = new Set<(chunk: string | Uint8Array) => void>();
+  const deliver = (
+    listeners: Set<(chunk: string | Uint8Array) => void>,
+    chunk: string | Uint8Array,
+  ) => {
+    for (const cb of [...listeners]) cb(chunk);
+  };
+  const a: ByteStreamPeer = {
+    write: (chunk) => deliver(bListeners, chunk),
+    onData: (cb) => {
+      aListeners.add(cb);
+      return () => {
+        aListeners.delete(cb);
+      };
+    },
+  };
+  const b: ByteStreamPeer = {
+    write: (chunk) => deliver(aListeners, chunk),
+    onData: (cb) => {
+      bListeners.add(cb);
+      return () => {
+        bListeners.delete(cb);
+      };
+    },
+  };
+  return [a, b];
 }
 
 async function takeEvents(
@@ -206,5 +246,47 @@ describe("real surface conformance", () => {
     expect(response.error?.data).toMatchObject({
       kind: "session_not_found",
     });
+  });
+
+  test("wire surface: session client over transport drives the same handler", async () => {
+    const handler = makeRealHandler();
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(handler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    const accepted = await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    expect(accepted.error).toBeUndefined();
+    expect(accepted.result).toMatchObject({ accepted: true });
+
+    const created = await client.dispatch("session.create", {
+      sessionId: "s1",
+    });
+    expect(created.error).toBeUndefined();
+    expect(created.result).toMatchObject({ sessionId: "s1" });
+
+    const submitted = await client.dispatch("turn.submit", {
+      sessionId: "s1",
+      text: "hello wire",
+    });
+    expect(submitted.error).toBeUndefined();
+
+    const seen: SessionEvent[] = [];
+    for await (const event of client.events) {
+      seen.push(event);
+      if (seen.length >= 3) break;
+    }
+    expect(seen.map((e) => e.type)).toEqual([
+      "session.created",
+      "turn.accepted",
+      "turn.completed",
+    ]);
+    expect(seen.map((e) => e.seq)).toEqual([1, 2, 3]);
+
+    client.close();
+    transport.close();
   });
 });
