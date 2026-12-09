@@ -25,6 +25,7 @@ import {
 import {
   createSessionLinks,
   delegateToChild,
+  tapSessionEvents,
 } from "../packages/core/src/protocols/session-links";
 
 /**
@@ -463,6 +464,54 @@ describe("real surface conformance", () => {
       "turn.completed",
     ]);
     expect(seen.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
+
+    client.close();
+    transport.close();
+  });
+
+  test("wire surface: tap yields only the target session events", async () => {
+    const handler = makeRealHandler();
+    const links = createSessionLinks({
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const tap = links.grant({
+      mode: "tap",
+      parentSessionId: "parent",
+      childSessionId: "target",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(handler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "parent" });
+    await client.dispatch("session.create", { sessionId: "target" });
+    await client.dispatch("turn.submit", {
+      sessionId: "parent",
+      text: "noisy",
+    });
+    await client.dispatch("turn.submit", {
+      sessionId: "target",
+      text: "signal",
+    });
+
+    const tapped: SessionEvent[] = [];
+    const tapHandler = { eventsFrom: () => client.events };
+    for await (const event of tapSessionEvents(tapHandler, links, tap.id)) {
+      tapped.push(event);
+      if (tapped.length >= 3) break;
+    }
+    expect(tapped.map((e) => e.type)).toEqual([
+      "session.created",
+      "turn.accepted",
+      "turn.completed",
+    ]);
+    expect(tapped.map((e) => e.seq)).toEqual([2, 5, 6]);
+    expect(tapped.every((e) => e.sessionId === "target")).toBe(true);
 
     client.close();
     transport.close();
