@@ -6,6 +6,20 @@ import {
 } from "../capabilities";
 import { fileEntityId } from "../ontology/ids";
 import { createWorldModel } from "../ontology/world-model";
+import type { SessionCheckpoint, SessionStore } from "../ports/session";
+
+function fakeStore(checkpoints: SessionCheckpoint[]): SessionStore {
+  const byId = new Map(checkpoints.map((c) => [c.id, c]));
+  return {
+    save: async (cp) => {
+      byId.set(cp.id, cp);
+      return { id: cp.id, createdAt: cp.createdAt };
+    },
+    load: async (id) => (id === undefined ? null : (byId.get(id) ?? null)),
+    list: async () =>
+      [...byId.values()].map((c) => ({ id: c.id, createdAt: c.createdAt })),
+  };
+}
 import { createLocalBackend } from "./local-backend";
 import {
   createSessionHandler,
@@ -357,6 +371,41 @@ describe("createSessionHandler", () => {
       req("world.query", { sessionId: "s1" }, 2),
     );
     expect(custom.result).toEqual({ custom: true });
+  });
+
+  test("checkpoint.restore loads from the injected store for host application", async () => {
+    const checkpoint: SessionCheckpoint = {
+      version: 1,
+      id: "cp1",
+      createdAt: "2026-12-09T00:00:00.000Z",
+      history: [],
+    };
+    const { handler } = makeHandler({
+      sessionStore: fakeStore([checkpoint]),
+    });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+
+    const missingId = await handler.dispatch(
+      req("checkpoint.restore", { sessionId: "s1" }, 2),
+    );
+    expect(missingId.error?.data).toMatchObject({
+      kind: "invalid_params",
+      field: "checkpointId",
+    });
+
+    const restored = await handler.dispatch(
+      req("checkpoint.restore", { sessionId: "s1", checkpointId: "cp1" }, 3),
+    );
+    expect(restored.error).toBeUndefined();
+    expect(restored.result).toEqual({ sessionId: "s1", checkpoint });
+
+    const unknown = await handler.dispatch(
+      req("checkpoint.restore", { sessionId: "s1", checkpointId: "nope" }, 4),
+    );
+    expect(unknown.error?.data).toMatchObject({
+      kind: "checkpoint_not_found",
+      checkpointId: "nope",
+    });
   });
 
   test("all 12 methods are reachable through dispatch without throwing", async () => {

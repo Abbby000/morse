@@ -11,6 +11,7 @@ import {
   type WorldProjection,
 } from "../ontology/projection";
 import type { WorldModel } from "../ontology/world-model";
+import type { SessionStore } from "../ports/session";
 import { negotiate } from "./handshake";
 import { createLocalBackend, type LocalBackend } from "./local-backend";
 import {
@@ -75,6 +76,13 @@ export type SessionHandlerDeps = {
     sessionId: string;
     params: Readonly<Record<string, unknown>>;
   }) => Promise<unknown> | unknown;
+  /**
+   * Host checkpoint store. When no restoreCheckpoint hook is given,
+   * checkpoint.restore loads via store.load(checkpointId) and returns the
+   * checkpoint for host application (the handler holds no agent to apply
+   * it to). Absent both, checkpoint.restore is typed not-implemented.
+   */
+  readonly sessionStore?: SessionStore;
   readonly listCapabilities?: (input: {
     params: Readonly<Record<string, unknown>>;
   }) => Promise<unknown> | unknown;
@@ -418,17 +426,39 @@ export function createSessionHandler(
                 }),
               deps.getLedger !== undefined,
             );
-          case "checkpoint.restore":
-            return scoped(
-              strParam(params, "sessionId"),
-              "sessionId",
-              () =>
-                deps.restoreCheckpoint?.({
-                  sessionId: strParam(params, "sessionId") as string,
-                  params: params ?? {},
-                }),
-              deps.restoreCheckpoint !== undefined,
-            );
+          case "checkpoint.restore": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            if (deps.restoreCheckpoint !== undefined) {
+              return scoped(
+                sessionId,
+                "sessionId",
+                () =>
+                  deps.restoreCheckpoint?.({
+                    sessionId,
+                    params: params ?? {},
+                  }),
+                true,
+              );
+            }
+            if (deps.sessionStore !== undefined) {
+              const checkpointId = strParam(params, "checkpointId");
+              if (checkpointId === undefined) {
+                return invalidParams("checkpointId");
+              }
+              if (!isKnown(sessionId)) return notFound(sessionId);
+              const checkpoint = await deps.sessionStore.load(checkpointId);
+              if (checkpoint === null) {
+                return fail(
+                  SESSION_ERROR_CODES.sessionNotFound,
+                  `checkpoint not found: ${checkpointId}`,
+                  { kind: "checkpoint_not_found", checkpointId },
+                );
+              }
+              return ok({ sessionId, checkpoint });
+            }
+            return scoped(sessionId, "sessionId", () => undefined, false);
+          }
           case "capabilities.list":
             if (deps.listCapabilities !== undefined) {
               return ok(await deps.listCapabilities({ params: params ?? {} }));
