@@ -44,7 +44,7 @@ function makeStack() {
   const turns: { sessionId: string; text: string }[] = [];
   const kernel = createKernelProcess({
     runTurn: async (input) => {
-      turns.push(input);
+      turns.push({ sessionId: input.sessionId, text: input.text });
     },
   });
   const handler = createSessionHandler({

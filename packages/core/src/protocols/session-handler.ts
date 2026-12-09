@@ -21,6 +21,10 @@ export type SessionKernelLike = {
   sessionIds(): readonly string[];
   start(input: { sessionId: string }): Promise<void>;
   runTurn(input: { sessionId: string; text: string }): Promise<void>;
+  /** Optional: abort the in-flight turn for a session (kernel/process.ts). */
+  readonly interruptTurn?: (input: {
+    sessionId: string;
+  }) => Promise<void> | void;
 };
 
 export type SessionHandlerDeps = {
@@ -314,15 +318,21 @@ export function createSessionHandler(
             return scoped(
               strParam(params, "sessionId"),
               "sessionId",
-              () =>
-                deps.interruptTurn?.({
-                  sessionId: strParam(params, "sessionId") as string,
-                  ...(strParam(params, "turnId") === undefined
-                    ? {}
-                    : { turnId: strParam(params, "turnId") }),
-                  params: params ?? {},
-                }),
-              deps.interruptTurn !== undefined,
+              async () => {
+                const sessionId = strParam(params, "sessionId") as string;
+                if (deps.interruptTurn !== undefined) {
+                  return deps.interruptTurn({
+                    sessionId,
+                    ...(strParam(params, "turnId") === undefined
+                      ? {}
+                      : { turnId: strParam(params, "turnId") }),
+                    params: params ?? {},
+                  });
+                }
+                return deps.kernel.interruptTurn?.({ sessionId });
+              },
+              deps.interruptTurn !== undefined ||
+                deps.kernel.interruptTurn !== undefined,
             );
           case "approval.respond":
             return scoped(

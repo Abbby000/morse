@@ -12,13 +12,43 @@ test("runTurn dispatches to the injected runTurn exactly once", async () => {
   const calls: { sessionId: string; text: string }[] = [];
   const kernelProcess = createKernelProcess({
     runTurn: async (input) => {
-      calls.push(input);
+      calls.push({ sessionId: input.sessionId, text: input.text });
+      expect(input.signal).toBeInstanceOf(AbortSignal);
     },
   });
   await kernelProcess.start({ sessionId: "s1" });
   expect(kernelProcess.sessionIds()).toEqual(["s1"]);
   await kernelProcess.runTurn({ sessionId: "s1", text: "hello" });
   expect(calls).toEqual([{ sessionId: "s1", text: "hello" }]);
+});
+
+test("interruptTurn aborts the in-flight runTurn signal", async () => {
+  let captured: AbortSignal | undefined;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const kernelProcess = createKernelProcess({
+    runTurn: async (input) => {
+      captured = input.signal;
+      await gate;
+    },
+  });
+  await kernelProcess.start({ sessionId: "s1" });
+  const running = kernelProcess.runTurn({ sessionId: "s1", text: "long" });
+  expect(captured).toBeInstanceOf(AbortSignal);
+  expect(captured!.aborted).toBe(false);
+  await kernelProcess.interruptTurn({ sessionId: "s1" });
+  expect(captured!.aborted).toBe(true);
+  release();
+  await running;
+});
+
+test("interruptTurn for an unknown or idle session is a no-op", async () => {
+  const kernelProcess = createKernelProcess({ runTurn: async () => {} });
+  await kernelProcess.start({ sessionId: "s1" });
+  await kernelProcess.interruptTurn({ sessionId: "nope" });
+  await kernelProcess.interruptTurn({ sessionId: "s1" });
 });
 
 test("runTurn propagates errors from the injected runTurn", async () => {

@@ -293,6 +293,28 @@ describe("createSessionHandler", () => {
     expect(hooked.result).toEqual({ custom: true });
   });
 
+  test("turn.interrupt falls back to kernel.interruptTurn when no hook given", async () => {
+    const interrupted: string[] = [];
+    const kernel: SessionKernelLike = {
+      sessionIds: () => ["s1"],
+      start: async () => {},
+      runTurn: async () => {},
+      interruptTurn: ({ sessionId }) => {
+        interrupted.push(sessionId);
+      },
+    };
+    const handler = createSessionHandler({
+      backend: createLocalBackend(),
+      kernel,
+    });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+    const res = await handler.dispatch(
+      req("turn.interrupt", { sessionId: "s1" }, 2),
+    );
+    expect(res.error).toBeUndefined();
+    expect(interrupted).toEqual(["s1"]);
+  });
+
   test("all 12 methods are reachable through dispatch without throwing", async () => {
     const { handler } = makeHandler();
     expect(SESSION_METHODS).toHaveLength(12);

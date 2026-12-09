@@ -6,14 +6,21 @@ export type KernelProcess = {
   sessionIds(): readonly string[];
   start(input: { sessionId: string }): Promise<void>;
   runTurn(input: { sessionId: string; text: string }): Promise<void>;
+  /** Abort the in-flight turn for a session, if any. No-op otherwise. */
+  interruptTurn(input: { sessionId: string }): Promise<void>;
   stop(): Promise<void>;
 };
 
 export function createKernelProcess(deps: {
-  runTurn: (input: { sessionId: string; text: string }) => Promise<void>;
+  runTurn: (input: {
+    sessionId: string;
+    text: string;
+    signal: AbortSignal;
+  }) => Promise<void>;
 }): KernelProcess {
   const kernel = createKernel();
   const sessions = new Set<string>();
+  const running = new Map<string, AbortController>();
 
   return {
     kernel,
@@ -24,9 +31,22 @@ export function createKernelProcess(deps: {
       sessions.add(sessionId);
     },
     runTurn: async (input) => {
-      await deps.runTurn(input);
+      const controller = new AbortController();
+      running.set(input.sessionId, controller);
+      try {
+        await deps.runTurn({ ...input, signal: controller.signal });
+      } finally {
+        if (running.get(input.sessionId) === controller) {
+          running.delete(input.sessionId);
+        }
+      }
+    },
+    interruptTurn: async ({ sessionId }) => {
+      running.get(sessionId)?.abort();
     },
     stop: async () => {
+      for (const controller of running.values()) controller.abort();
+      running.clear();
       sessions.clear();
     },
   };
