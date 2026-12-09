@@ -24,7 +24,7 @@
   "packages/core/src/agent/stable-json.ts|typed": 2,
   "packages/core/src/capabilities/ids.ts|typed": 1,
   "packages/core/src/context/compaction.ts|typed": 2,
-  "packages/core/src/ontology/ids.ts|typed": 1,
+  "packages/ontology/src/ids.ts|typed": 1,
   "packages/core/src/protocols/session.ts|typed": 2,
   "packages/core/src/runtime/fs.ts|typed": 1,
   "packages/core/src/skills/parse.ts|typed": 1,
