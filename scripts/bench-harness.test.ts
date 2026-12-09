@@ -88,6 +88,16 @@ describe("benchmark harness", () => {
     expect(result.source).toContain("surface-harness");
   });
 
+  test("measures real handler turns on the real surface", async () => {
+    const result = await runSurfaceBench({ surface: "real", turns: 3 });
+    expect(result.turns).toBe(3);
+    expect(result.okTurns).toBe(3);
+    // session.created + two events per turn (accepted, completed).
+    expect(result.eventsReceived).toBe(7);
+    expect(result.renderRate).toBeGreaterThan(0);
+    expect(result.source).toContain("real session handler");
+  });
+
   test("rejects surfaces the fake harness has not implemented", async () => {
     await expect(
       runSurfaceBench({ surface: "web", turns: 1 }),

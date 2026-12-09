@@ -12,6 +12,10 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createKernelProcess } from "../packages/core/src/kernel/process";
+import { createLocalBackend } from "../packages/core/src/protocols/local-backend";
+import { createSessionHandler } from "../packages/core/src/protocols/session-handler";
+import type { SessionEvent } from "../packages/core/src/protocols/session";
 import { resolveSurface, type FakeSurface } from "../evals/surface-harness";
 
 export type BaselineInput = {
@@ -55,7 +59,7 @@ const USAGE = [
   "Usage: bun scripts/bench-harness.ts [--surface <name>] [--turns <n>] [--json [path]]",
   "       bun scripts/bench-harness.ts --self-check",
   `Defaults: --surface ${DEFAULT_SURFACE} --turns ${DEFAULT_TURNS} --json (stdout)`,
-  "Surfaces: cli/terminal/tui run the evals fake surface; web/desktop are not implemented yet.",
+  "Surfaces: cli/terminal/tui run the evals fake surface; real runs the actual session handler and kernel in-process; web/desktop are not implemented yet.",
   "--json [path] prints the metrics JSON; with a path it also writes the same JSON there.",
   "Metrics are measured fake-surface dispatch turns/sec and process RSS samples.",
 ].join("\n");
@@ -234,10 +238,119 @@ async function dispatchTurn(
   return events;
 }
 
+async function takeEvents(
+  stream: AsyncIterable<SessionEvent>,
+  count: number,
+): Promise<SessionEvent[]> {
+  const seen: SessionEvent[] = [];
+  for await (const event of stream) {
+    seen.push(event);
+    if (seen.length >= count) break;
+  }
+  return seen;
+}
+
+/**
+ * Runs measured turns against the real session handler and kernel
+ * in-process. Events are live-tail, so each turn drains exactly its two
+ * events (accepted, completed) by cursor instead of draining to end.
+ */
+export async function runRealSurfaceBench(
+  options: BenchOptions,
+): Promise<BenchResult> {
+  const kernel = createKernelProcess({ runTurn: async () => {} });
+  const surface = createSessionHandler({
+    backend: createLocalBackend(),
+    kernel,
+    createSessionId: () => "bench",
+  });
+  const clientIdleBytes = readRssBytes(process.pid);
+  let clientPeakBytes = clientIdleBytes;
+  let firstFrameMs = 0;
+  let eventsReceived = 0;
+  let okTurns = 0;
+  const startNs = process.hrtime.bigint();
+  try {
+    const handshake = surface.handshake({
+      protocolVersion: "1.0.0",
+      approve: "none",
+      policyCeiling: "read-only",
+    });
+    if (!handshake.accepted) {
+      throw new Error(
+        `surface "real" handshake rejected: ${handshake.code} ${handshake.message}`,
+      );
+    }
+    const created = await surface.dispatch({
+      jsonrpc: "2.0",
+      method: "session.create",
+      params: { sessionId: "bench" },
+      id: 0,
+    });
+    if (created.error !== undefined) {
+      throw new Error(
+        `bench session create failed: ${created.error.code} ${created.error.message}`,
+      );
+    }
+    eventsReceived += (await takeEvents(surface.eventsFrom(0), 1)).length;
+    let cursor = 1;
+    for (let index = 0; index < options.turns; index += 1) {
+      // eslint-disable-next-line no-await-in-loop -- bench turns are sequential by definition
+      const response = await surface.dispatch({
+        jsonrpc: "2.0",
+        method: "turn.submit",
+        id: index + 1,
+        params: { sessionId: "bench", text: `bench turn ${index + 1}` },
+      });
+      if (response.error !== undefined) {
+        throw new Error(
+          `turn ${index + 1} failed: ${response.error.code} ${response.error.message}`,
+        );
+      }
+      // eslint-disable-next-line no-await-in-loop -- bench turns are sequential by definition
+      const turnEvents = await takeEvents(surface.eventsFrom(cursor), 2);
+      eventsReceived += turnEvents.length;
+      cursor = turnEvents.at(-1)?.seq ?? cursor;
+      okTurns += 1;
+      if (index === 0) {
+        firstFrameMs = Number(process.hrtime.bigint() - startNs) / 1e6;
+      }
+      clientPeakBytes = Math.max(
+        clientPeakBytes,
+        readRssBytes(process.pid),
+      );
+    }
+    const totalMs = Number(process.hrtime.bigint() - startNs) / 1e6;
+    const renderRate = totalMs > 0 ? options.turns / (totalMs / 1000) : 0;
+    const baseline = recordBaseline({
+      turns: options.turns,
+      firstFrameMs,
+      renderRate,
+      clientIdleBytes,
+      clientPeakBytes,
+      kernelGrowthBytes: clientPeakBytes - clientIdleBytes,
+      source:
+        'real session handler + kernel in-process (scripts/bench-harness --surface real); renderRate=measured dispatched turns/sec; firstFrameMs=measured first-turn ms (handshake+create+dispatch+events)',
+    });
+    return {
+      ...baseline,
+      surface: options.surface,
+      totalMs,
+      eventsReceived,
+      okTurns,
+    };
+  } finally {
+    await kernel.stop();
+  }
+}
+
 /** Runs `options.turns` measured turns against the fake surface for the kind. */
 export async function runSurfaceBench(
   options: BenchOptions,
 ): Promise<BenchResult> {
+  if (options.surface === "real") {
+    return runRealSurfaceBench(options);
+  }
   const resolvedKind = options.surface === "tui" ? "cli" : options.surface;
   const surface = resolveSurface(resolvedKind);
   const clientIdleBytes = readRssBytes(process.pid);
