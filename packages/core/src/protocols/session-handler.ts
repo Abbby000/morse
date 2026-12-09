@@ -3,6 +3,7 @@
  * process. Delegates to injected seams; methods with no seam behind them
  * fail with a typed not-implemented JSON-RPC error instead of throwing.
  */
+import { createEventLog } from "../events/stream";
 import { negotiate } from "./handshake";
 import { createLocalBackend, type LocalBackend } from "./local-backend";
 import {
@@ -99,27 +100,28 @@ export function createSessionHandler(
     });
   let turnCounter = 0;
 
-  const events: SessionEvent[] = [];
+  const eventLog = createEventLog<Omit<SessionEvent, "seq">>();
   const waiters = new Set<() => void>();
+  eventLog.subscribe(() => {
+    for (const notify of [...waiters]) notify();
+    waiters.clear();
+  });
   const emit = (
     sessionId: string,
     type: string,
     data?: Readonly<Record<string, unknown>>,
     turnId?: string,
   ): SessionEvent => {
-    const event: SessionEvent = {
-      seq: events.length + 1,
+    const sequenced = eventLog.append({
       sessionId,
       ...(turnId === undefined ? {} : { turnId }),
       ts: now(),
       type,
       ...(data === undefined ? {} : { data }),
-    };
-    events.push(event);
+    });
+    const event: SessionEvent = { seq: sequenced.seq, ...sequenced.event };
     const session = backend.sessions.get(sessionId);
     if (session) session.lastSeq = event.seq;
-    for (const notify of [...waiters]) notify();
-    waiters.clear();
     return event;
   };
 
@@ -141,16 +143,14 @@ export function createSessionHandler(
 
     eventsFrom(lastSeq: number): AsyncIterable<SessionEvent> {
       if (deps.eventsFrom) return deps.eventsFrom(lastSeq);
-      const handlerEvents = events;
       async function* stream(): AsyncGenerator<SessionEvent> {
-        let index = handlerEvents.findIndex((e) => e.seq > lastSeq);
-        if (index === -1) index = handlerEvents.length;
+        let cursor = lastSeq;
         let wake: (() => void) | undefined;
         try {
           for (;;) {
-            while (index < handlerEvents.length) {
-              yield handlerEvents[index] as SessionEvent;
-              index += 1;
+            for (const sequenced of eventLog.replay(cursor)) {
+              cursor = sequenced.seq;
+              yield { seq: sequenced.seq, ...sequenced.event };
             }
             await new Promise<void>((resolve) => {
               wake = resolve;

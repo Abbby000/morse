@@ -114,6 +114,7 @@ describe("createSessionHandler", () => {
     expect(seen.every((e) => e.sessionId === "s1")).toBe(true);
     const tail = await take(handler.eventsFrom(2), 1);
     expect(tail.map((e) => e.type)).toEqual(["turn.completed"]);
+    expect(tail.map((e) => e.seq)).toEqual([3]);
   });
 
   test("session.resume re-attaches a known session; unknown is typed", async () => {
