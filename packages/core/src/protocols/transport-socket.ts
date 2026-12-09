@@ -214,6 +214,3 @@ export function attachSessionTransport(
 
   return handle;
 }
-
-// Re-exported so callers building frames have one import for the wire seam.
-export { encodeEventFrame };

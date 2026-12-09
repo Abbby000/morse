@@ -5,7 +5,10 @@ import type {
 } from "../../protocols/async-tool";
 import {
   createAsyncToolScheduler,
+  type AsyncToolHandle,
   type AsyncToolRunner,
+  type AsyncToolScheduler,
+  type AsyncToolSteerRecord,
 } from "./scheduler";
 
 const baseRequest = (
@@ -33,12 +36,12 @@ function collect() {
 describe("createAsyncToolScheduler", () => {
   test("happy path emits queued, started, completed and resolves the result", async () => {
     const { events, onEvent } = collect();
-    const scheduler = createAsyncToolScheduler({
+    const scheduler: AsyncToolScheduler = createAsyncToolScheduler({
       run: async () => ({ lines: 3 }),
       onEvent,
       now: () => "2026-12-09T00:00:00.000Z",
     });
-    const handle = scheduler.submit(baseRequest());
+    const handle: AsyncToolHandle = scheduler.submit(baseRequest());
     // Non-serial classes start synchronously; queued is proven by the event.
     expect(handle.status).toBe("running");
     expect(events[0]?.kind).toBe("tool.queued");
@@ -217,7 +220,7 @@ describe("createAsyncToolScheduler", () => {
   });
 
   test("steer while running is deferred until the runner drains, and ledgered", async () => {
-    const steered: { id: string; message: string }[] = [];
+    const steered: AsyncToolSteerRecord[] = [];
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -230,7 +233,7 @@ describe("createAsyncToolScheduler", () => {
         return ctx.drainSteer();
       },
       onSteer: (record) => {
-        steered.push({ id: record.id, message: record.message });
+        steered.push(record);
       },
     });
     const handle = scheduler.submit(baseRequest());
@@ -239,9 +242,11 @@ describe("createAsyncToolScheduler", () => {
     release();
     await scheduler.result("call-1");
     expect(drainedAtSafePoint).toEqual(["stop that, do this instead"]);
-    expect(steered).toEqual([
-      { id: "call-1", message: "stop that, do this instead" },
-    ]);
+    expect(steered).toHaveLength(1);
+    expect(steered[0]).toMatchObject({
+      id: "call-1",
+      message: "stop that, do this instead",
+    });
     // Settled handles refuse further steering.
     expect(handle.steer("too late")).toBe(false);
     expect(scheduler.steer("nope", "hello")).toBe(false);

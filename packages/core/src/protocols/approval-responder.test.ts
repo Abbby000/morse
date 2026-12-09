@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { createApprovalResponder } from "./approval-responder";
+import {
+  createApprovalResponder,
+  type PendingApprovalRequest,
+} from "./approval-responder";
 
 describe("createApprovalResponder", () => {
   test("respond settles the waiting promise exactly once", async () => {
     const responder = createApprovalResponder();
-    const waiting = responder.waitForApproval({
-      id: "ap-1",
-      sessionId: "s1",
-    });
+    const request: PendingApprovalRequest = { id: "ap-1", sessionId: "s1" };
+    const waiting = responder.waitForApproval(request);
     expect(responder.pending("ap-1")).toBe(true);
     expect(responder.respond("ap-1", true)).toBe(true);
     await expect(waiting).resolves.toBe(true);

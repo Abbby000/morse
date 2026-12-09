@@ -3,7 +3,7 @@ import type { AgentEvent } from "@morse/core";
 import type { EventSubscriber, SessionEntry } from "./types";
 
 /** Cap on retained replay events per session; oldest are dropped first. */
-export const MAX_BUFFERED_EVENTS = 1000;
+const MAX_BUFFERED_EVENTS = 1000;
 
 function eventFrame(seq: number, event: AgentEvent): string {
   return `id: ${seq}\ndata: ${JSON.stringify(event)}\n\n`;

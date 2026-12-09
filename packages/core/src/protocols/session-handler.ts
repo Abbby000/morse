@@ -3,7 +3,7 @@
  * process. Delegates to injected seams; methods with no seam behind them
  * fail with a typed not-implemented JSON-RPC error instead of throwing.
  */
-import { createEventLog } from "../events/stream";
+import { createEventLog, type EventLog } from "../events/stream";
 import type { ApprovalResponder } from "./approval-responder";
 import type { CapabilityRegistry } from "../capabilities/registry";
 import {
@@ -151,7 +151,8 @@ export function createSessionHandler(
     });
   let turnCounter = 0;
 
-  const eventLog = createEventLog<Omit<SessionEvent, "seq">>();
+  const eventLog: EventLog<Omit<SessionEvent, "seq">> =
+    createEventLog<Omit<SessionEvent, "seq">>();
   const waiters = new Set<() => void>();
   eventLog.subscribe(() => {
     for (const notify of [...waiters]) notify();

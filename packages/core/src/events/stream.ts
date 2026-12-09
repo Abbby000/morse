@@ -1,9 +1,9 @@
-export type SequencedEvent<T> = {
+type SequencedEvent<T> = {
   readonly seq: number;
   readonly event: T;
 };
 
-export type EventListener<T> = (sequenced: SequencedEvent<T>) => void;
+type EventListener<T> = (sequenced: SequencedEvent<T>) => void;
 
 export type EventLog<T> = {
   append(event: T): SequencedEvent<T>;

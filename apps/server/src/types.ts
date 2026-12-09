@@ -18,7 +18,7 @@ export type EventSubscriber = {
   readonly close: () => void;
 };
 
-export type BufferedServerEvent = {
+type BufferedServerEvent = {
   readonly seq: number;
   readonly event: AgentEvent;
 };
