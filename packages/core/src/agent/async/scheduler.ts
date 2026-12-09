@@ -65,6 +65,7 @@ type Entry = {
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
   readonly steerBox: string[];
+  readonly entityIds: readonly string[];
   priorityOverride?: number;
   settled: boolean;
   timeout?: ReturnType<typeof setTimeout>;
@@ -80,6 +81,11 @@ export function createAsyncToolScheduler(deps: {
    * the cap fail fast with a typed retryable error instead of queueing.
    */
   readonly maxQueued?: number;
+  /**
+   * Entity ids a request touches, for disjoint-write admission: parallel
+   * only when entity sets do not overlap. Absent means no overlap checks.
+   */
+  readonly entityIdsOf?: (request: AsyncToolRequest) => readonly string[];
 }): AsyncToolScheduler {
   if (
     deps.maxQueued !== undefined &&
@@ -91,6 +97,8 @@ export function createAsyncToolScheduler(deps: {
   const byId = new Map<string, Entry>();
   const byIdempotencyKey = new Map<string, Entry>();
   const serialQueue: Entry[] = [];
+  const pendingDisjoint: Entry[] = [];
+  const runningDisjoint = new Set<Entry>();
   let serialRunning = false;
 
   const emit = (
@@ -123,9 +131,52 @@ export function createAsyncToolScheduler(deps: {
     entry.reject(new Error(message));
   };
 
+  const overlapsRunningDisjoint = (entry: Entry): boolean => {
+    if (entry.entityIds.length === 0) return false;
+    const mine = new Set(entry.entityIds);
+    for (const running of runningDisjoint) {
+      if (running.entityIds.some((id) => mine.has(id))) return true;
+    }
+    return false;
+  };
+
+  const queueFull = (): boolean =>
+    deps.maxQueued !== undefined &&
+    serialQueue.length + pendingDisjoint.length >= deps.maxQueued;
+
+  const failQueueFull = (id: string): void => {
+    const entry = byId.get(id);
+    if (entry === undefined) return;
+    settle(id);
+    entry.handle.status = "failed";
+    emit(entry, "tool.failed", {
+      error: "queue full: try again later",
+      retryable: true,
+    });
+    entry.reject(new Error("queue full: try again later"));
+  };
+
+  const pumpDisjoint = (): void => {
+    pendingDisjoint.sort(
+      (a, b) =>
+        (b.priorityOverride ?? b.request.priority ?? 0) -
+        (a.priorityOverride ?? a.request.priority ?? 0),
+    );
+    for (let i = pendingDisjoint.length - 1; i >= 0; i--) {
+      const candidate = pendingDisjoint[i]!;
+      if (!overlapsRunningDisjoint(candidate)) {
+        pendingDisjoint.splice(i, 1);
+        void start(candidate.request.id);
+      }
+    }
+  };
+
   const start = async (id: string): Promise<void> => {
     const entry = byId.get(id);
     if (entry === undefined) return;
+    if (entry.request.concurrencyClass === "disjoint-write") {
+      runningDisjoint.add(entry);
+    }
     entry.handle.status = "running";
     emit(entry, "tool.started");
     entry.timeout = setTimeout(() => {
@@ -153,6 +204,11 @@ export function createAsyncToolScheduler(deps: {
         return;
       }
       fail(id, message);
+    } finally {
+      if (entry.request.concurrencyClass === "disjoint-write") {
+        runningDisjoint.delete(entry);
+        pumpDisjoint();
+      }
     }
   };
 
@@ -208,8 +264,10 @@ export function createAsyncToolScheduler(deps: {
     const entry = byId.get(id);
     if (entry === undefined || entry.settled) return false;
     if (entry.handle.status === "queued") {
-      const index = serialQueue.indexOf(entry);
-      if (index >= 0) serialQueue.splice(index, 1);
+      const serialIndex = serialQueue.indexOf(entry);
+      if (serialIndex >= 0) serialQueue.splice(serialIndex, 1);
+      const disjointIndex = pendingDisjoint.indexOf(entry);
+      if (disjointIndex >= 0) pendingDisjoint.splice(disjointIndex, 1);
     }
     markCancelled(id);
     return true;
@@ -246,6 +304,7 @@ export function createAsyncToolScheduler(deps: {
       resolve,
       reject,
       steerBox: [],
+      entityIds: deps.entityIdsOf?.(request) ?? [],
       settled: false,
     };
     byId.set(request.id, entry);
@@ -259,22 +318,21 @@ export function createAsyncToolScheduler(deps: {
     }
 
     if (request.concurrencyClass === "serial") {
-      if (
-        deps.maxQueued !== undefined &&
-        serialRunning &&
-        serialQueue.length >= deps.maxQueued
-      ) {
-        settle(request.id);
-        entry.handle.status = "failed";
-        emit(entry, "tool.failed", {
-          error: "queue full: try again later",
-          retryable: true,
-        });
-        entry.reject(new Error("queue full: try again later"));
+      if (serialRunning && queueFull()) {
+        failQueueFull(request.id);
         return handle;
       }
       serialQueue.push(entry);
       pumpSerial();
+    } else if (
+      request.concurrencyClass === "disjoint-write" &&
+      overlapsRunningDisjoint(entry)
+    ) {
+      if (queueFull()) {
+        failQueueFull(request.id);
+        return handle;
+      }
+      pendingDisjoint.push(entry);
     } else {
       void start(request.id);
     }

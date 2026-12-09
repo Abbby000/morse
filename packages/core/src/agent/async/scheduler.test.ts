@@ -297,6 +297,106 @@ describe("createAsyncToolScheduler", () => {
     ).toThrow("maxQueued must be a non-negative integer");
   });
 
+  test("disjoint-write calls with overlapping entities serialize", async () => {
+    const started: string[] = [];
+    let releaseFirst!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const scheduler = createAsyncToolScheduler({
+      run: async (request) => {
+        started.push(request.id);
+        if (request.id === "first") await gate;
+        return "ok";
+      },
+      entityIdsOf: (request) =>
+        request.id === "third" ? ["file:b"] : ["file:a"],
+    });
+    const disjoint = (id: string) =>
+      baseRequest({
+        id,
+        idempotencyKey: `k-${id}`,
+        concurrencyClass: "disjoint-write",
+      });
+    scheduler.submit(disjoint("first"));
+    const overlapping = scheduler.submit(disjoint("second"));
+    const disjointOther = scheduler.submit(disjoint("third"));
+    expect(overlapping.status).toBe("queued");
+    expect(disjointOther.status).toBe("running");
+    releaseFirst();
+    await scheduler.result("first");
+    await scheduler.result("second");
+    await scheduler.result("third");
+    expect(started).toEqual(["first", "third", "second"]);
+  });
+
+  test("disjoint-write without an entity extractor stays parallel", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const scheduler = createAsyncToolScheduler({
+      run: async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await Bun.sleep(15);
+        active -= 1;
+        return "ok";
+      },
+    });
+    const a = scheduler.submit(
+      baseRequest({
+        id: "d1",
+        idempotencyKey: "k-d1",
+        concurrencyClass: "disjoint-write",
+      }),
+    );
+    const b = scheduler.submit(
+      baseRequest({
+        id: "d2",
+        idempotencyKey: "k-d2",
+        concurrencyClass: "disjoint-write",
+      }),
+    );
+    await scheduler.result(a.id);
+    await scheduler.result(b.id);
+    expect(maxActive).toBe(2);
+  });
+
+  test("cancelling a queued disjoint-write call means it never starts", async () => {
+    const started: string[] = [];
+    let releaseFirst!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const scheduler = createAsyncToolScheduler({
+      run: async (request) => {
+        started.push(request.id);
+        if (request.id === "first") await gate;
+        return "ok";
+      },
+      entityIdsOf: () => ["file:a"],
+    });
+    scheduler.submit(
+      baseRequest({
+        id: "first",
+        idempotencyKey: "k-first",
+        concurrencyClass: "disjoint-write",
+      }),
+    );
+    const victim = scheduler.submit(
+      baseRequest({
+        id: "victim",
+        idempotencyKey: "k-victim",
+        concurrencyClass: "disjoint-write",
+      }),
+    );
+    expect(victim.status).toBe("queued");
+    expect(scheduler.cancel("victim")).toBe(true);
+    releaseFirst();
+    await scheduler.result("first");
+    expect(started).toEqual(["first"]);
+    expect(victim.status).toBe("cancelled");
+  });
+
   test("steer on a queued serial call reprioritizes and is drained at start", async () => {
     const order: string[] = [];
     let releaseFirst!: () => void;
