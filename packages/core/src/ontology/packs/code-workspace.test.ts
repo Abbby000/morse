@@ -40,6 +40,30 @@ describe("code-workspace ontology pack", () => {
     ).toBe(true);
   });
 
+  test("declares real tool names as capabilities across the pack", () => {
+    const capabilities = new Set(
+      CODE_WORKSPACE_PACK.entityTypes.flatMap(
+        (entityType) => entityType.capabilities,
+      ),
+    );
+    for (const tool of ["read", "edit", "write", "search", "list", "bash"]) {
+      expect(capabilities.has(tool)).toBe(true);
+    }
+  });
+
+  test("carries a typed deny rule for edit without a fresh receipt", () => {
+    const rule = CODE_WORKSPACE_PACK.constraints?.find(
+      (constraint) => constraint.name === "edit-needs-fresh-receipt",
+    );
+    expect(rule).toEqual({
+      name: "edit-needs-fresh-receipt",
+      kind: "requires",
+      policy: "deny",
+      capability: "edit",
+      requires: "fresh-read-receipt:{path}",
+    });
+  });
+
   test("requires a checkpoint snapshot before mutation", () => {
     const checkpoint = byName("Checkpoint")?.preconditions ?? [];
     expect(
