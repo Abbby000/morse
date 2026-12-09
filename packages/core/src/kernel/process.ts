@@ -34,6 +34,11 @@ export function createKernelProcess(deps: {
       if (!sessions.has(input.sessionId)) {
         throw new Error(`unknown session "${input.sessionId}"`);
       }
+      if (running.has(input.sessionId)) {
+        throw new Error(
+          `session "${input.sessionId}" already has a turn running`,
+        );
+      }
       const controller = new AbortController();
       running.set(input.sessionId, controller);
       try {

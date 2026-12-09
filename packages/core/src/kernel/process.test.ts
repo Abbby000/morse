@@ -99,6 +99,30 @@ test("runTurn for an unknown session rejects without dispatching", async () => {
   expect(dispatches).toBe(0);
 });
 
+test("a second concurrent turn for the same session is rejected", async () => {
+  let releaseFirst!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let dispatches = 0;
+  const kernelProcess = createKernelProcess({
+    runTurn: async () => {
+      dispatches += 1;
+      await gate;
+    },
+  });
+  await kernelProcess.start({ sessionId: "s1" });
+  const first = kernelProcess.runTurn({ sessionId: "s1", text: "first" });
+  await expect(
+    kernelProcess.runTurn({ sessionId: "s1", text: "second" }),
+  ).rejects.toThrow('session "s1" already has a turn running');
+  expect(dispatches).toBe(1);
+  releaseFirst();
+  await first;
+  await kernelProcess.runTurn({ sessionId: "s1", text: "third" });
+  expect(dispatches).toBe(2);
+});
+
 test("start after stop re-registers the session and dispatches turns", async () => {
   const calls: string[] = [];
   const kernelProcess = createKernelProcess({
