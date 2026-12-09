@@ -29,6 +29,35 @@ tree is quiet — `docs/generated/*` still mention opencode; `generated-modules.
 is currently dirty in the other session. Historical mentions in
 `docs/canonical/decisions.tsv` / `server.md` left intact.
 
+## Wave alignment vs Temp/100x/08 (added 2026-12-09)
+
+Serial spine: `P0 -> P1 -> P2 -> P4 -> C1 -> C3 -> C4` (08:119). One owner at
+a time; everything else fans out. Status of every wave slot:
+
+| Wave | Slot | State | Evidence / owner |
+| ---- | ---- | ----- | ---------------- |
+| 0 | P0 protocol split | LEFT — deferred | Serial spine head; needs manifest-wide change (`architecture.json`, snapshot, modules) while other session is active. One owner, when tree is quiet. |
+| 0 | A2 mandatory pep | LEFT — blocked | `agent/types.ts` + hosts are dirty in other session (their t8/output-store audit). |
+| 0 | E0 checkers wired-or-parked | LEFT — likely other session | `scripts/check-static.ts` went dirty mid-session; observable progress there may already be theirs. Re-audit after it settles. |
+| 0 | D0 ADR-0002 | IN PROGRESS (this session) | ADR file under `docs/canonical/adr/`; records P0 decision + opencode removal. |
+| 1 | P1 event stream/seq/replay | LEFT — blocked on journal | `events/journal.ts` dirty in other session; revisit after. |
+| 1 | P2 session handler (12 methods) | IN PROGRESS (subagent) | New `protocols/session-handler.ts` + test against existing types/backend. |
+| 1 | C0 `@morse/client` contract | LEFT | Depends on P0 package split decision (D0 first). |
+| 1 | A4 caps/checkpoints | PARTIAL | Cap already dispatched (`tools/index.ts:160`, parity finding); expand tool IN PROGRESS (subagent, `tools/expand.ts`). Checkpointed adapter tools LEFT. |
+| 1 | E3 eval repeats/variance | DONE `f48c610` | `--repeat`, pass counts, duration mean/stddev. |
+| 2 | P4 kernel daemon/socket | PARTIAL | `KernelProcess.runTurn` wired (`f48c610`); socket daemon + reattach LEFT. |
+| 2 | C1 TUI thin client | PARTIAL | Live-text cap done (`f48c610`); thin-client transport LEFT. |
+| 2 | C2 classic hardening | LEFT — blocked | `classic/repl*` dirty in other session. |
+| 2 | A3 acceptance/ledger | LEFT — blocked | `core/src/verify/*` dirty in other session. |
+| 2 | A7 pack loader/spans | LEFT — blocked | `ontology/packs/*` dirty in other session. |
+| 3 | E2 perf harness + baselines | PARTIAL | bench-harness fixed (`97e8588`); committed baselines + gate wiring LEFT (needs real-surface metrics, C3). |
+| 3 | P3, A5, A8, C3 | LEFT | Depend on W1/W2 spine. `--surface` parse (W1 seam for C3) done in `f48c610`. |
+| 4-5 | P5 P6 C4 A6 A9 E4 / C5 C7 A12 C6 mesh | LEFT | Downstream of spine. |
+
+Next focus order for this session: D0 -> P2 -> A4-expand (now), then
+P0 (spine head, quiet tree) -> P1 -> P2-complete -> P4. E0/A2/C2/A3/A7 stay
+with the other session until their dirty zones settle.
+
 ## Claimed-by-other-session zones (not touched by this session)
 
 `packages/core/src/{agent,context,verify,ontology}`, `packages/connect/src/model-adapter`,
