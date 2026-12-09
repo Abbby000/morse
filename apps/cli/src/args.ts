@@ -23,6 +23,7 @@ export type Options = {
   promptFile?: string;
   dryRun: boolean;
   outputFormat?: "plain" | "json";
+  surface?: "cli" | "terminal" | "web" | "desktop";
   listTools: boolean;
   printModel: boolean;
   quiet: boolean;
@@ -54,6 +55,7 @@ export function parseArgs(argv: readonly string[]): Options {
     promptFile: undefined,
     dryRun: false,
     outputFormat: undefined,
+    surface: undefined,
     listTools: false,
     printModel: false,
     quiet: false,
@@ -75,6 +77,18 @@ export function parseArgs(argv: readonly string[]): Options {
       options.errors.push("--output-format expects plain or json");
     }
   };
+  const setSurface = (value: string): void => {
+    if (
+      value === "cli" ||
+      value === "terminal" ||
+      value === "web" ||
+      value === "desktop"
+    ) {
+      options.surface = value;
+    } else {
+      options.errors.push("--surface expects cli, terminal, web, or desktop");
+    }
+  };
   const setTheme = (value: string): void => {
     if (value === "dark" || value === "light" || value === "auto") {
       options.theme = value;
@@ -94,6 +108,7 @@ export function parseArgs(argv: readonly string[]): Options {
     ["--max-turns", setMaxTurns],
     ["--theme", setTheme],
     ["--output-format", setOutputFormat],
+    ["--surface", setSurface],
   ]);
   const boolFlags = new Map<string, () => void>([
     ["--models", () => (options.showModels = true)],

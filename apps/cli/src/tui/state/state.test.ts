@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentEvent } from "@morse/core";
-import { initialState, notice, reduce, settleRun, statusLine } from "./state";
+import {
+  MAX_LIVE_TEXT_CHARS,
+  initialState,
+  notice,
+  reduce,
+  settleRun,
+  statusLine,
+} from "./state";
 
 const config = { model: "luna" };
 
@@ -21,6 +28,31 @@ describe("tui reducer", () => {
       text: "checking the file",
       streaming: true,
     });
+  });
+
+  test("live streaming text is capped, keeping the tail", () => {
+    const events: AgentEvent[] = [{ type: "run_start" }];
+    for (let i = 0; i < 40; i++) {
+      events.push({
+        type: "assistant_text_delta",
+        text: "x".repeat(1000),
+      });
+    }
+    events.push({ type: "assistant_text_delta", text: "END" });
+    const state = apply(events);
+    const item = state.live.at(-1);
+    if (item?.kind !== "assistant") throw new Error("no assistant item");
+    expect(item.text.length).toBeLessThanOrEqual(MAX_LIVE_TEXT_CHARS);
+    expect(item.text.endsWith("END")).toBe(true);
+  });
+
+  test("a single oversized delta is capped on arrival", () => {
+    const state = apply([
+      { type: "assistant_text_delta", text: "y".repeat(50_000) },
+    ]);
+    const item = state.live.at(-1);
+    if (item?.kind !== "assistant") throw new Error("no assistant item");
+    expect(item.text.length).toBe(MAX_LIVE_TEXT_CHARS);
   });
 
   test("assistant text after reasoning starts a separate item", () => {

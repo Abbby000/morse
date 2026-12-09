@@ -534,6 +534,9 @@ function applyToolResult(
 
 export const MAX_SETTLED_ITEMS = 1000;
 
+/** Per-item cap on live streaming text; the tail is kept, like settled trim. */
+export const MAX_LIVE_TEXT_CHARS = 30000;
+
 function appendSettled(state: AppState, item: TranscriptItem): AppState {
   return {
     ...state,
@@ -551,7 +554,9 @@ function appendStream(
     return {
       ...state,
       live: state.live.map((item) =>
-        item === last ? { ...item, text: item.text + text } : item,
+        item === last
+          ? { ...item, text: (item.text + text).slice(-MAX_LIVE_TEXT_CHARS) }
+          : item,
       ),
     };
   }
@@ -559,7 +564,13 @@ function appendStream(
     ...state,
     live: [
       ...state.live,
-      { id: id(), kind, text, streaming: true, ts: Date.now() },
+      {
+        id: id(),
+        kind,
+        text: text.slice(-MAX_LIVE_TEXT_CHARS),
+        streaming: true,
+        ts: Date.now(),
+      },
     ],
   };
 }

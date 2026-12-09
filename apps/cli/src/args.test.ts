@@ -43,6 +43,7 @@ test("parseArgs reads flags, values, and the task", () => {
     promptFile: undefined,
     dryRun: false,
     outputFormat: undefined,
+    surface: undefined,
     listTools: false,
     printModel: false,
     quiet: false,
@@ -223,6 +224,26 @@ test("--output-format accepts plain and json only", () => {
   expect(parseArgs(["--output-format=json"]).outputFormat).toBe("json");
   expect(parseArgs(["--output-format=yaml"]).errors).toEqual([
     "--output-format expects plain or json",
+  ]);
+});
+
+test("--surface accepts the harness surface names", () => {
+  expect(parseArgs(["--surface", "cli", "fix"]).surface).toBe("cli");
+  expect(parseArgs(["--surface", "terminal", "fix"]).surface).toBe("terminal");
+  expect(parseArgs(["--surface=web", "fix"]).surface).toBe("web");
+  expect(parseArgs(["--surface=desktop", "fix"]).surface).toBe("desktop");
+  expect(parseArgs(["--surface", "cli", "fix"]).task).toBe("fix");
+  expect(parseArgs(["fix"]).surface).toBeUndefined();
+});
+
+test("an unknown --surface value is an error and stays unset", () => {
+  const options = parseArgs(["--surface", "embed", "fix"]);
+  expect(options.surface).toBeUndefined();
+  expect(options.errors).toEqual([
+    "--surface expects cli, terminal, web, or desktop",
+  ]);
+  expect(parseArgs(["--surface"]).errors).toEqual([
+    "--surface expects a value",
   ]);
 });
 
