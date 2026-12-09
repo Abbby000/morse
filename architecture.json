@@ -28,6 +28,19 @@
       "deny": []
     },
     {
+      "name": "@morse/ontology",
+      "src": "packages/ontology/src",
+      "relativeBase": "packages/ontology/src",
+      "allow": {
+        "builtins": false,
+        "self": false,
+        "external": "none",
+        "packages": [],
+        "deepImportDenied": []
+      },
+      "deny": []
+    },
+    {
       "name": "@morse/core",
       "src": "packages/core/src",
       "relativeBase": "packages/core/src",
@@ -35,7 +48,7 @@
         "builtins": true,
         "self": false,
         "external": "all",
-        "packages": [],
+        "packages": ["@morse/ontology"],
         "deepImportDenied": []
       },
       "deny": [
@@ -56,7 +69,7 @@
         "builtins": true,
         "self": false,
         "external": "all",
-        "packages": [],
+        "packages": ["@morse/ontology"],
         "deepImportDenied": [
           "@morse/core",
           "@morse/connect",
@@ -78,7 +91,8 @@
           "@morse/core",
           "@morse/connect",
           "@morse/adapters-codex",
-          "@morse/adapters-local"
+          "@morse/adapters-local",
+          "@morse/ontology"
         ],
         "deepImportDenied": []
       },
