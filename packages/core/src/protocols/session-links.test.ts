@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { fileEntityId } from "../ontology/ids";
+import { createWorldModel } from "../ontology/world-model";
+import type { SessionEvent } from "./session";
 import {
   createSessionLinks,
+  queryBorrowedWorld,
+  tapSessionEvents,
   LINK_GRANT_CEILINGS,
   type SessionLink,
   type SessionLinkEvent,
@@ -133,5 +138,129 @@ describe("createSessionLinks", () => {
     registry.revoke(second.id);
     expect(registry.listFor("p1")).toHaveLength(1);
     expect(registry.listFor("p2")).toHaveLength(1);
+  });
+
+  const ev = (
+    seq: number,
+    sessionId: string,
+    type: SessionEvent["type"] = "turn.accepted",
+  ): SessionEvent => ({
+    seq,
+    sessionId,
+    ts: "2026-12-09T00:00:00.000Z",
+    type,
+  });
+
+  test("tap yields only the target session's events", async () => {
+    const { links } = collect();
+    const tap = links.grant({
+      mode: "tap",
+      parentSessionId: "parent",
+      childSessionId: "target",
+    });
+    const handler = {
+      eventsFrom: async function* () {
+        yield ev(1, "other");
+        yield ev(2, "target");
+        yield ev(3, "other");
+        yield ev(4, "target", "turn.completed");
+      },
+    };
+    const seen: SessionEvent[] = [];
+    for await (const event of tapSessionEvents(handler, links, tap.id)) {
+      seen.push(event);
+    }
+    expect(seen.map((e) => e.seq)).toEqual([2, 4]);
+  });
+
+  test("tap ends when the link is revoked mid-stream", async () => {
+    const { links } = collect();
+    const tap = links.grant({
+      mode: "tap",
+      parentSessionId: "parent",
+      childSessionId: "target",
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const handler = {
+      eventsFrom: async function* () {
+        yield ev(1, "target");
+        await gate;
+        yield ev(2, "target");
+      },
+    };
+    const iterator = tapSessionEvents(handler, links, tap.id)[
+      Symbol.asyncIterator
+    ]();
+    expect((await iterator.next()).value?.seq).toBe(1);
+    links.revoke(tap.id);
+    release();
+    expect((await iterator.next()).done).toBe(true);
+  });
+
+  test("tap on an unknown link yields nothing", async () => {
+    const { links } = collect();
+    const handler = {
+      eventsFrom: async function* () {
+        yield ev(1, "target");
+      },
+    };
+    const seen: SessionEvent[] = [];
+    for await (const event of tapSessionEvents(handler, links, "nope")) {
+      seen.push(event);
+    }
+    expect(seen).toEqual([]);
+  });
+
+  test("borrow projects the child world model under budget", () => {
+    const { links } = collect();
+    const borrow = links.grant({
+      mode: "borrow",
+      parentSessionId: "parent",
+      childSessionId: "child",
+    });
+    const model = createWorldModel();
+    model.addEntity({
+      id: fileEntityId("src/a.ts")!,
+      type: "File",
+      props: { path: "src/a.ts", hash: "abc" },
+      provenance: { source: "read tool", trust: "tool-data" },
+    });
+    const projection = queryBorrowedWorld(links, borrow.id, {
+      worldFor: (sessionId) => (sessionId === "child" ? model : undefined),
+      budgetTokens: 1000,
+    });
+    expect(projection?.spans).toHaveLength(1);
+    expect(projection?.spans[0]?.instruction).toBe(false);
+    expect(projection?.text).toContain("File src/a.ts");
+  });
+
+  test("borrow rejects non-borrow links and missing worlds return undefined", () => {
+    const { links } = collect();
+    const tap = links.grant({
+      mode: "tap",
+      parentSessionId: "parent",
+      childSessionId: "target",
+    });
+    expect(() =>
+      queryBorrowedWorld(links, tap.id, {
+        worldFor: () => undefined,
+        budgetTokens: 100,
+      }),
+    ).toThrow("does not allow borrow");
+
+    const borrow = links.grant({
+      mode: "borrow",
+      parentSessionId: "parent",
+      childSessionId: "child",
+    });
+    expect(
+      queryBorrowedWorld(links, borrow.id, {
+        worldFor: () => undefined,
+        budgetTokens: 100,
+      }),
+    ).toBeUndefined();
   });
 });

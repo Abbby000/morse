@@ -8,8 +8,16 @@
  * enforced by the ledger/A6 integration later).
  *
  * Registry only — no protocol methods yet; link.* wire methods wait for
- * the P0 protocol split so shapes do not churn twice.
+ * the P0 protocol split so shapes do not churn twice. Read helpers
+ * (tapSessionEvents, queryBorrowedWorld) consume links today.
  */
+import {
+  projectWorldModel,
+  type ProjectionInput,
+  type WorldProjection,
+} from "../ontology/projection";
+import type { WorldModel } from "../ontology/world-model";
+import type { SessionEvent, SessionProtocol } from "./session";
 
 export type SessionLinkMode = "tap" | "borrow" | "delegate";
 
@@ -184,4 +192,60 @@ export function createSessionLinks(deps?: {
       return true;
     },
   };
+}
+
+/**
+ * Tap read path: yields only events from the link's child session.
+ * Unknown or revoked links, or links without session:read, yield nothing.
+ * Revocation mid-stream ends iteration at the next event.
+ */
+export async function* tapSessionEvents(
+  handler: Pick<SessionProtocol, "eventsFrom">,
+  links: SessionLinks,
+  linkId: string,
+  lastSeq = 0,
+): AsyncIterable<SessionEvent> {
+  const link = links.get(linkId);
+  if (link === undefined || link.childSessionId === undefined) return;
+  if (!links.allows(linkId, "session:read")) return;
+  const target = link.childSessionId;
+  for await (const event of handler.eventsFrom(lastSeq)) {
+    if (!links.allows(linkId, "session:read")) return;
+    if (event.sessionId === target) yield event;
+  }
+}
+
+/**
+ * Borrow read path: projects the child session's world model under a
+ * budget. Throws when the link is not an authorized borrow link;
+ * returns undefined when the host has no world model for the child.
+ */
+export function queryBorrowedWorld(
+  links: SessionLinks,
+  linkId: string,
+  deps: {
+    readonly worldFor: (
+      sessionId: string,
+    ) => WorldModel | undefined;
+    readonly project?: (input: ProjectionInput) => WorldProjection;
+    readonly budgetTokens: number;
+    readonly goal?: string;
+  },
+): WorldProjection | undefined {
+  const link = links.get(linkId);
+  if (
+    link === undefined ||
+    link.mode !== "borrow" ||
+    link.childSessionId === undefined ||
+    !links.allows(linkId, "session:read")
+  ) {
+    throw new Error(`link "${linkId}" does not allow borrow`);
+  }
+  const worldModel = deps.worldFor(link.childSessionId);
+  if (worldModel === undefined) return undefined;
+  return (deps.project ?? projectWorldModel)({
+    worldModel,
+    ...(deps.goal === undefined ? {} : { goal: deps.goal }),
+    budgetTokens: deps.budgetTokens,
+  });
 }
