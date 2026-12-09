@@ -50,7 +50,7 @@ a time; everything else fans out. Status of every wave slot:
 | 2 | C2 classic hardening | LEFT — blocked | `classic/repl*` dirty in other session. |
 | 2 | A3 acceptance/ledger | LEFT — blocked | `core/src/verify/*` dirty in other session. |
 | 2 | A7 pack loader/spans | LEFT — blocked | `ontology/packs/*` dirty in other session. |
-| 3 | E2 perf harness + baselines | PARTIAL | bench-harness fixed (`97e8588`); committed baselines + gate wiring LEFT (needs real-surface metrics, C3). |
+| 3 | E2 perf harness + baselines | PARTIAL | Bench-harness fixed (`97e8588`); committed baseline `perf/baselines/cli.json` + parked-gate note `perf/README.md` (checker fails render-rate 3064-8590 vs budget 30 by design — fake dispatch != renders; wire gate only after C3 real-surface). Bench now mkdirs `--json` paths. |
 | 3 | P3, A5, A8, C3 | LEFT | Depend on W1/W2 spine. `--surface` parse (W1 seam for C3) done in `f48c610`. |
 | 4-5 | P5 P6 C4 A6 A9 E4 / C5 C7 A12 C6 mesh | LEFT (P5 partial) | P5 pulled forward by user direction: server SSE replay DONE this round (`apps/server`: buffered events seq 1.., `id:` frames, `?since=`/`Last-Event-ID`, cap 1000). LEFT: WS transport, scoped auth/tenancy (P6), rest downstream of spine. |
 

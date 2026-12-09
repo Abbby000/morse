@@ -10,8 +10,8 @@
  * `source` field on every result says so. Do not optimize before a baseline
  * is recorded.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { resolveSurface, type FakeSurface } from "../evals/surface-harness";
 
 export type BaselineInput = {
@@ -312,6 +312,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const json = JSON.stringify(result, null, 2);
   if (args.options.jsonPath !== undefined) {
     try {
+      mkdirSync(dirname(args.options.jsonPath), { recursive: true });
       writeFileSync(args.options.jsonPath, `${json}\n`, "utf8");
     } catch (error) {
       console.error(
