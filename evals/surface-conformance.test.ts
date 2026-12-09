@@ -10,6 +10,8 @@ import {
 import { createKernelProcess } from "../packages/core/src/kernel/process";
 import { createLocalBackend } from "../packages/core/src/protocols/local-backend";
 import { createSessionHandler } from "../packages/core/src/protocols/session-handler";
+import { createApprovalResponder } from "../packages/core/src/protocols/approval-responder";
+import { createResponderApprovalGate } from "../packages/core/src/protocols/approval-gate";
 import { createSessionClient } from "../packages/core/src/protocols/session-client";
 import {
   attachSessionTransport,
@@ -357,5 +359,54 @@ describe("real surface conformance", () => {
     client.close();
     transport.close();
     releaseTurn();
+  });
+
+  test("wire surface: approval gate settles via client approval.respond", async () => {
+    const responder = createApprovalResponder();
+    let counter = 0;
+    const gate = createResponderApprovalGate(responder, {
+      sessionId: "s1",
+      createApprovalId: () => `ap-wire-${++counter}`,
+    });
+    const gatedHandler = createSessionHandler({
+      backend: createLocalBackend(),
+      kernel: createKernelProcess({ runTurn: async () => {} }),
+      approvalResponder: responder,
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(gatedHandler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "s1" });
+
+    const asking = gate.approve({ command: "make deploy", cwd: "/work" });
+    expect(responder.pending("ap-wire-1")).toBe(true);
+
+    const granted = await client.dispatch("approval.respond", {
+      sessionId: "s1",
+      approvalId: "ap-wire-1",
+      approved: true,
+    });
+    expect(granted.error).toBeUndefined();
+    expect(granted.result).toMatchObject({ delivered: true });
+    await expect(asking).resolves.toBe(true);
+
+    const deniedAsking = gate.approve({ command: "rm -rf x", cwd: "/work" });
+    const denied = await client.dispatch("approval.respond", {
+      sessionId: "s1",
+      approvalId: "ap-wire-2",
+      approved: false,
+    });
+    expect(denied.error).toBeUndefined();
+    await expect(deniedAsking).resolves.toBe(false);
+
+    client.close();
+    transport.close();
   });
 });
