@@ -8,6 +8,8 @@ import {
   type FakeSurface,
 } from "./surface-harness";
 import { createKernelProcess } from "../packages/core/src/kernel/process";
+import { fileEntityId } from "../packages/core/src/ontology/ids";
+import { createWorldModel } from "../packages/core/src/ontology/world-model";
 import { createLocalBackend } from "../packages/core/src/protocols/local-backend";
 import { createSessionHandler } from "../packages/core/src/protocols/session-handler";
 import { createApprovalResponder } from "../packages/core/src/protocols/approval-responder";
@@ -512,6 +514,48 @@ describe("real surface conformance", () => {
     ]);
     expect(tapped.map((e) => e.seq)).toEqual([2, 5, 6]);
     expect(tapped.every((e) => e.sessionId === "target")).toBe(true);
+
+    client.close();
+    transport.close();
+  });
+
+  test("wire surface: borrow world.query returns the child projection", async () => {
+    const model = createWorldModel();
+    model.addEntity({
+      id: fileEntityId("src/a.ts")!,
+      type: "File",
+      props: { path: "src/a.ts", hash: "abc" },
+      provenance: { source: "read tool", trust: "tool-data" },
+    });
+    const gatedHandler = createSessionHandler({
+      backend: createLocalBackend(),
+      kernel: createKernelProcess({ runTurn: async () => {} }),
+      worldModel: model,
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(gatedHandler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "child" });
+
+    const queried = await client.dispatch("world.query", {
+      sessionId: "child",
+      budgetTokens: 1000,
+    });
+    expect(queried.error).toBeUndefined();
+    const result = queried.result as {
+      spans: { instruction: boolean }[];
+      text: string;
+    };
+    expect(result.spans).toHaveLength(1);
+    expect(result.spans[0]!.instruction).toBe(false);
+    expect(result.text).toContain("File src/a.ts");
 
     client.close();
     transport.close();
