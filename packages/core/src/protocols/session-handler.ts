@@ -1,0 +1,386 @@
+/**
+ * In-process SessionProtocol handler over the local backend and a kernel
+ * process. Delegates to injected seams; methods with no seam behind them
+ * fail with a typed not-implemented JSON-RPC error instead of throwing.
+ */
+import { negotiate } from "./handshake";
+import { createLocalBackend, type LocalBackend } from "./local-backend";
+import {
+  PROTOCOL_VERSION,
+  type SessionEvent,
+  type SessionProfile,
+  type SessionProtocol,
+  type SessionRequest,
+  type SessionResponse,
+} from "./session";
+
+/** The KernelProcess surface this handler needs (`kernel/process.ts`). */
+export type SessionKernelLike = {
+  sessionIds(): readonly string[];
+  start(input: { sessionId: string }): Promise<void>;
+  runTurn(input: { sessionId: string; text: string }): Promise<void>;
+};
+
+export type SessionHandlerDeps = {
+  readonly backend?: LocalBackend;
+  readonly kernel: SessionKernelLike;
+  /** Live event source; absent means replay the handler's own event buffer. */
+  readonly eventsFrom?: (lastSeq: number) => AsyncIterable<SessionEvent>;
+  readonly createSessionId?: () => string;
+  readonly now?: () => string;
+  // Optional host seams. Absent means the method is not implemented here.
+  readonly interruptTurn?: (input: {
+    sessionId: string;
+    turnId?: string;
+    params: Readonly<Record<string, unknown>>;
+  }) => Promise<unknown> | unknown;
+  readonly respondApproval?: (input: {
+    sessionId: string;
+    params: Readonly<Record<string, unknown>>;
+  }) => Promise<unknown> | unknown;
+  readonly setMode?: (input: {
+    sessionId: string;
+    mode: string;
+    params: Readonly<Record<string, unknown>>;
+  }) => Promise<unknown> | unknown;
+  readonly queryWorld?: (input: {
+    sessionId: string;
+    params: Readonly<Record<string, unknown>>;
+  }) => Promise<unknown> | unknown;
+  readonly getLedger?: (input: {
+    sessionId: string;
+    params: Readonly<Record<string, unknown>>;
+  }) => Promise<unknown> | unknown;
+  readonly restoreCheckpoint?: (input: {
+    sessionId: string;
+    params: Readonly<Record<string, unknown>>;
+  }) => Promise<unknown> | unknown;
+  readonly listCapabilities?: (input: {
+    params: Readonly<Record<string, unknown>>;
+  }) => Promise<unknown> | unknown;
+};
+
+/** JSON-RPC server-error range (-32000..-32099) codes used by this handler. */
+export const SESSION_ERROR_CODES = {
+  notImplemented: -32000,
+  sessionNotFound: -32004,
+  sessionExists: -32005,
+} as const;
+
+const strParam = (
+  params: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+): string | undefined => {
+  const value = params?.[key];
+  return typeof value === "string" && value !== "" ? value : undefined;
+};
+
+const numParam = (
+  params: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+): number | undefined => {
+  const value = params?.[key];
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : undefined;
+};
+
+export function createSessionHandler(
+  deps: SessionHandlerDeps,
+): SessionProtocol {
+  const backend = deps.backend ?? createLocalBackend();
+  const now = deps.now ?? (() => new Date().toISOString());
+  let sessionCounter = 0;
+  const createSessionId =
+    deps.createSessionId ??
+    (() => {
+      sessionCounter += 1;
+      return `session-${sessionCounter}`;
+    });
+  let turnCounter = 0;
+
+  const events: SessionEvent[] = [];
+  const waiters = new Set<() => void>();
+  const emit = (
+    sessionId: string,
+    type: string,
+    data?: Readonly<Record<string, unknown>>,
+    turnId?: string,
+  ): SessionEvent => {
+    const event: SessionEvent = {
+      seq: events.length + 1,
+      sessionId,
+      ...(turnId === undefined ? {} : { turnId }),
+      ts: now(),
+      type,
+      ...(data === undefined ? {} : { data }),
+    };
+    events.push(event);
+    const session = backend.sessions.get(sessionId);
+    if (session) session.lastSeq = event.seq;
+    for (const notify of [...waiters]) notify();
+    waiters.clear();
+    return event;
+  };
+
+  const isKnown = (sessionId: string): boolean =>
+    backend.sessions.has(sessionId) ||
+    deps.kernel.sessionIds().includes(sessionId);
+
+  const info = (sessionId: string) => ({
+    sessionId,
+    lastSeq: backend.sessions.get(sessionId)?.lastSeq ?? 0,
+  });
+
+  return {
+    version: PROTOCOL_VERSION,
+
+    handshake(profile: SessionProfile) {
+      return negotiate(profile);
+    },
+
+    eventsFrom(lastSeq: number): AsyncIterable<SessionEvent> {
+      if (deps.eventsFrom) return deps.eventsFrom(lastSeq);
+      const handlerEvents = events;
+      async function* stream(): AsyncGenerator<SessionEvent> {
+        let index = handlerEvents.findIndex((e) => e.seq > lastSeq);
+        if (index === -1) index = handlerEvents.length;
+        let wake: (() => void) | undefined;
+        try {
+          for (;;) {
+            while (index < handlerEvents.length) {
+              yield handlerEvents[index] as SessionEvent;
+              index += 1;
+            }
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+              waiters.add(resolve);
+            });
+            wake = undefined;
+          }
+        } finally {
+          if (wake) waiters.delete(wake);
+        }
+      }
+      return stream();
+    },
+
+    async dispatch(request: SessionRequest): Promise<SessionResponse> {
+      const id = request.id ?? null;
+      const ok = (result: unknown): SessionResponse => ({
+        jsonrpc: "2.0",
+        id,
+        result,
+      });
+      const fail = (
+        code: number,
+        message: string,
+        data?: unknown,
+      ): SessionResponse => ({
+        jsonrpc: "2.0",
+        id,
+        error: { code, message, ...(data === undefined ? {} : { data }) },
+      });
+      const invalidParams = (field: string): SessionResponse =>
+        fail(-32602, `Invalid params: ${field} is required`, {
+          kind: "invalid_params",
+          field,
+        });
+      const notFound = (sessionId: string): SessionResponse =>
+        fail(
+          SESSION_ERROR_CODES.sessionNotFound,
+          `session not found: ${sessionId}`,
+          { kind: "session_not_found", sessionId },
+        );
+      const notImplemented = (): SessionResponse =>
+        fail(
+          SESSION_ERROR_CODES.notImplemented,
+          `method not implemented: ${request.method}`,
+          { kind: "not_implemented", method: request.method },
+        );
+      /** Session-scoped delegation: unknown session first, then the seam. */
+      const scoped = async (
+        sessionId: string | undefined,
+        field: string,
+        run: () => Promise<unknown> | unknown,
+        hasSeam: boolean,
+      ): Promise<SessionResponse> => {
+        if (sessionId === undefined) return invalidParams(field);
+        if (!isKnown(sessionId)) return notFound(sessionId);
+        if (!hasSeam) return notImplemented();
+        return ok(await run());
+      };
+
+      try {
+        const params = request.params;
+        switch (request.method) {
+          case "session.create": {
+            const sessionId = strParam(params, "sessionId") ?? createSessionId();
+            const existed = backend.sessions.has(sessionId);
+            const session = backend.attach({
+              sessionId,
+              ...(numParam(params, "lastSeq") === undefined
+                ? {}
+                : { lastSeq: numParam(params, "lastSeq") }),
+            });
+            await deps.kernel.start({ sessionId });
+            if (!existed) emit(sessionId, "session.created");
+            return ok({ sessionId: session.sessionId, lastSeq: session.lastSeq });
+          }
+          case "session.resume": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            if (!isKnown(sessionId)) return notFound(sessionId);
+            const session = backend.attach({
+              sessionId,
+              ...(numParam(params, "lastSeq") === undefined
+                ? {}
+                : { lastSeq: numParam(params, "lastSeq") }),
+            });
+            emit(sessionId, "session.resumed");
+            return ok({ sessionId: session.sessionId, lastSeq: session.lastSeq });
+          }
+          case "session.fork": {
+            const sourceId = strParam(params, "sessionId");
+            if (sourceId === undefined) return invalidParams("sessionId");
+            if (!isKnown(sourceId)) return notFound(sourceId);
+            const newSessionId =
+              strParam(params, "newSessionId") ?? createSessionId();
+            if (backend.sessions.has(newSessionId))
+              return fail(
+                SESSION_ERROR_CODES.sessionExists,
+                `session already exists: ${newSessionId}`,
+                { kind: "session_exists", sessionId: newSessionId },
+              );
+            const source = backend.attach({ sessionId: sourceId });
+            const forked = backend.attach({
+              sessionId: newSessionId,
+              lastSeq: source.lastSeq,
+            });
+            await deps.kernel.start({ sessionId: newSessionId });
+            emit(newSessionId, "session.forked", { from: sourceId });
+            return ok({
+              sessionId: forked.sessionId,
+              lastSeq: forked.lastSeq,
+            });
+          }
+          case "session.list": {
+            const ids = new Set<string>([
+              ...deps.kernel.sessionIds(),
+              ...backend.sessions.keys(),
+            ]);
+            return ok({
+              sessions: [...ids].map((sessionId) => info(sessionId)),
+            });
+          }
+          case "turn.submit": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            const text = strParam(params, "text");
+            if (text === undefined) return invalidParams("text");
+            if (!isKnown(sessionId)) return notFound(sessionId);
+            turnCounter += 1;
+            const turnId = strParam(params, "turnId") ?? `turn-${turnCounter}`;
+            emit(sessionId, "turn.accepted", { text }, turnId);
+            try {
+              await deps.kernel.runTurn({ sessionId, text });
+            } catch (error) {
+              emit(sessionId, "turn.failed", { error: String(error) }, turnId);
+              return fail(
+                -32603,
+                error instanceof Error ? error.message : String(error),
+                { kind: "internal_error", sessionId, turnId },
+              );
+            }
+            emit(sessionId, "turn.completed", undefined, turnId);
+            return ok({ sessionId, turnId });
+          }
+          case "turn.interrupt":
+            return scoped(
+              strParam(params, "sessionId"),
+              "sessionId",
+              () =>
+                deps.interruptTurn?.({
+                  sessionId: strParam(params, "sessionId") as string,
+                  ...(strParam(params, "turnId") === undefined
+                    ? {}
+                    : { turnId: strParam(params, "turnId") }),
+                  params: params ?? {},
+                }),
+              deps.interruptTurn !== undefined,
+            );
+          case "approval.respond":
+            return scoped(
+              strParam(params, "sessionId"),
+              "sessionId",
+              () =>
+                deps.respondApproval?.({
+                  sessionId: strParam(params, "sessionId") as string,
+                  params: params ?? {},
+                }),
+              deps.respondApproval !== undefined,
+            );
+          case "mode.set": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            const mode = strParam(params, "mode");
+            if (mode === undefined) return invalidParams("mode");
+            return scoped(
+              sessionId,
+              "sessionId",
+              () => deps.setMode?.({ sessionId, mode, params: params ?? {} }),
+              deps.setMode !== undefined,
+            );
+          }
+          case "world.query":
+            return scoped(
+              strParam(params, "sessionId"),
+              "sessionId",
+              () =>
+                deps.queryWorld?.({
+                  sessionId: strParam(params, "sessionId") as string,
+                  params: params ?? {},
+                }),
+              deps.queryWorld !== undefined,
+            );
+          case "ledger.get":
+            return scoped(
+              strParam(params, "sessionId"),
+              "sessionId",
+              () =>
+                deps.getLedger?.({
+                  sessionId: strParam(params, "sessionId") as string,
+                  params: params ?? {},
+                }),
+              deps.getLedger !== undefined,
+            );
+          case "checkpoint.restore":
+            return scoped(
+              strParam(params, "sessionId"),
+              "sessionId",
+              () =>
+                deps.restoreCheckpoint?.({
+                  sessionId: strParam(params, "sessionId") as string,
+                  params: params ?? {},
+                }),
+              deps.restoreCheckpoint !== undefined,
+            );
+          case "capabilities.list":
+            if (deps.listCapabilities === undefined) return notImplemented();
+            return ok(await deps.listCapabilities({ params: params ?? {} }));
+          default:
+            return fail(-32601, `Method not found: ${request.method}`, {
+              kind: "method_not_found",
+              method: request.method,
+            });
+        }
+      } catch (error) {
+        return fail(
+          -32603,
+          error instanceof Error ? error.message : String(error),
+          { kind: "internal_error", method: request.method },
+        );
+      }
+    },
+  };
+}
