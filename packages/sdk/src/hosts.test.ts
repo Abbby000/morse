@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { createKernelHost } from "@morse/core/kernel";
 import { createMorseAgent } from "./agent";
 import { toCoreTransport, type SessionEvent } from "./endpoint";
 import {
+  createEndpoint,
   embedHost,
   localHost,
   serverHost,
-  UnsupportedTransportError,
+  type ServerHostDeps,
 } from "./hosts";
 import { openSession } from "./session";
 
@@ -138,25 +140,122 @@ describe("localHost over a real socket", () => {
   });
 });
 
-describe("serverHost before http-sse lands", () => {
-  test("serverHost construction does not throw and its factory rejects naming http-sse", async () => {
-    let factory: ReturnType<typeof serverHost>;
-    expect(() => {
-      factory = serverHost({
-        runTurn: async () => {},
-        baseUrl: "https://example.invalid",
-        token: "test-token",
-      });
-    }).not.toThrow();
+describe("serverHost over the client http endpoint", () => {
+  test("serverHost requires baseUrl at construction", () => {
+    expect(() => serverHost({ baseUrl: "" })).toThrow(TypeError);
+    expect(() => serverHost({} as ServerHostDeps)).toThrow(TypeError);
+  });
 
-    let error: unknown;
-    try {
-      await factory!();
-    } catch (caught) {
-      error = caught;
-    }
-    expect(error).toBeInstanceOf(UnsupportedTransportError);
-    expect((error as UnsupportedTransportError).transport).toBe("http-sse");
-    expect((error as Error).message).toContain("http-sse");
+  test("factory reuses one http-sse endpoint", async () => {
+    const factory = serverHost({
+      baseUrl: "http://server.test",
+      token: "test-token",
+    });
+    const first = await factory();
+    const second = await factory();
+    expect(second).toBe(first);
+    expect(first.info.transport).toBe("http-sse");
+  });
+
+  test("createEndpoint delegates server to a host http-sse factory", () => {
+    const fake = {
+      info: { transport: "http-sse" as const, protocolVersion: "1.0.0" },
+      request: async () => ({ jsonrpc: "2.0" as const, id: 1, result: {} }),
+      subscribe: () => () => undefined,
+    };
+    const host = createKernelHost({
+      runTurn: async () => {},
+      createHttpSseEndpoint: () => fake,
+    });
+    expect(createEndpoint(host, "server")).toBe(fake);
+  });
+
+  test("openSession, send, events, and close run over injected fetch", async () => {
+    const encoder = new TextEncoder();
+    const runFrames = [
+      `: morse-events/1 connected\n\n`,
+      `id: 1\ndata: ${JSON.stringify({ type: "run_start" })}\n\n`,
+      `id: 2\ndata: ${JSON.stringify({ type: "assistant_text_delta", text: "hi" })}\n\n`,
+      `id: 3\ndata: ${JSON.stringify({ type: "run_complete", stopReason: "end_turn" })}\n\n`,
+    ];
+    const calls: { method: string; url: string; auth: string | undefined }[] =
+      [];
+    const fetchFn = (async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      calls.push({
+        method,
+        url,
+        auth: (init?.headers as Record<string, string> | undefined)?.[
+          "authorization"
+        ],
+      });
+      if (url.endsWith("/sessions") && method === "POST") {
+        return Response.json({ id: "remote-1", cwd: "/workspace" });
+      }
+      if (url.includes("/runs")) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (const frame of runFrames) {
+              controller.enqueue(encoder.encode(frame));
+            }
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }
+      if (url.includes("/events")) {
+        return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }
+      if (url.endsWith("/sessions/remote-1") && method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+      return new Response("nope", { status: 404 });
+    }) as unknown as typeof fetch; // typed-ok: test fake narrows fetch to the routes used here
+
+    const agent = createMorseAgent({
+      createEndpoint: serverHost({
+        baseUrl: "http://server.test",
+        token: "test-token",
+        fetchFn,
+      }),
+      tools: [{ name: "read" }],
+    });
+    const session = await openSession(agent, {
+      cwd: "/workspace",
+      grants: ["session:write"],
+    });
+    expect(session.sessionId).toBe("remote-1");
+
+    const received: SessionEvent[] = [];
+    const unsubscribe = session.events((event) => {
+      received.push(event);
+    });
+    await session.send("summarize remotely");
+    const delivered = await waitFor(received, 3);
+    expect(delivered.map((event) => event.type)).toEqual([
+      "turn.started",
+      "message.delta",
+      "turn.finished",
+    ]);
+    unsubscribe();
+
+    await session.close();
+    expect(
+      calls.some(
+        (call) =>
+          call.method === "DELETE" &&
+          call.url.endsWith("/sessions/remote-1") &&
+          call.auth === "Bearer test-token",
+      ),
+    ).toBe(true);
+    expect(calls.every((call) => call.auth === "Bearer test-token")).toBe(true);
   });
 });

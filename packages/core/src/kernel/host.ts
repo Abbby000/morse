@@ -76,6 +76,12 @@ export type KernelHostDeps = Omit<SessionHandlerDeps, "kernel"> & {
    * teardown. Absent means the socket transport stays unsupported.
    */
   readonly createSocketEndpoint?: () => KernelSessionEndpoint;
+  /**
+   * Builds the endpoint `endpointFor("http-sse")` returns. The composing
+   * host owns the HTTP server and listener behind that endpoint and its
+   * teardown. Absent means the http-sse transport stays unsupported.
+   */
+  readonly createHttpSseEndpoint?: () => KernelSessionEndpoint;
 };
 
 export function createKernelHost(deps: KernelHostDeps): KernelHost {
@@ -93,6 +99,7 @@ export function createKernelHost(deps: KernelHostDeps): KernelHost {
   let built: { kernel: KernelProcess; handler: SessionProtocol } | undefined;
   let started = false;
   let socketEndpoint: KernelSessionEndpoint | undefined;
+  let httpSseEndpoint: KernelSessionEndpoint | undefined;
 
   const ensureBuilt = (): {
     kernel: KernelProcess;
@@ -114,12 +121,14 @@ export function createKernelHost(deps: KernelHostDeps): KernelHost {
       runTurn: _runTurn,
       profile: _profile,
       createSocketEndpoint: _createSocketEndpoint,
+      createHttpSseEndpoint: _createHttpSseEndpoint,
       ...rest
     } = deps;
     void _kernel;
     void _runTurn;
     void _profile;
     void _createSocketEndpoint;
+    void _createHttpSseEndpoint;
     const handler = createSessionHandler({
       ...rest,
       kernel,
@@ -204,6 +213,13 @@ export function createKernelHost(deps: KernelHostDeps): KernelHost {
       if (transport === "socket" && deps.createSocketEndpoint !== undefined) {
         socketEndpoint ??= deps.createSocketEndpoint();
         return socketEndpoint;
+      }
+      if (
+        transport === "http-sse" &&
+        deps.createHttpSseEndpoint !== undefined
+      ) {
+        httpSseEndpoint ??= deps.createHttpSseEndpoint();
+        return httpSseEndpoint;
       }
       throw new UnsupportedTransportError(transport);
     },

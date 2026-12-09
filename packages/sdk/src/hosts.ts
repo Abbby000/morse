@@ -3,6 +3,7 @@ import {
   type SocketHostDeps,
   type SocketHostHandle,
 } from "@morse/adapters-local";
+import { createHttpEndpoint } from "@morse/client";
 import {
   createKernelHost,
   UnsupportedTransportError,
@@ -12,6 +13,7 @@ import {
 import type {
   EndpointFactory,
   SessionEndpoint,
+  SessionResponse,
   TransportKind,
 } from "./endpoint";
 import { toCoreTransport } from "./endpoint";
@@ -36,9 +38,16 @@ export type LocalHost = EndpointFactory & {
   stop(): Promise<void>;
 };
 
-export interface ServerHostDeps extends KernelHostDeps {
-  readonly baseUrl?: string;
+/**
+ * Deps for a remote server host. The endpoint dials `baseUrl` over
+ * HTTP and SSE. `token` rides as a bearer token when set. No kernel
+ * runs in this process for this host. The remote server stays owned
+ * by the caller. Closing streams here never stops it.
+ */
+export interface ServerHostDeps {
+  readonly baseUrl: string;
   readonly token?: string;
+  readonly fetchFn?: typeof fetch;
 }
 
 function lazyEndpointFactory(
@@ -89,10 +98,85 @@ export function localHost(deps: LocalHostDeps): LocalHost {
 }
 
 export function serverHost(deps: ServerHostDeps): EndpointFactory {
-  const { baseUrl: _baseUrl, token: _token, ...kernelDeps } = deps;
-  void _baseUrl;
-  void _token;
-  return lazyEndpointFactory(kernelDeps, "server");
+  if (
+    deps === null ||
+    typeof deps !== "object" ||
+    typeof deps.baseUrl !== "string" ||
+    deps.baseUrl.length === 0
+  ) {
+    throw new TypeError(
+      "serverHost requires deps.baseUrl with a non-empty string.",
+    );
+  }
+  const base = deps.baseUrl.replace(/\/$/, "");
+  const fetchFn = deps.fetchFn ?? fetch;
+  let endpoint: SessionEndpoint | undefined;
+
+  return async (): Promise<SessionEndpoint> => {
+    if (endpoint !== undefined) return endpoint;
+    const http = createHttpEndpoint({
+      baseUrl: deps.baseUrl,
+      getToken: () => deps.token ?? "",
+      ...(deps.fetchFn === undefined ? {} : { fetchFn: deps.fetchFn }),
+    });
+    endpoint = {
+      info: http.info,
+      subscribe: (fromSeq, onEvent) => http.subscribe(fromSeq, onEvent),
+      async request(request): Promise<SessionResponse> {
+        // The client HTTP transport has no session.close handler.
+        // The wire close for this transport is DELETE on the session.
+        if (request.method !== "session.close") {
+          return http.request(request);
+        }
+        const id = request.id ?? null;
+        const rawSid = request.params?.["sessionId"];
+        const sid =
+          typeof rawSid === "string" && rawSid !== "" ? rawSid : http.sessionId;
+        if (sid === undefined) {
+          return {
+            jsonrpc: "2.0",
+            id,
+            error: {
+              code: -32602,
+              message: "Invalid params: sessionId is required",
+            },
+          };
+        }
+        try {
+          const response = await fetchFn(
+            `${base}/sessions/${encodeURIComponent(sid)}`,
+            {
+              method: "DELETE",
+              headers: { authorization: `Bearer ${deps.token ?? ""}` },
+            },
+          );
+          if (!response.ok && response.status !== 404) {
+            return {
+              jsonrpc: "2.0",
+              id,
+              error: {
+                code: response.status === 401 ? -32001 : -32603,
+                message: `server responded ${response.status}`,
+                data: { kind: "http_error", status: response.status },
+              },
+            };
+          }
+          return { jsonrpc: "2.0", id, result: { sessionId: sid, lastSeq: 0 } };
+        } catch (error) {
+          return {
+            jsonrpc: "2.0",
+            id,
+            error: {
+              code: -32603,
+              message: error instanceof Error ? error.message : String(error),
+              data: { kind: "internal_error" },
+            },
+          };
+        }
+      },
+    };
+    return endpoint;
+  };
 }
 
 export function createEndpoint(

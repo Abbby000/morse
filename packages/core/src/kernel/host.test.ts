@@ -184,6 +184,40 @@ describe("kernel host", () => {
     await injected.stop();
   });
 
+  test("endpointFor http-sse returns the injected endpoint once", async () => {
+    let builds = 0;
+    const injected = createKernelHost({
+      runTurn: async () => {},
+      createHttpSseEndpoint: () => {
+        builds += 1;
+        return {
+          info: {
+            transport: "http-sse",
+            protocolVersion: PROTOCOL_VERSION,
+          },
+          request: async (request) => ({
+            jsonrpc: "2.0",
+            id: request.id ?? null,
+            result: { via: "http-sse" },
+          }),
+          subscribe: () => () => undefined,
+        };
+      },
+    });
+
+    expect(builds).toBe(0);
+    const first = injected.endpointFor("http-sse");
+    const second = injected.endpointFor("http-sse");
+    expect(second).toBe(first);
+    expect(builds).toBe(1);
+    expect(first.info.transport).toBe("http-sse");
+
+    await injected.start();
+    const response = await first.request(req("session.list"));
+    expect(response.result).toEqual({ via: "http-sse" });
+    await injected.stop();
+  });
+
   test("createKernelHost requires a kernel or a runTurn", () => {
     expect(() => createKernelHost({})).toThrow(TypeError);
   });

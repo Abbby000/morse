@@ -16,8 +16,11 @@ No client surface is required.
 ## Slice 2c status
 
 Slice 2c wires the SDK host builders onto the real core kernel host builder.
-`embedHost`, `localHost`, and `serverHost` build a host with `createKernelHost` from `@morse/core/kernel`.
+`embedHost` and `localHost` build a host with `createKernelHost` from `@morse/core/kernel`.
 Each builder takes the kernel host deps.
+`serverHost` is the exception.
+It builds no local kernel host.
+Its factory returns a client HTTP endpoint that dials a remote server at `baseUrl`.
 The deps carry one execution seam.
 The seam is either a built `KernelProcess` under `kernel` or a scripted `runTurn`.
 The remaining deps are the session handler seams from core.
@@ -95,6 +98,13 @@ The handle closes the client endpoint, the socket server, and the kernel host in
 A plain `EndpointFactory` cannot stop any of them.
 Call `stop()` after the last session closes.
 
+`serverHost` starts nothing locally.
+Its factory creates a client HTTP endpoint on first use and reuses it after that.
+Unsubscribing events or closing endpoint streams aborts local streams only.
+It never stops the remote server.
+The caller owns the remote server lifecycle.
+In this repo that owner starts it with `startKernelHttpHost` from `@morse/server` in `apps/server/src/kernel-http-host.ts`, or with `createMorseServer`, and calls that handle's `stop()` when the work is done.
+
 ## Public API
 
 - `createMorseAgent(options)` returns a `MorseAgent`.
@@ -129,19 +139,20 @@ Call `stop()` after the last session closes.
   The old `socketPath` field is removed.
   It never named a live listener.
   Callers pass `host` and `port` instead.
-- `serverHost(deps)` keeps returning an endpoint factory over the same kernel deps.
-  Construction does not throw.
-  The first factory call builds the kernel host and asks it for the mapped transport.
-  The http-sse transport does not exist in core yet.
-  The factory call therefore rejects with the core `UnsupportedTransportError`.
-  The error names the core transport in its `transport` field and its message.
-  Nothing catches or replaces that error.
-  `baseUrl` plus `token` on server deps stay in the deps types.
-  They have no effect today.
-  Do not read a value in them as a live connection.
-  The fields stay because the http-sse slice will consume them.
-  Deleting and re-adding them would churn every caller twice.
-  They are documented here as unwired so no caller mistakes them for a transport.
+- `serverHost(deps)` returns an endpoint factory over the client HTTP transport.
+  `deps.baseUrl` is required.
+  Construction throws a `TypeError` when it is missing or empty.
+  `deps.token` rides as the bearer token on every request when set.
+  `deps.fetchFn` replaces the global `fetch` when set.
+  The factory lazily creates one client HTTP endpoint on first use.
+  Every later call returns the same endpoint.
+  The endpoint speaks to the remote server routes for session create, turn submit, event streams, and session close.
+  No local kernel host and no local listener exist for this factory.
+  The factory exposes no stop for the remote server.
+  The caller who started the remote server owns its stop.
+  `createEndpoint(host, "server")` is unchanged.
+  It maps `server` to the core `http-sse` transport and returns `host.endpointFor("http-sse")`.
+  That path works when the caller built the host with a `createHttpSseEndpoint` factory dep.
 - `LocalHost.start()` resolves the `SocketHostHandle` the factory lazily starts.
   The handle carries `endpoint`, `hostname`, `port`, and `stop()`.
 - `LocalHost.stop()` stops that handle.
@@ -167,10 +178,10 @@ Kernel-side per-session close behind the handler tracking remains later core wor
 
 ## Gaps
 
-- Real http-sse transport behind `serverHost` is a later slice.
-  Invoking its factory rejects today.
-- Server host auth and storage wiring lands with the http-sse transport.
-  The `token` field carries no behavior yet.
+- The `ws` core transport stays separate from `serverHost`.
+  `serverHost` is HTTP plus SSE only.
+- The kernel HTTP starter in `apps/server` does not serve checkpoint routes.
+  Storage wiring for remote sessions stays with the existing server composition.
 - An `embedHost` factory exposes no stop handle for its internal host.
   Callers who need stop control build their own `KernelHost` and pass it to `createMorseAgent`.
 
@@ -181,7 +192,9 @@ bun test packages/sdk
 ```
 
 `src/hosts.test.ts` drives the full SDK path against the real kernel host with a scripted `runTurn`.
-It covers factory reuse, the transport mapping, a real loopback socket run through `localHost`, and the `UnsupportedTransportError` rejection for server.
+It covers factory reuse, the transport mapping, a real loopback socket run through `localHost`, and `serverHost` over an injected `fetchFn`.
+The full-stack `serverHost` run over real loopback HTTP lives in `apps/server/src/kernel-http-host.test.ts`.
+The SDK package cannot depend on the server app, so that test starts the kernel HTTP starter there and drives it through `serverHost`.
 `src/session.test.ts` covers sessions over a fake endpoint.
 
 No network or provider is needed.

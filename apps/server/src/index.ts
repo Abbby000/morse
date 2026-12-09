@@ -15,6 +15,12 @@ export type {
   ServerOptions,
   SessionEntry,
 } from "./types";
+export { startKernelHttpHost } from "./kernel-http-host";
+export type {
+  KernelHttpHostDeps,
+  KernelHttpHostEndpoint,
+  KernelHttpHostHandle,
+} from "./kernel-http-host";
 
 export function createMorseServer(
   options: ServerOptions = {},
