@@ -35,7 +35,6 @@ Read the subfolder README before you edit files there.
 - [context](src/context/README.md) owns context assembly and compaction planning.
 - [events](src/events/README.md) owns run event recording and replay.
 - [kernel](src/kernel/README.md) owns run state and kernel events.
-- [ontology](src/ontology/README.md) owns the session world model and trust labels.
 - [policy](src/policy/README.md) owns the policy enforcement point types.
 - [ports](src/ports/README.md) owns the interfaces hosts implement.
 - [prompt](src/prompt/README.md) owns the system prompt builder.

@@ -10,7 +10,6 @@
     "./errors": "./src/agent/errors.ts",
     "./kernel": "./src/kernel/index.ts",
     "./model-selection": "./src/agent/model-selection.ts",
-    "./ontology": "./src/ontology/index.ts",
     "./ports": "./src/ports/index.ts",
     "./protocols": "./src/protocols/index.ts",
     "./providers": "./src/providers/index.ts",
@@ -21,6 +20,7 @@
     "./skills": "./src/skills/index.ts"
   },
   "dependencies": {
+    "@morse/ontology": "workspace:*",
     "zod": "^4.6.7"
   }
 }

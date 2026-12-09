@@ -17,8 +17,8 @@ import {
   spawnCommandRunner,
 } from "@morse/adapters-local";
 import { checkPath, OPEN_POLICY } from "../sandbox";
-import { createWorldModel } from "../ontology";
-import { constraintPep, type ConstraintPack } from "../ontology/constraints";
+import { createWorldModel, type ConstraintPack } from "@morse/ontology";
+import { constraintPep } from "../policy/constraints";
 import { scriptedProvider } from "../providers/scripted";
 import { needsApproval } from "./approval";
 import { createAgent } from "./agent";

@@ -1,20 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { ExecutionAction, PolicyDecision } from "../protocols";
-import type {
-  PolicyEnforcementPoint,
-  PolicyEvaluationInput,
-} from "../policy/types";
+import type { PolicyEnforcementPoint, PolicyEvaluationInput } from "./types";
+import type { ConstraintPack, PackConstraint } from "@morse/ontology";
 import {
   constraintPep,
   evaluateConstraints,
-  type ConstraintPack,
-  type PackConstraint,
-} from "./constraints";
-import {
   constraintPep as publicConstraintPep,
   evaluateConstraints as publicEvaluateConstraints,
   type ConstraintEvaluation,
-} from "./index";
+} from "./constraints";
 
 function action(
   capability = "fs.edit",
@@ -478,7 +472,7 @@ describe("constraintPep", () => {
   });
 });
 
-describe("public ontology index", () => {
+describe("policy constraints module", () => {
   test("exports the constraint engine", () => {
     const result: ConstraintEvaluation = publicEvaluateConstraints(
       packWith(["fs.edit"]),

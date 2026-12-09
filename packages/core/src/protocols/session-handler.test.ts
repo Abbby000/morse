@@ -4,8 +4,7 @@ import {
   createCapabilityRegistry,
   type CapabilityGrant,
 } from "../capabilities";
-import { fileEntityId } from "../ontology/ids";
-import { createWorldModel } from "../ontology/world-model";
+import { createWorldModel, fileEntityId } from "@morse/ontology";
 import { createApprovalResponder } from "./approval-responder";
 import type { SessionCheckpoint, SessionStore } from "../ports/session";
 
@@ -216,12 +215,10 @@ describe("createSessionHandler", () => {
 
   test("optional seams delegate: interrupt, approval, mode, world, ledger, checkpoint, capabilities", async () => {
     const calls: string[] = [];
-    const record =
-      (name: string) =>
-      (input: { sessionId?: string }) => {
-        calls.push(`${name}:${input.sessionId ?? "-"}`);
-        return { ok: name };
-      };
+    const record = (name: string) => (input: { sessionId?: string }) => {
+      calls.push(`${name}:${input.sessionId ?? "-"}`);
+      return { ok: name };
+    };
     const { handler } = makeHandler({
       interruptTurn: record("interrupt"),
       respondApproval: record("approval"),
@@ -268,8 +265,7 @@ describe("createSessionHandler", () => {
       "checkpoint.restore",
       "capabilities.list",
     ] as const) {
-      const params =
-        method === "capabilities.list" ? {} : { sessionId: "s1" };
+      const params = method === "capabilities.list" ? {} : { sessionId: "s1" };
       const res = await handler.dispatch(req(method, params));
       expect(res.error?.code).toBe(SESSION_ERROR_CODES.notImplemented);
       expect(res.error?.data).toMatchObject({ kind: "not_implemented" });
@@ -281,7 +277,11 @@ describe("createSessionHandler", () => {
   });
 
   test("capabilities.list delegates to the injected registry; hook overrides", async () => {
-    const grant = (raw: string, scope: CapabilityGrant["capability"]["scope"], allowed: boolean): CapabilityGrant => {
+    const grant = (
+      raw: string,
+      scope: CapabilityGrant["capability"]["scope"],
+      allowed: boolean,
+    ): CapabilityGrant => {
       const id = capabilityId(raw);
       if (id === null) throw new Error(`bad test id ${raw}`);
       return { capability: { id, scope, description: raw }, allowed };

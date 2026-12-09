@@ -70,7 +70,16 @@ export {
   type TrustLabel,
   type WorldModel,
   type WorldProjection,
-} from "./ontology";
+} from "@morse/ontology";
+export {
+  constraintPep,
+  evaluateConstraints,
+  MAX_CONSTRAINT_ROUNDS,
+  type ConstraintEvaluation,
+  type ConstraintOutcome,
+  type ConstraintOutcomeStatus,
+  type EvaluateConstraintsOptions,
+} from "./policy/constraints";
 export {
   completionStatus,
   emptyLedger,

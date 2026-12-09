@@ -32,22 +32,26 @@
       "rule": "Core owns run state and events. Hosts observe events."
     },
     {
-      "directory": "packages/core/src/ontology",
+      "directory": "packages/ontology/src",
       "files": [
         "ids.ts",
         "types.ts",
         "world-model.ts",
         "projection.ts",
         "sanitize.ts",
-        "constraints.ts",
         "facts.ts",
         "index.ts"
       ],
-      "rule": "Core owns the session world model, entity ids, and trust labels. Hosts may supply a world model."
+      "rule": "Ontology owns the session world model, entity ids, and trust labels. Hosts may supply a world model."
+    },
+    {
+      "directory": "packages/ontology/src/packs",
+      "files": ["code-workspace.ts", "core.ts", "index.ts"],
+      "rule": "Ontology owns the constraint packs. Hosts compose a pack into the policy gate."
     },
     {
       "directory": "packages/core/src/policy",
-      "files": ["types.ts", "index.ts"],
+      "files": ["types.ts", "index.ts", "constraints.ts"],
       "rule": "Core owns the policy enforcement point types and the dispatch gate. Hosts supply the decision maker."
     },
     {
@@ -72,6 +76,7 @@
         "local-backend.ts",
         "schema.ts",
         "session.ts",
+        "session-handler.ts",
         "socket-frames.ts",
         "index.ts"
       ],

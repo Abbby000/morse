@@ -1,11 +1,17 @@
+import {
+  targetPathsOf,
+  type ConstraintPack,
+  type OntologyPack,
+  type PackConstraint,
+  type PackConstraintKind,
+  type PackConstraintPolicy,
+} from "@morse/ontology";
 import type { ExecutionAction, PolicyDecision } from "../protocols";
 import type {
   PolicyEnforcementPoint,
   PolicyEvaluation,
   PolicyEvaluationInput,
-} from "../policy/types";
-import { targetPathsOf } from "./facts";
-import type { OntologyPack } from "./packs/core";
+} from "./types";
 
 /**
  * Constraint engine feeding the PEP (ARCHITECTURE constraint step).
@@ -39,29 +45,6 @@ import type { OntologyPack } from "./packs/core";
  * `{path}` is resolved against each target path extracted from the
  * action params, and every resolved fact must be present.
  */
-
-export type PackConstraintKind = "deny-unless-annotated" | "requires";
-
-export type PackConstraintPolicy = "allow" | "deny";
-
-/** One declarative, mechanically evaluated pack constraint. */
-export type PackConstraint = {
-  readonly name: string;
-  readonly kind: PackConstraintKind;
-  /** "deny" denies when violated. "allow" is soft and only advises. */
-  readonly policy?: PackConstraintPolicy;
-  /** Governs only this capability when set. Omit to govern every action. */
-  readonly capability?: string;
-  /** Fact the action must carry for kind "requires". */
-  readonly requires?: string;
-  /** Annotation fact for kind "deny-unless-annotated". */
-  readonly annotation?: string;
-};
-
-/** An ontology pack that also carries typed constraints at pack level. */
-export type ConstraintPack = OntologyPack & {
-  readonly constraints?: readonly PackConstraint[];
-};
 
 export type ConstraintOutcomeStatus =
   "satisfied" | "violated" | "advisory" | "skipped";

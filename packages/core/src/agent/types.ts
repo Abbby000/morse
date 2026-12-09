@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { CapabilityRegistry } from "../capabilities";
-import type { WorldModel } from "../ontology";
+import type { WorldModel } from "@morse/ontology";
 import type { PolicyEnforcementPoint } from "../policy";
 import type { PolicyDecision } from "../protocols";
 import type { SandboxPolicy } from "../sandbox";

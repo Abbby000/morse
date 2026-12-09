@@ -15,7 +15,7 @@ import {
 } from "../context/compaction";
 import { MorseError } from "./errors";
 import { validatePlan } from "./plan";
-import { projectWorldModel } from "../ontology/projection";
+import { projectWorldModel } from "@morse/ontology";
 import {
   createRunJournal,
   type ProviderDelta,

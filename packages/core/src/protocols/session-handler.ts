@@ -9,9 +9,9 @@ import type { CapabilityRegistry } from "../capabilities/registry";
 import {
   projectWorldModel,
   type ProjectionInput,
+  type WorldModel,
   type WorldProjection,
-} from "../ontology/projection";
-import type { WorldModel } from "../ontology/world-model";
+} from "@morse/ontology";
 import type { SessionStore } from "../ports/session";
 import { APPROVE_MODES, negotiate } from "./handshake";
 import { createLocalBackend, type LocalBackend } from "./local-backend";
@@ -274,7 +274,8 @@ export function createSessionHandler(
         const params = request.params;
         switch (request.method) {
           case "session.create": {
-            const sessionId = strParam(params, "sessionId") ?? createSessionId();
+            const sessionId =
+              strParam(params, "sessionId") ?? createSessionId();
             const existed = backend.sessions.has(sessionId);
             const session = backend.attach({
               sessionId,
@@ -284,7 +285,10 @@ export function createSessionHandler(
             });
             await deps.kernel.start({ sessionId });
             if (!existed) emit(sessionId, "session.created");
-            return ok({ sessionId: session.sessionId, lastSeq: session.lastSeq });
+            return ok({
+              sessionId: session.sessionId,
+              lastSeq: session.lastSeq,
+            });
           }
           case "session.resume": {
             const sessionId = strParam(params, "sessionId");
@@ -297,7 +301,10 @@ export function createSessionHandler(
                 : { lastSeq: numParam(params, "lastSeq") }),
             });
             emit(sessionId, "session.resumed");
-            return ok({ sessionId: session.sessionId, lastSeq: session.lastSeq });
+            return ok({
+              sessionId: session.sessionId,
+              lastSeq: session.lastSeq,
+            });
           }
           case "session.fork": {
             const sourceId = strParam(params, "sessionId");
@@ -360,7 +367,7 @@ export function createSessionHandler(
               strParam(params, "sessionId"),
               "sessionId",
               async () => {
-                const sessionId = strParam(params, "sessionId") as string;
+                const sessionId = strParam(params, "sessionId") as string; // typed-ok: scoped rejected a missing sessionId before this callback runs
                 if (deps.interruptTurn !== undefined) {
                   return deps.interruptTurn({
                     sessionId,
@@ -428,7 +435,10 @@ export function createSessionHandler(
                 true,
               );
             }
-            if (!(APPROVE_MODES as readonly string[]).includes(mode)) {
+            const knownMode = APPROVE_MODES.some(
+              (candidate) => candidate === mode,
+            );
+            if (!knownMode) {
               return invalidParams("mode");
             }
             return scoped(
@@ -436,7 +446,7 @@ export function createSessionHandler(
               "sessionId",
               () => {
                 const session = backend.attach({ sessionId });
-                session.mode = mode as SessionProfile["approve"];
+                session.mode = mode as SessionProfile["approve"]; // typed-ok: the APPROVE_MODES includes guard above narrows mode
                 return { sessionId, mode: session.mode };
               },
               true,
@@ -464,19 +474,14 @@ export function createSessionHandler(
                 "sessionId",
                 () =>
                   (deps.projectWorld ?? projectWorldModel)({
-                    worldModel: deps.worldModel as WorldModel,
+                    worldModel: deps.worldModel as WorldModel, // typed-ok: presence checked above; the closure loses narrowing
                     ...(goal === undefined ? {} : { goal }),
                     budgetTokens,
                   }),
                 true,
               );
             }
-            return scoped(
-              sessionId,
-              "sessionId",
-              () => undefined,
-              false,
-            );
+            return scoped(sessionId, "sessionId", () => undefined, false);
           }
           case "ledger.get": {
             const sessionId = strParam(params, "sessionId");

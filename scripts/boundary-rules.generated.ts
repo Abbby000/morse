@@ -45,6 +45,19 @@ export const BOUNDARY_RULES: readonly BoundaryRule[] = [
     deny: [],
   },
   {
+    name: "@morse/ontology",
+    src: "packages/ontology/src",
+    relativeBase: "packages/ontology/src",
+    allow: {
+      builtins: false,
+      self: false,
+      external: "none",
+      packages: [],
+      deepImportDenied: [],
+    },
+    deny: [],
+  },
+  {
     name: "@morse/core",
     src: "packages/core/src",
     relativeBase: "packages/core/src",
@@ -52,7 +65,7 @@ export const BOUNDARY_RULES: readonly BoundaryRule[] = [
       builtins: true,
       self: false,
       external: "all",
-      packages: [],
+      packages: ["@morse/ontology"],
       deepImportDenied: [],
     },
     deny: [
@@ -73,7 +86,7 @@ export const BOUNDARY_RULES: readonly BoundaryRule[] = [
       builtins: true,
       self: false,
       external: "all",
-      packages: [],
+      packages: ["@morse/ontology"],
       deepImportDenied: [
         "@morse/core",
         "@morse/connect",
@@ -96,6 +109,7 @@ export const BOUNDARY_RULES: readonly BoundaryRule[] = [
         "@morse/connect",
         "@morse/adapters-codex",
         "@morse/adapters-local",
+        "@morse/ontology",
       ],
       deepImportDenied: [],
     },
