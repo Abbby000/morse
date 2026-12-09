@@ -13,7 +13,7 @@ import {
   isSessionEvent,
   type SessionEvent,
   type SessionResponse,
-} from "./session";
+} from "@morse/protocol";
 import {
   attachSessionTransport,
   encodeRequestFrame,

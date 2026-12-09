@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type {
-  AsyncToolEvent,
-  AsyncToolRequest,
-} from "../../protocols/async-tool";
+import type { AsyncToolEvent, AsyncToolRequest } from "@morse/protocol";
 import {
   createAsyncToolScheduler,
   type AsyncToolHandle,
@@ -65,9 +62,7 @@ describe("createAsyncToolScheduler", () => {
       },
     });
     const first = scheduler.submit(baseRequest());
-    const second = scheduler.submit(
-      baseRequest({ id: "call-2" }),
-    );
+    const second = scheduler.submit(baseRequest({ id: "call-2" }));
     expect(second).toBe(first);
     expect(await scheduler.result("call-1")).toBe("done");
     expect(runs).toBe(1);
@@ -90,10 +85,18 @@ describe("createAsyncToolScheduler", () => {
     const serial = makeGateRunner();
     const serialScheduler = createAsyncToolScheduler({ run: serial.run });
     serialScheduler.submit(
-      baseRequest({ id: "s1", idempotencyKey: "k-s1", concurrencyClass: "serial" }),
+      baseRequest({
+        id: "s1",
+        idempotencyKey: "k-s1",
+        concurrencyClass: "serial",
+      }),
     );
     serialScheduler.submit(
-      baseRequest({ id: "s2", idempotencyKey: "k-s2", concurrencyClass: "serial" }),
+      baseRequest({
+        id: "s2",
+        idempotencyKey: "k-s2",
+        concurrencyClass: "serial",
+      }),
     );
     await serialScheduler.result("s1");
     await serialScheduler.result("s2");
@@ -101,12 +104,8 @@ describe("createAsyncToolScheduler", () => {
 
     const parallel = makeGateRunner();
     const parallelScheduler = createAsyncToolScheduler({ run: parallel.run });
-    parallelScheduler.submit(
-      baseRequest({ id: "r1", idempotencyKey: "k-r1" }),
-    );
-    parallelScheduler.submit(
-      baseRequest({ id: "r2", idempotencyKey: "k-r2" }),
-    );
+    parallelScheduler.submit(baseRequest({ id: "r1", idempotencyKey: "k-r1" }));
+    parallelScheduler.submit(baseRequest({ id: "r2", idempotencyKey: "k-r2" }));
     await parallelScheduler.result("r1");
     await parallelScheduler.result("r2");
     expect(parallel.maxActive()).toBe(2);
@@ -151,9 +150,7 @@ describe("createAsyncToolScheduler", () => {
         return "nope";
       },
     });
-    const handle = scheduler.submit(
-      baseRequest({ toolName: "" }),
-    );
+    const handle = scheduler.submit(baseRequest({ toolName: "" }));
     await expect(scheduler.result("call-1")).rejects.toThrow(
       "toolName must be a non-empty string",
     );
@@ -168,9 +165,7 @@ describe("createAsyncToolScheduler", () => {
       },
     });
     scheduler.submit(baseRequest());
-    await expect(scheduler.result("call-1")).rejects.toThrow(
-      "disk exploded",
-    );
+    await expect(scheduler.result("call-1")).rejects.toThrow("disk exploded");
   });
 
   test("cancelling a queued serial call means it never starts (spec proof)", async () => {
@@ -211,9 +206,10 @@ describe("createAsyncToolScheduler", () => {
     await expect(scheduler.result("victim")).rejects.toThrow(
       "async tool cancelled",
     );
-    expect(
-      events.filter((e) => e.id === "victim").map((e) => e.kind),
-    ).toEqual(["tool.queued", "tool.cancelled"]);
+    expect(events.filter((e) => e.id === "victim").map((e) => e.kind)).toEqual([
+      "tool.queued",
+      "tool.cancelled",
+    ]);
   });
 
   test("duplicate dispatch storm: same key or same id runs the tool once (spec proof)", async () => {
@@ -227,7 +223,9 @@ describe("createAsyncToolScheduler", () => {
     const handles = [
       scheduler.submit(baseRequest({ id: "dup" })),
       scheduler.submit(baseRequest({ id: "dup" })),
-      scheduler.submit(baseRequest({ id: "dup-other", idempotencyKey: "key-1" })),
+      scheduler.submit(
+        baseRequest({ id: "dup-other", idempotencyKey: "key-1" }),
+      ),
       scheduler.submit(baseRequest({ id: "dup", idempotencyKey: "key-other" })),
     ];
     for (const handle of handles) {
@@ -254,14 +252,26 @@ describe("createAsyncToolScheduler", () => {
       maxQueued: 1,
     });
     scheduler.submit(
-      baseRequest({ id: "blocker", idempotencyKey: "k-b", concurrencyClass: "serial" }),
+      baseRequest({
+        id: "blocker",
+        idempotencyKey: "k-b",
+        concurrencyClass: "serial",
+      }),
     );
     const queued = scheduler.submit(
-      baseRequest({ id: "queued", idempotencyKey: "k-q", concurrencyClass: "serial" }),
+      baseRequest({
+        id: "queued",
+        idempotencyKey: "k-q",
+        concurrencyClass: "serial",
+      }),
     );
     expect(queued.status).toBe("queued");
     const overflow = scheduler.submit(
-      baseRequest({ id: "overflow", idempotencyKey: "k-o", concurrencyClass: "serial" }),
+      baseRequest({
+        id: "overflow",
+        idempotencyKey: "k-o",
+        concurrencyClass: "serial",
+      }),
     );
     expect(overflow.status).toBe("failed");
     await expect(scheduler.result("overflow")).rejects.toThrow(

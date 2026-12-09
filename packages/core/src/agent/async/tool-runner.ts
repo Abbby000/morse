@@ -7,7 +7,7 @@
  */
 import type { ToolContext } from "../types";
 import { runToolIn, type ToolEntry } from "../../tools/index";
-import type { AsyncToolRequest } from "../../protocols/async-tool";
+import type { AsyncToolRequest } from "@morse/protocol";
 import type { AsyncToolRunner } from "./scheduler";
 
 export function createToolRunner(deps: {

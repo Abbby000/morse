@@ -34,6 +34,34 @@ describe("boundary schema validation", () => {
     expect(validateEnvelope("not an object").ok).toBe(false);
   });
 
+  test("accepts a string itemId and a missing itemId", () => {
+    expect(
+      validateEvent({
+        seq: 1,
+        sessionId: "s1",
+        itemId: "item-1",
+        ts: "t",
+        type: "tool.call",
+      }).ok,
+    ).toBe(true);
+    expect(
+      validateEvent({ seq: 1, sessionId: "s1", ts: "t", type: "turn.accepted" })
+        .ok,
+    ).toBe(true);
+  });
+
+  test("rejects an event with a non-string itemId", () => {
+    expect(
+      validateEvent({
+        seq: 1,
+        sessionId: "s1",
+        itemId: 42,
+        ts: "t",
+        type: "tool.call",
+      }).ok,
+    ).toBe(false);
+  });
+
   test("rejects an event missing seq, sessionId or ts", () => {
     expect(
       validateEvent({ seq: 1, sessionId: "s1", ts: "t", type: "turn.accepted" })

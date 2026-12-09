@@ -3,7 +3,7 @@ import { createKernelProcess } from "../kernel/process";
 import { createLocalBackend } from "./local-backend";
 import { createSessionHandler } from "./session-handler";
 import { createSessionClient } from "./session-client";
-import { PROTOCOL_VERSION, type SessionEvent } from "./session";
+import { PROTOCOL_VERSION, type SessionEvent } from "@morse/protocol";
 import {
   attachSessionTransport,
   type ByteStreamPeer,

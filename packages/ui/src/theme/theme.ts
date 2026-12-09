@@ -6,8 +6,13 @@
  * and white plus red, green, and yellow. Contrast is measured in `theme.test`
  * rather than eyeballed.
  */
+import { COLORBLIND_THEMES } from "../themes/colorblind";
+import { HIGH_CONTRAST_THEMES } from "../themes/high-contrast";
 
 export type ThemeMode = "dark" | "light";
+
+/** The palette family a theme belongs to. Mode picks dark or light inside it. */
+export type ThemeSetId = "default" | "high-contrast" | "colorblind";
 
 /** A role's color in two forms, one per renderer. */
 export type ThemeColor = {
@@ -101,6 +106,21 @@ export const THEMES: Readonly<Record<ThemeMode, Theme>> = Object.freeze({
 
 export const THEME_MODES: readonly ThemeMode[] = ["dark", "light"];
 
+export const THEME_SET_IDS: readonly ThemeSetId[] = [
+  "default",
+  "high-contrast",
+  "colorblind",
+];
+
+/** Every palette family by id. `default` is the set `THEMES` has always named. */
+export const THEME_SETS: Readonly<
+  Record<ThemeSetId, Readonly<Record<ThemeMode, Theme>>>
+> = Object.freeze({
+  default: THEMES,
+  "high-contrast": HIGH_CONTRAST_THEMES,
+  colorblind: COLORBLIND_THEMES,
+});
+
 const SYSTEM_HEX = [
   "#000000",
   "#800000",
@@ -142,24 +162,40 @@ function ansi256Hex(index: number): string | undefined {
 /**
  * Picks a theme. `auto` reads the terminal's `COLORFGBG` hint, which is the
  * only portable signal a terminal offers about its own background. Everything
- * else defaults to dark.
+ * else defaults to dark. `themeSet` picks the palette family inside the
+ * resolved mode. Omitting it keeps the default family, and an unknown set id
+ * from untyped input falls back to that family instead of throwing.
  */
 export function resolveTheme(
   mode: ThemeMode | "auto" | undefined,
-  signals: { readonly colorFgBg?: string | undefined } = {},
+  signals: {
+    readonly colorFgBg?: string | undefined;
+    readonly themeSet?: ThemeSetId | undefined;
+  } = {},
 ): Theme {
-  if (mode === "dark" || mode === "light") return THEMES[mode];
+  const themes =
+    signals.themeSet !== undefined && isThemeSetId(signals.themeSet)
+      ? THEME_SETS[signals.themeSet]
+      : THEMES;
+  if (mode === "dark" || mode === "light") return themes[mode];
   const background = signals.colorFgBg?.split(";").at(-1)?.trim();
   const index = background === undefined ? NaN : Number(background);
   const hex = ansi256Hex(index);
   if (hex !== undefined && relativeLuminance(hex) >= LIGHT_BACKGROUND_LUMINANCE)
-    return LIGHT;
-  return DARK;
+    return themes.light;
+  return themes.dark;
 }
 
 /** Whether a value is a theme mode, used to validate CLI and env input. */
 export function isThemeMode(value: string): value is ThemeMode {
   return value === "dark" || value === "light";
+}
+
+/** Whether a value is a theme set id, used to validate CLI and env input. */
+export function isThemeSetId(value: string): value is ThemeSetId {
+  return (
+    value === "default" || value === "high-contrast" || value === "colorblind"
+  );
 }
 
 function channel(value: number): number {

@@ -30,6 +30,7 @@
     "@morse/adapters-codex": { "exports": { ".": "./src/index.ts" } },
     "@morse/adapters-local": { "exports": { ".": "./src/index.ts" } },
     "@morse/cli": { "bin": { "morse": "./src/main.ts" } },
+    "@morse/client": { "exports": { ".": "./src/index.ts" } },
     "@morse/connect": { "exports": { ".": "./src/index.ts" } },
     "@morse/core": {
       "exports": {
@@ -51,6 +52,8 @@
       }
     },
     "@morse/ontology": { "exports": { ".": "./src/index.ts" } },
+    "@morse/protocol": { "exports": { ".": "./src/index.ts" } },
+    "@morse/sdk": { "exports": { ".": "./src/index.ts" } },
     "@morse/server": { "exports": { ".": "./src/index.ts" } },
     "@morse/ui": {
       "exports": {

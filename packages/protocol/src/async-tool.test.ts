@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  ASYNC_TOOL_EVENT_KINDS,
-  validateAsyncToolRequest,
-} from "./async-tool";
+import { ASYNC_TOOL_EVENT_KINDS, validateAsyncToolRequest } from "./async-tool";
 
 const valid = {
   id: "call-1",
@@ -33,15 +30,13 @@ describe("Async tool calling types", () => {
   });
 
   test("rejects an empty idempotency key", () => {
-    expect(
-      validateAsyncToolRequest({ ...valid, idempotencyKey: "" }).ok,
-    ).toBe(false);
+    expect(validateAsyncToolRequest({ ...valid, idempotencyKey: "" }).ok).toBe(
+      false,
+    );
   });
 
   test("rejects an empty tool name", () => {
-    expect(validateAsyncToolRequest({ ...valid, toolName: "" }).ok).toBe(
-      false,
-    );
+    expect(validateAsyncToolRequest({ ...valid, toolName: "" }).ok).toBe(false);
   });
 
   test("rejects an unknown concurrency class", () => {
@@ -51,9 +46,7 @@ describe("Async tool calling types", () => {
   });
 
   test("rejects a non-positive timeout", () => {
-    expect(validateAsyncToolRequest({ ...valid, timeoutMs: 0 }).ok).toBe(
-      false,
-    );
+    expect(validateAsyncToolRequest({ ...valid, timeoutMs: 0 }).ok).toBe(false);
     expect(validateAsyncToolRequest({ ...valid, timeoutMs: -1 }).ok).toBe(
       false,
     );

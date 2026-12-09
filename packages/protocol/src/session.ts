@@ -11,8 +11,10 @@ export const PROTOCOL_VERSION = "1.0.0";
 export const SESSION_METHODS = [
   "session.create",
   "session.resume",
+  "session.reset",
   "session.fork",
   "session.list",
+  "session.close",
   "turn.submit",
   "turn.interrupt",
   "approval.respond",
@@ -27,7 +29,7 @@ export type SessionMethod = (typeof SESSION_METHODS)[number];
 
 export function isSessionMethod(value: string): value is SessionMethod {
   if (value.startsWith("rpc.")) return false;
-  return (SESSION_METHODS as readonly string[]).includes(value);
+  return SESSION_METHODS.some((method) => method === value);
 }
 
 /** JSON-RPC 2.0 request. `id` is absent for notifications. */
@@ -55,6 +57,7 @@ export type SessionEvent = {
   readonly seq: number;
   readonly sessionId: string;
   readonly turnId?: string;
+  readonly itemId?: string;
   readonly ts: string;
   readonly type: string;
   readonly data?: Readonly<Record<string, unknown>>;
@@ -62,10 +65,11 @@ export type SessionEvent = {
 
 export function isSessionEvent(value: unknown): value is SessionEvent {
   if (typeof value !== "object" || value === null) return false;
-  const event = value as Record<string, unknown>;
+  const event = value as Record<string, unknown>; // typed-ok: object and non-null checked above
   return (
     typeof event["seq"] === "number" &&
     typeof event["sessionId"] === "string" &&
+    (event["itemId"] === undefined || typeof event["itemId"] === "string") &&
     typeof event["ts"] === "string" &&
     typeof event["type"] === "string"
   );

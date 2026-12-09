@@ -22,7 +22,7 @@
         "builtins": true,
         "self": false,
         "external": "listed",
-        "packages": ["@morse/core", "drizzle-orm", "zod"],
+        "packages": ["@morse/core", "@morse/protocol", "drizzle-orm", "zod"],
         "deepImportDenied": []
       },
       "deny": []
@@ -48,7 +48,7 @@
         "builtins": true,
         "self": false,
         "external": "all",
-        "packages": ["@morse/ontology"],
+        "packages": ["@morse/ontology", "@morse/protocol"],
         "deepImportDenied": []
       },
       "deny": [
@@ -106,7 +106,7 @@
         "builtins": true,
         "self": true,
         "external": "listed",
-        "packages": ["@morse/core"],
+        "packages": ["@morse/core", "@morse/protocol"],
         "deepImportDenied": []
       },
       "deny": []
@@ -119,7 +119,46 @@
         "builtins": true,
         "self": true,
         "external": "listed",
-        "packages": ["@morse/core"],
+        "packages": ["@morse/core", "@morse/protocol"],
+        "deepImportDenied": []
+      },
+      "deny": []
+    },
+    {
+      "name": "@morse/protocol",
+      "src": "packages/protocol/src",
+      "relativeBase": "packages/protocol/src",
+      "allow": {
+        "builtins": true,
+        "self": false,
+        "external": "listed",
+        "packages": ["zod"],
+        "deepImportDenied": []
+      },
+      "deny": []
+    },
+    {
+      "name": "@morse/client",
+      "src": "packages/client/src",
+      "relativeBase": "packages/client/src",
+      "allow": {
+        "builtins": true,
+        "self": false,
+        "external": "listed",
+        "packages": ["@morse/protocol"],
+        "deepImportDenied": []
+      },
+      "deny": []
+    },
+    {
+      "name": "@morse/sdk",
+      "src": "packages/sdk/src",
+      "relativeBase": "packages/sdk/src",
+      "allow": {
+        "builtins": true,
+        "self": false,
+        "external": "listed",
+        "packages": ["@morse/core", "@morse/protocol", "@morse/client"],
         "deepImportDenied": []
       },
       "deny": []

@@ -6,7 +6,7 @@ import {
   PROTOCOL_VERSION,
   type SessionEvent,
   type SessionRequest,
-} from "./session";
+} from "@morse/protocol";
 
 /**
  * Wave-1 exit proof (Temp/100x/08): a fake client drives a real kernel

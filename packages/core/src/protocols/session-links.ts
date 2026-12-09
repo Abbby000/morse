@@ -17,7 +17,11 @@ import {
   type WorldModel,
   type WorldProjection,
 } from "@morse/ontology";
-import type { SessionEvent, SessionProtocol, SessionResponse } from "./session";
+import type {
+  SessionEvent,
+  SessionProtocol,
+  SessionResponse,
+} from "@morse/protocol";
 
 export type SessionLinkMode = "tap" | "borrow" | "delegate";
 

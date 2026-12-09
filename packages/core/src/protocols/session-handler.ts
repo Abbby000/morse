@@ -13,7 +13,7 @@ import {
   type WorldProjection,
 } from "@morse/ontology";
 import type { SessionStore } from "../ports/session";
-import { APPROVE_MODES, negotiate } from "./handshake";
+import { APPROVE_MODES, negotiate } from "@morse/protocol";
 import { createLocalBackend, type LocalBackend } from "./local-backend";
 import {
   PROTOCOL_VERSION,
@@ -22,7 +22,7 @@ import {
   type SessionProtocol,
   type SessionRequest,
   type SessionResponse,
-} from "./session";
+} from "@morse/protocol";
 
 /** The KernelProcess surface this handler needs (`kernel/process.ts`). */
 export type SessionKernelLike = {
@@ -94,6 +94,30 @@ export type SessionHandlerDeps = {
     params: Readonly<Record<string, unknown>>;
   }) => Promise<unknown> | unknown;
   /**
+   * Clear the hosted session history. Absent means session.reset is
+   * typed not-implemented.
+   */
+  readonly resetSession?: (input: {
+    sessionId: string;
+  }) => Promise<unknown> | unknown;
+  /**
+   * Host teardown for a hosted session. Absent means session.close falls
+   * back to backend.detach; the handler still marks the session closed so
+   * a kernel-known id stays unusable through this handler.
+   */
+  readonly closeSession?: (input: {
+    sessionId: string;
+  }) => Promise<unknown> | unknown;
+  /**
+   * Apply history items from a client-side recording fold. Sent as the
+   * `items` param on session.resume. Absent means that form is typed
+   * not-implemented; plain session.resume stays a reattach.
+   */
+  readonly resumeSession?: (input: {
+    sessionId: string;
+    readonly items: readonly unknown[];
+  }) => Promise<unknown> | unknown;
+  /**
    * Host checkpoint store. When no restoreCheckpoint hook is given,
    * checkpoint.restore loads via store.load(checkpointId) and returns the
    * checkpoint for host application (the handler holds no agent to apply
@@ -150,6 +174,8 @@ export function createSessionHandler(
       return `session-${sessionCounter}`;
     });
   let turnCounter = 0;
+  /** Closed session ids mapped to their lastSeq at close, for idempotent close. */
+  const closedSessions = new Map<string, number>();
 
   const eventLog: EventLog<Omit<SessionEvent, "seq">> =
     createEventLog<Omit<SessionEvent, "seq">>();
@@ -178,8 +204,9 @@ export function createSessionHandler(
   };
 
   const isKnown = (sessionId: string): boolean =>
-    backend.sessions.has(sessionId) ||
-    deps.kernel.sessionIds().includes(sessionId);
+    !closedSessions.has(sessionId) &&
+    (backend.sessions.has(sessionId) ||
+      deps.kernel.sessionIds().includes(sessionId));
 
   const info = (sessionId: string) => ({
     sessionId,
@@ -284,6 +311,7 @@ export function createSessionHandler(
                 : { lastSeq: numParam(params, "lastSeq") }),
             });
             await deps.kernel.start({ sessionId });
+            closedSessions.delete(sessionId);
             if (!existed) emit(sessionId, "session.created");
             return ok({
               sessionId: session.sessionId,
@@ -300,12 +328,34 @@ export function createSessionHandler(
                 ? {}
                 : { lastSeq: numParam(params, "lastSeq") }),
             });
+            const items = params?.["items"];
+            if (items !== undefined) {
+              if (!Array.isArray(items)) return invalidParams("items");
+              if (deps.resumeSession === undefined) return notImplemented();
+              await deps.resumeSession({ sessionId, items });
+              emit(sessionId, "session.resumed");
+              return ok({
+                sessionId: session.sessionId,
+                lastSeq: session.lastSeq,
+                resumedItems: items.length,
+              });
+            }
             emit(sessionId, "session.resumed");
             return ok({
               sessionId: session.sessionId,
               lastSeq: session.lastSeq,
             });
           }
+          case "session.reset":
+            return scoped(
+              strParam(params, "sessionId"),
+              "sessionId",
+              () =>
+                deps.resetSession?.({
+                  sessionId: strParam(params, "sessionId") as string,
+                }),
+              deps.resetSession !== undefined,
+            );
           case "session.fork": {
             const sourceId = strParam(params, "sessionId");
             if (sourceId === undefined) return invalidParams("sessionId");
@@ -325,6 +375,7 @@ export function createSessionHandler(
               mode: source.mode,
             });
             await deps.kernel.start({ sessionId: newSessionId });
+            closedSessions.delete(newSessionId);
             emit(newSessionId, "session.forked", { from: sourceId });
             return ok({
               sessionId: forked.sessionId,
@@ -337,8 +388,28 @@ export function createSessionHandler(
               ...backend.sessions.keys(),
             ]);
             return ok({
-              sessions: [...ids].map((sessionId) => info(sessionId)),
+              sessions: [...ids]
+                .filter((sessionId) => !closedSessions.has(sessionId))
+                .map((sessionId) => info(sessionId)),
             });
+          }
+          case "session.close": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            const closedLastSeq = closedSessions.get(sessionId);
+            if (closedLastSeq !== undefined) {
+              return ok({ sessionId, lastSeq: closedLastSeq });
+            }
+            if (!isKnown(sessionId)) {
+              return ok({ sessionId, lastSeq: 0 });
+            }
+            if (deps.closeSession !== undefined) {
+              await deps.closeSession({ sessionId });
+            }
+            const closed = emit(sessionId, "session.closed");
+            backend.detach({ sessionId });
+            closedSessions.set(sessionId, closed.seq);
+            return ok({ sessionId, lastSeq: closed.seq });
           }
           case "turn.submit": {
             const sessionId = strParam(params, "sessionId");

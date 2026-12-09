@@ -7,12 +7,13 @@ Hosts do not drive the loop step by step.
 
 ## Start here
 
-| File               | Owns                                        |
-| ------------------ | ------------------------------------------- |
-| `types.ts`         | `KernelState`, `KernelEvent`, `KernelPhase` |
-| `create-kernel.ts` | `createKernel`, transition checks           |
-| `process.ts`       | Run process steps used by kernel wiring     |
-| `index.ts`         | Public exports                              |
+| File               | Owns                                          |
+| ------------------ | --------------------------------------------- |
+| `types.ts`         | `KernelState`, `KernelEvent`, `KernelPhase`   |
+| `create-kernel.ts` | `createKernel`, transition checks             |
+| `process.ts`       | Run process steps used by kernel wiring       |
+| `host.ts`          | `createKernelHost`, embed endpoint, lifecycle |
+| `index.ts`         | Public exports                                |
 
 ## Rules that matter here
 

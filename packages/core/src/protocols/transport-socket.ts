@@ -11,17 +11,15 @@
  * are the SessionProfile. Dispatch is not gated on handshake here; the
  * handler owns that policy, matching session-handler.ts.
  */
-import { validateEnvelope } from "./schema";
-import {
-  encodeEventFrame,
-} from "./socket-frames";
+import { validateEnvelope } from "@morse/protocol";
+import { encodeEventFrame } from "@morse/protocol";
 import {
   type SessionEvent,
   type SessionProfile,
   type SessionProtocol,
   type SessionRequest,
   type SessionResponse,
-} from "./session";
+} from "@morse/protocol";
 
 /** Reserved JSON-RPC method carrying the session profile handshake. */
 export const HANDSHAKE_METHOD = "rpc.handshake";
@@ -49,9 +47,7 @@ export function encodeResponseFrame(response: SessionResponse): string {
 /** Minimal byte-stream peer. Mirrors the Bun.Socket write/data shape. */
 export type ByteStreamPeer = {
   write(chunk: string | Uint8Array): void | Promise<void>;
-  onData(
-    cb: (chunk: string | Uint8Array) => void,
-  ): void | (() => void);
+  onData(cb: (chunk: string | Uint8Array) => void): void | (() => void);
   onClose?(cb: () => void): void;
 };
 
@@ -195,7 +191,9 @@ export function attachSessionTransport(
   const onData = (chunk: string | Uint8Array): void => {
     if (closed) return;
     buffer +=
-      typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+      typeof chunk === "string"
+        ? chunk
+        : decoder.decode(chunk, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
     for (const line of lines) enqueueLine(line);

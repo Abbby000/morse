@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { MorseError } from "@morse/core/errors";
+import { MorseError } from "@morse/protocol";
 
 const KEY_VERSION = 1;
 const IV_BYTES = 12;

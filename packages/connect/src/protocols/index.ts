@@ -1,4 +1,4 @@
-import { MorseError } from "@morse/core";
+import { MorseError } from "@morse/protocol";
 import type { ProviderProtocol } from "../domain";
 import { anthropicAdapter } from "./anthropic";
 import { geminiAdapter } from "./gemini";

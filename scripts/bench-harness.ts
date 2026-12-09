@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { createKernelProcess } from "../packages/core/src/kernel/process";
 import { createLocalBackend } from "../packages/core/src/protocols/local-backend";
 import { createSessionHandler } from "../packages/core/src/protocols/session-handler";
-import type { SessionEvent } from "../packages/core/src/protocols/session";
+import type { SessionEvent } from "@morse/protocol";
 import { resolveSurface, type FakeSurface } from "../evals/surface-harness";
 
 export type BaselineInput = {
@@ -315,10 +315,7 @@ export async function runRealSurfaceBench(
       if (index === 0) {
         firstFrameMs = Number(process.hrtime.bigint() - startNs) / 1e6;
       }
-      clientPeakBytes = Math.max(
-        clientPeakBytes,
-        readRssBytes(process.pid),
-      );
+      clientPeakBytes = Math.max(clientPeakBytes, readRssBytes(process.pid));
     }
     const totalMs = Number(process.hrtime.bigint() - startNs) / 1e6;
     const renderRate = totalMs > 0 ? options.turns / (totalMs / 1000) : 0;
@@ -330,7 +327,7 @@ export async function runRealSurfaceBench(
       clientPeakBytes,
       kernelGrowthBytes: clientPeakBytes - clientIdleBytes,
       source:
-        'real session handler + kernel in-process (scripts/bench-harness --surface real); renderRate=measured dispatched turns/sec; firstFrameMs=measured first-turn ms (handshake+create+dispatch+events)',
+        "real session handler + kernel in-process (scripts/bench-harness --surface real); renderRate=measured dispatched turns/sec; firstFrameMs=measured first-turn ms (handshake+create+dispatch+events)",
     });
     return {
       ...baseline,
@@ -377,10 +374,7 @@ export async function runSurfaceBench(
     if (index === 0) {
       firstFrameMs = Number(process.hrtime.bigint() - startNs) / 1e6;
     }
-    clientPeakBytes = Math.max(
-      clientPeakBytes,
-      readRssBytes(process.pid),
-    );
+    clientPeakBytes = Math.max(clientPeakBytes, readRssBytes(process.pid));
   }
   const totalMs = Number(process.hrtime.bigint() - startNs) / 1e6;
   const renderRate = totalMs > 0 ? options.turns / (totalMs / 1000) : 0;

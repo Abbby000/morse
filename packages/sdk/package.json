@@ -1,0 +1,14 @@
+{
+  "name": "@morse/sdk",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@morse/client": "workspace:*",
+    "@morse/core": "workspace:*",
+    "@morse/protocol": "workspace:*"
+  },
+  "sideEffects": false
+}

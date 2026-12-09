@@ -3,7 +3,7 @@ import {
   createExecutionRequest,
   type ExecutionAction,
   type PolicyDecision,
-} from "../protocols";
+} from "@morse/protocol";
 import { dispatch, type PolicyEnforcementPoint } from "./index";
 
 const action: ExecutionAction = {

@@ -11,7 +11,7 @@ import {
   validateAsyncToolRequest,
   type AsyncToolEvent,
   type AsyncToolRequest,
-} from "../../protocols/async-tool";
+} from "@morse/protocol";
 
 export type AsyncToolHandle = {
   readonly id: string;

@@ -68,9 +68,7 @@ function nonEmptyField(
 }
 
 function isPositiveFinite(value: unknown): value is number {
-  return (
-    typeof value === "number" && Number.isFinite(value) && value > 0
-  );
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
 /** Boundary validation. Returns a typed result and never throws. */

@@ -79,10 +79,13 @@ export {
   LIGHT,
   THEMES,
   THEME_MODES,
+  THEME_SET_IDS,
+  THEME_SETS,
   bg256,
   contrastRatio,
   fg256,
   isThemeMode,
+  isThemeSetId,
   paintRole,
   relativeLuminance,
   resolveTheme,
@@ -90,6 +93,7 @@ export {
   type ThemeColor,
   type ThemeMode,
   type ThemeRole,
+  type ThemeSetId,
 } from "./theme/theme";
 export {
   TONE_ROLE,
@@ -101,4 +105,30 @@ export {
   type Span,
   type Tone,
 } from "./theme/tones";
+export {
+  COLORBLIND_DARK,
+  COLORBLIND_LIGHT,
+  COLORBLIND_THEMES,
+} from "./themes/colorblind";
+export {
+  HIGH_CONTRAST_DARK,
+  HIGH_CONTRAST_LIGHT,
+  HIGH_CONTRAST_THEMES,
+} from "./themes/high-contrast";
+export {
+  REDUCED_MOTION_MEDIA_QUERY,
+  REDUCED_MOTION_TOKEN,
+  isReducedMotion,
+  labelAttributes,
+  labelledByAttributes,
+  liveRegionAttributes,
+  progressbarAttributes,
+  spinnerFrameAt,
+  streamingLiveRegionAttributes,
+  type LiveRegionAttributes,
+  type LiveRegionPoliteness,
+  type MotionPreference,
+  type ProgressbarAttributes,
+} from "./a11y";
+export { enMessages, type MessageCatalog, type MessageKey } from "./i18n/en";
 export * from "./tools";

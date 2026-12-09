@@ -1,4 +1,4 @@
-import { MorseError } from "@morse/core/errors";
+import { MorseError } from "@morse/protocol";
 import type { ProviderDefinition } from "./types";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

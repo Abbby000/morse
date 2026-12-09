@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@morse/ontology": "workspace:*",
+    "@morse/protocol": "workspace:*",
     "zod": "^4.6.7"
   }
 }

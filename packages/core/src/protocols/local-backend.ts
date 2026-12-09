@@ -1,4 +1,4 @@
-import type { SessionProfile } from "./session";
+import type { SessionProfile } from "@morse/protocol";
 
 export type LocalBackendSession = {
   readonly sessionId: string;

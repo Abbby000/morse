@@ -28,7 +28,13 @@
     },
     {
       "directory": "packages/core/src/kernel",
-      "files": ["types.ts", "create-kernel.ts", "process.ts", "index.ts"],
+      "files": [
+        "types.ts",
+        "create-kernel.ts",
+        "process.ts",
+        "host.ts",
+        "index.ts"
+      ],
       "rule": "Core owns run state and events. Hosts observe events."
     },
     {
@@ -70,18 +76,16 @@
     {
       "directory": "packages/core/src/protocols",
       "files": [
-        "async-tool.ts",
-        "execution.ts",
-        "handshake.ts",
+        "approval-gate.ts",
+        "approval-responder.ts",
         "local-backend.ts",
-        "schema.ts",
-        "session.ts",
+        "session-client.ts",
         "session-handler.ts",
         "session-links.ts",
-        "socket-frames.ts",
+        "transport-socket.ts",
         "index.ts"
       ],
-      "rule": "Core owns execution and session protocol types. Validation and handshake negotiation live here."
+      "rule": "Core owns the session handler, client, backends, and transport runtime. Pure protocol types live in @morse/protocol."
     },
     {
       "directory": "packages/core/src/providers",
@@ -192,6 +196,46 @@
         "index.ts"
       ],
       "rule": "UI owns tool call presentation data. Hosts render it."
+    },
+    {
+      "directory": "packages/protocol/src",
+      "files": [
+        "async-tool.ts",
+        "errors.ts",
+        "execution.ts",
+        "handshake.ts",
+        "schema.ts",
+        "session.ts",
+        "socket-frames.ts",
+        "index.ts"
+      ],
+      "rule": "Protocol owns the wire contract schemas, handshake, and protocol errors. It imports zod only."
+    },
+    {
+      "directory": "packages/client/src",
+      "files": ["contract.ts", "endpoint.ts", "index.ts"],
+      "rule": "Client owns the endpoint contract and the client factory every surface renders against."
+    },
+    {
+      "directory": "packages/client/src/state",
+      "files": ["reducer.ts", "selectors.ts", "store.ts"],
+      "rule": "Client folds session events into client state. Reducer, selectors, and store stay behind the client contract."
+    },
+    {
+      "directory": "packages/client/src/transports",
+      "files": ["embed.ts", "http.ts", "socket.ts", "ws.ts"],
+      "rule": "Client owns transports to a host endpoint. Embed runs in process, socket carries NDJSON frames, and HTTP plus SSE serves browser surfaces."
+    },
+    {
+      "directory": "packages/sdk/src",
+      "files": [
+        "agent.ts",
+        "endpoint.ts",
+        "hosts.ts",
+        "session.ts",
+        "index.ts"
+      ],
+      "rule": "SDK owns the embed API. Hosts supply endpoint factories and transports."
     }
   ]
 }

@@ -1,12 +1,16 @@
 import { describe, expect, test } from "bun:test";
+import { createApprovalResponder } from "./approval-responder";
 import { createLocalBackend } from "./local-backend";
-import { createSessionHandler, type SessionKernelLike } from "./session-handler";
+import {
+  createSessionHandler,
+  type SessionKernelLike,
+} from "./session-handler";
 import {
   PROTOCOL_VERSION,
   isSessionEvent,
   type SessionEvent,
   type SessionResponse,
-} from "./session";
+} from "@morse/protocol";
 import {
   attachSessionTransport,
   encodeRequestFrame,
@@ -106,7 +110,8 @@ function createClient(peer: ByteStreamPeer) {
   const waitFor = async (done: () => boolean, what: string): Promise<void> => {
     const deadline = Date.now() + 3000;
     while (!done()) {
-      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+      if (Date.now() > deadline)
+        throw new Error(`timed out waiting for ${what}`);
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
   };
@@ -334,6 +339,72 @@ describe("session transport over a byte stream", () => {
       expect(client2.events).toHaveLength(2);
     } finally {
       transport2.close();
+    }
+  });
+
+  test("approval.respond answers an in-flight turn without queueing behind it", async () => {
+    const responder = createApprovalResponder();
+    let waiting = false;
+    let approved: boolean | undefined;
+    const ids = new Set<string>();
+    const handler = createSessionHandler({
+      backend: createLocalBackend(),
+      approvalResponder: responder,
+      kernel: {
+        sessionIds: () => [...ids],
+        start: async ({ sessionId }) => {
+          ids.add(sessionId);
+        },
+        runTurn: async () => {
+          waiting = true;
+          approved = await responder.waitForApproval({
+            id: "a1",
+            sessionId: "s1",
+          });
+        },
+      },
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const [clientEnd, serverEnd] = createDuplexPair();
+    const transport = attachSessionTransport(handler, serverEnd);
+    const client = createClient(clientEnd);
+    try {
+      client.write(
+        encodeRequestFrame({
+          jsonrpc: "2.0",
+          method: "session.create",
+          params: { sessionId: "s1" },
+          id: 1,
+        }),
+      );
+      await client.waitForResponse(1);
+      client.write(
+        encodeRequestFrame({
+          jsonrpc: "2.0",
+          method: "turn.submit",
+          params: { sessionId: "s1", text: "hi" },
+          id: 2,
+        }),
+      );
+      const deadline = Date.now() + 3000;
+      while (!waiting) {
+        if (Date.now() > deadline) throw new Error("turn never waited");
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      client.write(
+        encodeRequestFrame({
+          jsonrpc: "2.0",
+          method: "approval.respond",
+          params: { sessionId: "s1", approvalId: "a1", approved: true },
+          id: 3,
+        }),
+      );
+      await client.waitForResponse(3);
+      await client.waitForResponse(2);
+      expect(approved).toBe(true);
+      expect(client.response(2)?.error).toBeUndefined();
+    } finally {
+      transport.close();
     }
   });
 

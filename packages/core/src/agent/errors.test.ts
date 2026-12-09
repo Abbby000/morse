@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { MorseError as ProtocolMorseError } from "@morse/protocol";
 import { isTransientError, MorseError, type ErrorKind } from "./errors";
 
 const KINDS: readonly ErrorKind[] = [
@@ -48,4 +49,12 @@ test("the old constructor shape still works, including transient checks", () => 
   expect(
     isTransientError(new MorseError("provider", "bad request (400)")),
   ).toBe(false);
+});
+
+test("core errors module is the protocol class, and retryable override wins", () => {
+  expect(MorseError === ProtocolMorseError).toBe(true);
+  const error = new MorseError("network", "down", undefined, {
+    retryable: false,
+  });
+  expect(isTransientError(error)).toBe(false);
 });

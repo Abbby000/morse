@@ -22,7 +22,7 @@ import {
   PROTOCOL_VERSION,
   type SessionEvent,
   type SessionRequest,
-} from "../packages/core/src/protocols/session";
+} from "@morse/protocol";
 import {
   createSessionLinks,
   delegateToChild,

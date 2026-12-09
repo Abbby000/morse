@@ -10,7 +10,7 @@ import {
 } from "@morse/adapters-local";
 import { absolutePath, type ToolContext } from "../types";
 import { defineTool, type ToolEntry } from "../../tools/index";
-import type { AsyncToolRequest } from "../../protocols/async-tool";
+import type { AsyncToolRequest } from "@morse/protocol";
 import { createAsyncToolScheduler } from "./scheduler";
 import { createToolRunner } from "./tool-runner";
 
@@ -161,9 +161,7 @@ describe("createToolRunner through the scheduler", () => {
     const scheduler = createAsyncToolScheduler({
       run: createToolRunner({ tools: [blockerTool], context: contextFor }),
     });
-    const handle = scheduler.submit(
-      request({ toolName: "blocker", args: {} }),
-    );
+    const handle = scheduler.submit(request({ toolName: "blocker", args: {} }));
     expect(handle.steer("redirect please")).toBe(true);
     expect(scheduler.drainSteer(handle.id)).toEqual(["redirect please"]);
     expect(handle.drainSteer()).toEqual([]);

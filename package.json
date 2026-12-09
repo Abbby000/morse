@@ -43,9 +43,12 @@
   "devDependencies": {
     "@morse/adapters-codex": "workspace:*",
     "@morse/adapters-local": "workspace:*",
+    "@morse/client": "workspace:*",
     "@morse/connect": "workspace:*",
     "@morse/core": "workspace:*",
     "@morse/ontology": "workspace:*",
+    "@morse/protocol": "workspace:*",
+    "@morse/sdk": "workspace:*",
     "@morse/ui": "workspace:*",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.11",

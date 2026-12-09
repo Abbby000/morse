@@ -12,7 +12,7 @@ import {
   type SessionProfile,
   type SessionRequest,
   type SessionResponse,
-} from "./session";
+} from "@morse/protocol";
 import {
   encodeRequestFrame,
   HANDSHAKE_METHOD,

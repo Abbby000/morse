@@ -1,4 +1,4 @@
-import { MorseError } from "@morse/core/errors";
+import { MorseError } from "@morse/protocol";
 import type {
   HistoryItem,
   ToolCall,

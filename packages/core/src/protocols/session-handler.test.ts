@@ -32,7 +32,7 @@ import {
   SESSION_METHODS,
   type SessionEvent,
   type SessionRequest,
-} from "./session";
+} from "@morse/protocol";
 
 function fakeKernel(overrides: Partial<SessionKernelLike> = {}): {
   kernel: SessionKernelLike;
@@ -510,9 +510,53 @@ describe("createSessionHandler", () => {
     expect(custom.result).toEqual({ custom: true });
   });
 
-  test("all 12 methods are reachable through dispatch without throwing", async () => {
+  test("session.reset delegates to the reset seam; absent seam is typed", async () => {
+    const without = makeHandler().handler;
+    await without.dispatch(req("session.create", { sessionId: "s1" }));
+    const missing = await without.dispatch(
+      req("session.reset", { sessionId: "s1" }, 2),
+    );
+    expect(missing.error?.code).toBe(SESSION_ERROR_CODES.notImplemented);
+
+    const resetFor: string[] = [];
+    const { handler } = makeHandler({
+      resetSession: ({ sessionId }) => {
+        resetFor.push(sessionId);
+      },
+    });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+    const res = await handler.dispatch(
+      req("session.reset", { sessionId: "s1" }, 2),
+    );
+    expect(res.error).toBeUndefined();
+    expect(resetFor).toEqual(["s1"]);
+  });
+
+  test("session.resume with items delegates to the resume seam", async () => {
+    const seen: { sessionId: string; items: readonly unknown[] }[] = [];
+    const { handler } = makeHandler({
+      resumeSession: (input) => {
+        seen.push(input);
+      },
+    });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+    const items = [{ role: "user", text: "hi" }];
+    const res = await handler.dispatch(
+      req("session.resume", { sessionId: "s1", items }, 2),
+    );
+    expect(res.error).toBeUndefined();
+    expect(seen).toEqual([{ sessionId: "s1", items }]);
+    expect(res.result).toMatchObject({ resumedItems: 1 });
+
+    const bad = await handler.dispatch(
+      req("session.resume", { sessionId: "s1", items: "nope" }, 3),
+    );
+    expect(bad.error?.code).toBe(-32602);
+  });
+
+  test("all 14 methods are reachable through dispatch without throwing", async () => {
     const { handler } = makeHandler();
-    expect(SESSION_METHODS).toHaveLength(12);
+    expect(SESSION_METHODS).toHaveLength(14);
     for (const [index, method] of SESSION_METHODS.entries()) {
       const res = await handler.dispatch(
         req(method, { sessionId: "s1", text: "hi", mode: "apply" }, index),
@@ -546,5 +590,96 @@ describe("createSessionHandler", () => {
       },
     });
     expect(await take(handler.eventsFrom(0), 1)).toEqual([injected]);
+  });
+});
+
+describe("session.close", () => {
+  test("closing a known session detaches the backend, emits session.closed, and blocks later turns", async () => {
+    const backend = createLocalBackend();
+    const { kernel } = fakeKernel();
+    const handler = createSessionHandler({ backend, kernel });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+
+    const closed = await handler.dispatch(
+      req("session.close", { sessionId: "s1" }, 2),
+    );
+    expect(closed.error).toBeUndefined();
+    expect(closed.result).toEqual({ sessionId: "s1", lastSeq: 2 });
+    // backend.detach (local-backend.ts) removes the backend session.
+    expect(backend.sessions.has("s1")).toBe(false);
+
+    const seen = await take(handler.eventsFrom(0), 2);
+    expect(seen.map((e) => e.type)).toEqual([
+      "session.created",
+      "session.closed",
+    ]);
+
+    const turn = await handler.dispatch(
+      req("turn.submit", { sessionId: "s1", text: "hi" }, 3),
+    );
+    expect(turn.error?.code).toBe(SESSION_ERROR_CODES.sessionNotFound);
+    const resumed = await handler.dispatch(
+      req("session.resume", { sessionId: "s1" }, 4),
+    );
+    expect(resumed.error?.code).toBe(SESSION_ERROR_CODES.sessionNotFound);
+
+    const listed = await handler.dispatch(req("session.list", {}, 5));
+    expect(listed.result).toEqual({ sessions: [] });
+
+    const recreated = await handler.dispatch(
+      req("session.create", { sessionId: "s1" }, 6),
+    );
+    expect(recreated.error).toBeUndefined();
+    const turnAfterRecreate = await handler.dispatch(
+      req("turn.submit", { sessionId: "s1", text: "hi" }, 7),
+    );
+    expect(turnAfterRecreate.error).toBeUndefined();
+  });
+
+  test("double close is idempotent and emits session.closed once", async () => {
+    const { handler } = makeHandler();
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+    const first = await handler.dispatch(
+      req("session.close", { sessionId: "s1" }, 2),
+    );
+    const second = await handler.dispatch(
+      req("session.close", { sessionId: "s1" }, 3),
+    );
+    expect(second.error).toBeUndefined();
+    expect(second.result).toEqual(first.result);
+    const seen = await take(handler.eventsFrom(0), 2);
+    expect(seen.map((e) => e.type)).toEqual([
+      "session.created",
+      "session.closed",
+    ]);
+  });
+
+  test("closing an unknown session succeeds idempotently; missing id is invalid", async () => {
+    const { handler } = makeHandler();
+    const closed = await handler.dispatch(
+      req("session.close", { sessionId: "nope" }, 2),
+    );
+    expect(closed.error).toBeUndefined();
+    expect(closed.result).toEqual({ sessionId: "nope", lastSeq: 0 });
+    const missing = await handler.dispatch(req("session.close", {}, 3));
+    expect(missing.error?.code).toBe(-32602);
+    expect(missing.error?.data).toMatchObject({
+      kind: "invalid_params",
+      field: "sessionId",
+    });
+  });
+
+  test("closeSession seam runs once for a known session", async () => {
+    const closedFor: string[] = [];
+    const { handler } = makeHandler({
+      closeSession: ({ sessionId }) => {
+        closedFor.push(sessionId);
+      },
+    });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+    await handler.dispatch(req("session.close", { sessionId: "s1" }, 2));
+    await handler.dispatch(req("session.close", { sessionId: "s1" }, 3));
+    await handler.dispatch(req("session.close", { sessionId: "nope" }, 4));
+    expect(closedFor).toEqual(["s1"]);
   });
 });

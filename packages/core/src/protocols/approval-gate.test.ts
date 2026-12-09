@@ -3,7 +3,7 @@ import { createLocalBackend } from "./local-backend";
 import { createApprovalResponder } from "./approval-responder";
 import { createResponderApprovalGate } from "./approval-gate";
 import { createSessionHandler } from "./session-handler";
-import type { SessionRequest } from "./session";
+import type { SessionRequest } from "@morse/protocol";
 
 const req = (
   method: SessionRequest["method"],

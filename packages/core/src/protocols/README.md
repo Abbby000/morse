@@ -1,9 +1,10 @@
 # protocols
 
-This folder owns session and execution protocol types.
+This folder owns the session handler, client, backends, links, and transport runtime.
+The pure protocol types (`session`, `execution`, `schema`, `handshake`, `async-tool`, `socket-frames`) now live in `@morse/protocol`.
+The core index re-exports the pure surface from `@morse/protocol`.
 The session protocol frames commands and events between a surface and a backend.
 The execution protocol frames actions that pass the policy gate.
-Validation and handshake negotiation live here.
 Transport framing (NDJSON over a byte-stream peer) lives here;
 listeners live in hosts and adapters.
 
@@ -12,19 +13,15 @@ Read `.agents/skills/morse-core-framework/SKILL.md` for the deep rules.
 
 ## Start here
 
-| File               | Owns                                                           |
-| ------------------ | -------------------------------------------------------------- |
-| `session.ts`       | `PROTOCOL_VERSION`, `SESSION_METHODS`, request and event types |
-| `execution.ts`     | `PEP_STEPS`, `ExecutionRequest`, `createExecutionRequest`      |
-| `schema.ts`        | `validateEnvelope`, `validateEvent`, JSON-RPC error codes      |
-| `handshake.ts`     | `negotiate`, SemVer handshake and profile checks               |
-| `local-backend.ts` | Local backend over the session protocol                        |
-| `session-handler.ts` | `SessionProtocol` dispatch over backend + kernel seams       |
-| `session-client.ts` | Demux client over a byte-stream peer                           |
-| `session-links.ts` | Tap/borrow/delegate link registry with grant ceilings          |
-| `transport-socket.ts` | NDJSON attach between handler and byte-stream peer          |
-| `approval-responder.ts` | Pending-approval decision registry                         |
-| `index.ts`         | Public exports                                                 |
+| File                    | Owns                                                   |
+| ----------------------- | ------------------------------------------------------ |
+| `local-backend.ts`      | Local backend over the session protocol                |
+| `session-handler.ts`    | `SessionProtocol` dispatch over backend + kernel seams |
+| `session-client.ts`     | Demux client over a byte-stream peer                   |
+| `session-links.ts`      | Tap/borrow/delegate link registry with grant ceilings  |
+| `transport-socket.ts`   | NDJSON attach between handler and byte-stream peer     |
+| `approval-responder.ts` | Pending-approval decision registry                     |
+| `index.ts`              | Public exports                                         |
 
 ## Rules that matter here
 

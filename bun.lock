@@ -7,9 +7,12 @@
       "devDependencies": {
         "@morse/adapters-codex": "workspace:*",
         "@morse/adapters-local": "workspace:*",
+        "@morse/client": "workspace:*",
         "@morse/connect": "workspace:*",
         "@morse/core": "workspace:*",
         "@morse/ontology": "workspace:*",
+        "@morse/protocol": "workspace:*",
+        "@morse/sdk": "workspace:*",
         "@morse/ui": "workspace:*",
         "@types/bun": "^1.4.4",
         "@types/node": "^26.6.11",
@@ -65,11 +68,19 @@
         "@morse/core": "workspace:*",
       },
     },
+    "packages/client": {
+      "name": "@morse/client",
+      "version": "0.0.0",
+      "dependencies": {
+        "@morse/protocol": "workspace:*",
+      },
+    },
     "packages/connect": {
       "name": "@morse/connect",
       "version": "0.0.0",
       "dependencies": {
         "@morse/core": "workspace:*",
+        "@morse/protocol": "workspace:*",
         "drizzle-orm": "^0.45.4",
         "zod": "^4.6.7",
       },
@@ -79,12 +90,29 @@
       "version": "0.0.0",
       "dependencies": {
         "@morse/ontology": "workspace:*",
+        "@morse/protocol": "workspace:*",
         "zod": "^4.6.7",
       },
     },
     "packages/ontology": {
       "name": "@morse/ontology",
       "version": "0.0.0",
+    },
+    "packages/protocol": {
+      "name": "@morse/protocol",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "^4.6.7",
+      },
+    },
+    "packages/sdk": {
+      "name": "@morse/sdk",
+      "version": "0.0.0",
+      "dependencies": {
+        "@morse/client": "workspace:*",
+        "@morse/core": "workspace:*",
+        "@morse/protocol": "workspace:*",
+      },
     },
     "packages/ui": {
       "name": "@morse/ui",
@@ -106,11 +134,17 @@
 
     "@morse/cli": ["@morse/cli@workspace:apps/cli"],
 
+    "@morse/client": ["@morse/client@workspace:packages/client"],
+
     "@morse/connect": ["@morse/connect@workspace:packages/connect"],
 
     "@morse/core": ["@morse/core@workspace:packages/core"],
 
     "@morse/ontology": ["@morse/ontology@workspace:packages/ontology"],
+
+    "@morse/protocol": ["@morse/protocol@workspace:packages/protocol"],
+
+    "@morse/sdk": ["@morse/sdk@workspace:packages/sdk"],
 
     "@morse/server": ["@morse/server@workspace:apps/server"],
 

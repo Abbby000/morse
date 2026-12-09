@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createWorldModel, fileEntityId } from "@morse/ontology";
-import type { SessionEvent, SessionRequest, SessionResponse } from "./session";
+import type {
+  SessionEvent,
+  SessionRequest,
+  SessionResponse,
+} from "@morse/protocol";
 import {
   createSessionLinks,
   delegateToChild,

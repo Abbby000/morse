@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { MorseError } from "@morse/core/errors";
+import { MorseError } from "@morse/protocol";
 import { failure } from "./transport";
 import type { ProviderDefinition } from "./types";
 
