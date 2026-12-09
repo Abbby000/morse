@@ -5,7 +5,43 @@ import {
   createFakeSurface,
   resolveSurface,
   SurfaceNotImplementedError,
+  type FakeSurface,
 } from "./surface-harness";
+import { createKernelProcess } from "../packages/core/src/kernel/process";
+import { createLocalBackend } from "../packages/core/src/protocols/local-backend";
+import { createSessionHandler } from "../packages/core/src/protocols/session-handler";
+import {
+  PROTOCOL_VERSION,
+  type SessionEvent,
+} from "../packages/core/src/protocols/session";
+
+/**
+ * Real surface: the actual P2 handler over a real KernelProcess and local
+ * backend, conforming to the same FakeSurface shape the fake implements.
+ * The agent boundary (runTurn) is the only stub.
+ */
+function createRealSurface(): FakeSurface {
+  const kernel = createKernelProcess({ runTurn: async () => {} });
+  return createSessionHandler({
+    backend: createLocalBackend(),
+    kernel,
+    createSessionId: () => "real-1",
+    now: () => "2026-12-09T00:00:00.000Z",
+  });
+}
+
+async function takeEvents(
+  surface: FakeSurface,
+  lastSeq: number,
+  count: number,
+): Promise<SessionEvent[]> {
+  const seen: SessionEvent[] = [];
+  for await (const event of surface.eventsFrom(lastSeq)) {
+    seen.push(event);
+    if (seen.length >= count) break;
+  }
+  return seen;
+}
 
 describe("fake surface conformance", () => {
   test("a compatible profile is accepted", () => {
@@ -104,5 +140,71 @@ describe("fake surface conformance", () => {
     );
     expect(source).not.toMatch(/@morse\/core\//);
     expect(source).not.toMatch(/internal\//);
+  });
+});
+
+describe("real surface conformance", () => {
+  test("a compatible profile is accepted; incompatible version refused", () => {
+    const surface = createRealSurface();
+    expect(
+      surface.handshake({
+        protocolVersion: PROTOCOL_VERSION,
+        approve: "sync",
+        policyCeiling: "apply",
+      }).accepted,
+    ).toBe(true);
+    expect(
+      surface.handshake({
+        protocolVersion: "99.0.0",
+        approve: "sync",
+        policyCeiling: "apply",
+      }).accepted,
+    ).toBe(false);
+  });
+
+  test("create and submit flow over the real kernel with sequenced events", async () => {
+    const surface = createRealSurface();
+    const created = await surface.dispatch({
+      jsonrpc: "2.0",
+      method: "session.create",
+      params: { sessionId: "s1" },
+      id: 7,
+    });
+    expect(created.id).toBe(7);
+    expect(created.error).toBeUndefined();
+    expect(created.result).toMatchObject({ sessionId: "s1" });
+
+    const submitted = await surface.dispatch({
+      jsonrpc: "2.0",
+      method: "turn.submit",
+      params: { sessionId: "s1", text: "hello conformance" },
+      id: 8,
+    });
+    expect(submitted.error).toBeUndefined();
+
+    const seen = await takeEvents(surface, 0, 3);
+    expect(seen.map((e) => e.type)).toEqual([
+      "session.created",
+      "turn.accepted",
+      "turn.completed",
+    ]);
+    expect(seen.map((e) => e.seq)).toEqual([1, 2, 3]);
+
+    const tail = await takeEvents(surface, 2, 1);
+    expect(tail.map((e) => e.seq)).toEqual([3]);
+  });
+
+  test("unknown session submit is a typed session_not_found", async () => {
+    const surface = createRealSurface();
+    const response = await surface.dispatch({
+      jsonrpc: "2.0",
+      method: "turn.submit",
+      params: { sessionId: "nope", text: "x" },
+      id: 9,
+    });
+    expect(response.error?.code).toBe(-32004);
+    expect(response.error?.data).toMatchObject({
+      kind: "session_not_found",
+    });
   });
 });
