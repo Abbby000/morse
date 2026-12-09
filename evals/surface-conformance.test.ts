@@ -645,4 +645,53 @@ describe("real surface conformance", () => {
     client.close();
     transport.close();
   });
+
+  test("wire surface: mode.set, session.list, and session.resume", async () => {
+    const handler = makeRealHandler();
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(handler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "s1" });
+
+    const invalidMode = await client.dispatch("mode.set", {
+      sessionId: "s1",
+      mode: "propose",
+    });
+    expect(invalidMode.error?.data).toMatchObject({
+      kind: "invalid_params",
+      field: "mode",
+    });
+
+    const modeSet = await client.dispatch("mode.set", {
+      sessionId: "s1",
+      mode: "async",
+    });
+    expect(modeSet.error).toBeUndefined();
+    expect(modeSet.result).toEqual({ sessionId: "s1", mode: "async" });
+
+    const listed = await client.dispatch("session.list", {});
+    expect(listed.error).toBeUndefined();
+    const sessions = (
+      listed.result as { sessions: { sessionId: string }[] }
+    ).sessions;
+    expect(sessions).toContainEqual(
+      expect.objectContaining({ sessionId: "s1" }),
+    );
+
+    const resumed = await client.dispatch("session.resume", {
+      sessionId: "s1",
+      lastSeq: 1,
+    });
+    expect(resumed.error).toBeUndefined();
+    expect(resumed.result).toMatchObject({ sessionId: "s1" });
+
+    client.close();
+    transport.close();
+  });
 });
