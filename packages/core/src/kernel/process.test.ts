@@ -85,3 +85,20 @@ test("runTurn propagates errors from the injected runTurn", async () => {
     kernelProcess.runTurn({ sessionId: "s1", text: "hello" }),
   ).rejects.toThrow("boom");
 });
+
+test("start after stop re-registers the session and dispatches turns", async () => {
+  const calls: string[] = [];
+  const kernelProcess = createKernelProcess({
+    runTurn: async ({ sessionId }) => {
+      calls.push(sessionId);
+    },
+  });
+  await kernelProcess.start({ sessionId: "s1" });
+  await kernelProcess.runTurn({ sessionId: "s1", text: "a" });
+  await kernelProcess.stop();
+  expect(kernelProcess.sessionIds()).toEqual([]);
+  await kernelProcess.start({ sessionId: "s1" });
+  await kernelProcess.runTurn({ sessionId: "s1", text: "b" });
+  expect(calls).toEqual(["s1", "s1"]);
+  expect(kernelProcess.sessionIds()).toEqual(["s1"]);
+});

@@ -760,4 +760,59 @@ describe("real surface conformance", () => {
     client.close();
     transport.close();
   });
+
+  test("wire surface: approval.respond is idempotent after settlement", async () => {
+    const responder = createApprovalResponder();
+    const gate = createResponderApprovalGate(responder, {
+      sessionId: "s1",
+      createApprovalId: () => "ap-idem-1",
+    });
+    const gatedHandler = createSessionHandler({
+      backend: createLocalBackend(),
+      kernel: createKernelProcess({ runTurn: async () => {} }),
+      approvalResponder: responder,
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(gatedHandler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "s1" });
+
+    const asking = gate.approve({ command: "make deploy", cwd: "/work" });
+    const first = await client.dispatch("approval.respond", {
+      sessionId: "s1",
+      approvalId: "ap-idem-1",
+      approved: true,
+    });
+    expect(first.error).toBeUndefined();
+    await expect(asking).resolves.toBe(true);
+
+    const duplicate = await client.dispatch("approval.respond", {
+      sessionId: "s1",
+      approvalId: "ap-idem-1",
+      approved: true,
+    });
+    expect(duplicate.error?.data).toMatchObject({
+      kind: "approval_not_found",
+    });
+
+    const contradictory = await client.dispatch("approval.respond", {
+      sessionId: "s1",
+      approvalId: "ap-idem-1",
+      approved: false,
+    });
+    expect(contradictory.error?.data).toMatchObject({
+      kind: "approval_not_found",
+    });
+    await expect(asking).resolves.toBe(true);
+
+    client.close();
+    transport.close();
+  });
 });
