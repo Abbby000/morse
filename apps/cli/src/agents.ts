@@ -8,12 +8,11 @@ import type {
   ToolEntry,
   WorldModel,
 } from "@morse/core";
-import { createWorldModel } from "@morse/core";
+import { constraintPep, createWorldModel } from "@morse/core";
 import {
   CODE_WORKSPACE_PACK,
-  constraintPep,
   factsForAction as worldFactsForAction,
-} from "@morse/core/ontology";
+} from "@morse/ontology";
 import {
   createTokenSource,
   defaultAuthFile,

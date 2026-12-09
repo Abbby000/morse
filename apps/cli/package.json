@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "type": "module",
   "knip": {
-    "entry": ["src/tui/test-harness/**/*.ts*"]
+    "entry": [
+      "src/tui/test-harness/**/*.ts*"
+    ]
   },
   "bin": {
     "morse": "./src/main.ts"
@@ -13,6 +15,7 @@
     "@morse/adapters-local": "workspace:*",
     "@morse/core": "workspace:*",
     "@morse/connect": "workspace:*",
+    "@morse/ontology": "workspace:*",
     "@morse/ui": "workspace:*",
     "@types/react": "^19.3.0",
     "ink": "^8.0.0",

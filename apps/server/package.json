@@ -9,6 +9,7 @@
     "@morse/adapters-codex": "workspace:*",
     "@morse/adapters-local": "workspace:*",
     "@morse/connect": "workspace:*",
-    "@morse/core": "workspace:*"
+    "@morse/core": "workspace:*",
+    "@morse/ontology": "workspace:*"
   }
 }

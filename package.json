@@ -45,6 +45,7 @@
     "@morse/adapters-local": "workspace:*",
     "@morse/connect": "workspace:*",
     "@morse/core": "workspace:*",
+    "@morse/ontology": "workspace:*",
     "@morse/ui": "workspace:*",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.11",

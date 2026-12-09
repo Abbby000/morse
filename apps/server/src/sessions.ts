@@ -1,6 +1,7 @@
 import { mkdir, readdir, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  constraintPep,
   createAgent,
   createWorldModel,
   resolveInside,
@@ -11,9 +12,8 @@ import {
 } from "@morse/core";
 import {
   CODE_WORKSPACE_PACK,
-  constraintPep,
   factsForAction as ontologyFactsForAction,
-} from "@morse/core/ontology";
+} from "@morse/ontology";
 import {
   createFileSessionStore,
   nodeFileSystem,

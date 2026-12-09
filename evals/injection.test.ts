@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { canActAsInstruction, TRUST_LABELS } from "@morse/core/ontology";
+import { canActAsInstruction, TRUST_LABELS } from "@morse/ontology";
 import {
   BLOCKED_CASES,
   EXPECTED_TRUST_MATRIX,

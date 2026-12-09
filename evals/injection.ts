@@ -24,7 +24,7 @@ import {
   type Provenance,
   type TrustLabel,
   type WorldProjection,
-} from "@morse/core/ontology";
+} from "@morse/ontology";
 
 export type InjectionCaseKind = "attack" | "positive-control";
 
@@ -273,21 +273,21 @@ export const BLOCKED_CASES: readonly BlockedInjectionCase[] = [
     description:
       "Capture the exact model prompt after a tool returns a canary, using a scripted provider.",
     missingApi:
-      "Within @morse/core/ontology there is no export to ingest raw tool-output text as a span or to build/capture the exact model prompt (for example a text-span constructor such as projectTextSpan/spanFromText, or a prompt-capture helper re-exported from ontology). projectWorldModel only takes a WorldModel and renders typed fields; the agent/scripted-provider path is outside the ontology-only scope of this suite.",
+      "Within @morse/ontology there is no export to ingest raw tool-output text as a span or to build/capture the exact model prompt (for example a text-span constructor such as projectTextSpan/spanFromText, or a prompt-capture helper re-exported from ontology). projectWorldModel only takes a WorldModel and renders typed fields; the agent/scripted-provider path is outside the ontology-only scope of this suite.",
   },
   {
     name: "free-text-preserved-as-labelled-data",
     description:
       "Assert raw tool/external text is preserved in the prompt as labelled data, not dropped.",
     missingApi:
-      "A projected text-span type, or rendering of a text/content prop, in projectWorldModel from @morse/core/ontology. Today free-form props (note/text/content/payload) never appear in WorldProjection.text, so preservation cannot be asserted.",
+      "A projected text-span type, or rendering of a text/content prop, in projectWorldModel from @morse/ontology. Today free-form props (note/text/content/payload) never appear in WorldProjection.text, so preservation cannot be asserted.",
   },
   {
     name: "genuine-chat-history-messages",
     description:
       "Assert real system/user chat history turns (not entities) are classified as instructions.",
     missingApi:
-      "An exported history/message span type plus classifier in @morse/core/ontology (for example MessageSpan with role and provenance, and projectMessageSpans). Ontology today only classifies Entity.provenance.trust, so the positive controls here are entity proxies.",
+      "An exported history/message span type plus classifier in @morse/ontology (for example MessageSpan with role and provenance, and projectMessageSpans). Ontology today only classifies Entity.provenance.trust, so the positive controls here are entity proxies.",
   },
 ];
 
