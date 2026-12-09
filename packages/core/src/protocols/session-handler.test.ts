@@ -4,6 +4,8 @@ import {
   createCapabilityRegistry,
   type CapabilityGrant,
 } from "../capabilities";
+import { fileEntityId } from "../ontology/ids";
+import { createWorldModel } from "../ontology/world-model";
 import { createLocalBackend } from "./local-backend";
 import {
   createSessionHandler,
@@ -313,6 +315,48 @@ describe("createSessionHandler", () => {
     );
     expect(res.error).toBeUndefined();
     expect(interrupted).toEqual(["s1"]);
+  });
+
+  test("world.query projects the injected world model; hook overrides", async () => {
+    const model = createWorldModel();
+    model.addEntity({
+      id: fileEntityId("src/a.ts")!,
+      type: "File",
+      props: { path: "src/a.ts", hash: "abc" },
+      provenance: { source: "read tool", trust: "tool-data" },
+    });
+    const { handler } = makeHandler({ worldModel: model });
+    await handler.dispatch(req("session.create", { sessionId: "s1" }));
+
+    const missingBudget = await handler.dispatch(
+      req("world.query", { sessionId: "s1" }, 2),
+    );
+    expect(missingBudget.error?.data).toMatchObject({
+      kind: "invalid_params",
+      field: "budgetTokens",
+    });
+
+    const queried = await handler.dispatch(
+      req("world.query", { sessionId: "s1", budgetTokens: 1000 }, 3),
+    );
+    expect(queried.error).toBeUndefined();
+    const result = queried.result as {
+      spans: { instruction: boolean }[];
+      text: string;
+    };
+    expect(result.spans).toHaveLength(1);
+    expect(result.spans[0]!.instruction).toBe(false);
+    expect(result.text).toContain("File src/a.ts");
+
+    const hooked = makeHandler({
+      worldModel: model,
+      queryWorld: () => ({ custom: true }),
+    }).handler;
+    await hooked.dispatch(req("session.create", { sessionId: "s1" }));
+    const custom = await hooked.dispatch(
+      req("world.query", { sessionId: "s1" }, 2),
+    );
+    expect(custom.result).toEqual({ custom: true });
   });
 
   test("all 12 methods are reachable through dispatch without throwing", async () => {

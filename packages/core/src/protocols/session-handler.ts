@@ -5,6 +5,12 @@
  */
 import { createEventLog } from "../events/stream";
 import type { CapabilityRegistry } from "../capabilities/registry";
+import {
+  projectWorldModel,
+  type ProjectionInput,
+  type WorldProjection,
+} from "../ontology/projection";
+import type { WorldModel } from "../ontology/world-model";
 import { negotiate } from "./handshake";
 import { createLocalBackend, type LocalBackend } from "./local-backend";
 import {
@@ -53,6 +59,14 @@ export type SessionHandlerDeps = {
     sessionId: string;
     params: Readonly<Record<string, unknown>>;
   }) => Promise<unknown> | unknown;
+  /**
+   * Host world model. When no queryWorld hook is given, world.query
+   * projects this model (budgetTokens param required) via projectWorld,
+   * defaulting to ontology's projectWorldModel. Absent both, world.query
+   * is typed not-implemented.
+   */
+  readonly worldModel?: WorldModel;
+  readonly projectWorld?: (input: ProjectionInput) => WorldProjection;
   readonly getLedger?: (input: {
     sessionId: string;
     params: Readonly<Record<string, unknown>>;
@@ -357,17 +371,42 @@ export function createSessionHandler(
               deps.setMode !== undefined,
             );
           }
-          case "world.query":
+          case "world.query": {
+            const sessionId = strParam(params, "sessionId");
+            if (sessionId === undefined) return invalidParams("sessionId");
+            if (deps.queryWorld !== undefined) {
+              return scoped(
+                sessionId,
+                "sessionId",
+                () => deps.queryWorld?.({ sessionId, params: params ?? {} }),
+                true,
+              );
+            }
+            if (deps.worldModel !== undefined) {
+              const budgetTokens = numParam(params, "budgetTokens");
+              if (budgetTokens === undefined) {
+                return invalidParams("budgetTokens");
+              }
+              const goal = strParam(params, "goal");
+              return scoped(
+                sessionId,
+                "sessionId",
+                () =>
+                  (deps.projectWorld ?? projectWorldModel)({
+                    worldModel: deps.worldModel as WorldModel,
+                    ...(goal === undefined ? {} : { goal }),
+                    budgetTokens,
+                  }),
+                true,
+              );
+            }
             return scoped(
-              strParam(params, "sessionId"),
+              sessionId,
               "sessionId",
-              () =>
-                deps.queryWorld?.({
-                  sessionId: strParam(params, "sessionId") as string,
-                  params: params ?? {},
-                }),
-              deps.queryWorld !== undefined,
+              () => undefined,
+              false,
             );
+          }
           case "ledger.get":
             return scoped(
               strParam(params, "sessionId"),
