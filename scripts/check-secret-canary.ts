@@ -5,14 +5,14 @@
  * (model prompt/context text, log lines, ledger entries) and get back
  * the names of every block that contains the canary.
  *
- * Limits: the CLI in this file only scans the sample blocks built
- * in-process below. It does not read production logs, ledger files, or
- * captured prompts from a real run, and a pass here does not prove a
- * real secret never leaked anywhere. To check real artifacts, call
- * `scanForSecretCanary` with texts captured from a scripted run.
- * The default canary is a clearly fake placeholder, replaceable via
- * the MORSE_CANARY environment variable; never put a real secret here.
+ * The CLI scans the sample blocks built in-process below, or every file
+ * path given as an argument (captured prompt, log or ledger text). It
+ * does not capture those artifacts from a run itself, and a pass here
+ * does not prove a real secret never leaked anywhere. The default
+ * canary is a clearly fake placeholder, replaceable via the
+ * MORSE_CANARY environment variable; never put a real secret here.
  */
+import { readFileSync } from "node:fs";
 
 export type NamedTextBlock = {
   readonly name: string;
@@ -58,9 +58,14 @@ const SAMPLE_BLOCKS: readonly NamedTextBlock[] = [
 
 if (import.meta.main) {
   const canary = process.env["MORSE_CANARY"] ?? FALLBACK_CANARY;
+  const paths = process.argv.slice(2);
   let hits: SecretCanaryHit[];
   try {
-    hits = scanForSecretCanary(canary, SAMPLE_BLOCKS);
+    const blocks: readonly NamedTextBlock[] =
+      paths.length === 0
+        ? SAMPLE_BLOCKS
+        : paths.map((path) => ({ name: path, text: readFileSync(path, "utf8") }));
+    hits = scanForSecretCanary(canary, blocks);
   } catch (error) {
     console.error(
       `secret canary: ${error instanceof Error ? error.message : String(error)}`,

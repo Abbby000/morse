@@ -4,6 +4,7 @@ import type {
   ToolCallInfo,
   ToolResult,
   Usage,
+  UsagePurpose,
 } from "../agent/types";
 
 export type ProviderDelta = Parameters<TurnRequest["onDelta"]>[0];
@@ -27,7 +28,7 @@ export type SerializedMutation<T> = {
 export type RunJournal = {
   userMessage(text: string): void;
   runStart(): void;
-  usage(usage: Usage): void;
+  usage(usage: Usage, purpose?: UsagePurpose): void;
   compaction(removed: number): void;
   checkpointFailed(error: string): void;
   toolCall(call: ToolCallInfo): void;
@@ -69,8 +70,12 @@ export function createRunJournal(sink: EventSink | undefined): RunJournal {
     runStart() {
       emit({ type: "run_start" });
     },
-    usage(usage) {
-      emit({ type: "usage", usage });
+    usage(usage, purpose) {
+      emit({
+        type: "usage",
+        usage,
+        ...(purpose === undefined ? {} : { purpose }),
+      });
     },
     compaction(removed) {
       emit({ type: "compaction", removed });

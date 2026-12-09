@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { completionStatus } from "@morse/core";
+import { parseLedger } from "./check-report.ts";
 
 export type SessionEvent = Readonly<Record<string, unknown>>;
 
@@ -148,11 +150,47 @@ export function verifyState(
   return problems;
 }
 
+/**
+ * Cross-checks the journal's recorded verification status against the
+ * resolutions the recorded ledger re-derives. A tampered status or ledger
+ * disagrees here even when the fold itself is consistent.
+ */
+export function verifyLedger(
+  runComplete: SessionEvent | null,
+): readonly string[] {
+  if (runComplete === null) return [];
+  const recorded = runComplete["verification"];
+  const raw = runComplete["verificationLedger"];
+  if (raw === undefined) {
+    return recorded === undefined
+      ? []
+      : ["run_complete records a verification status but no verificationLedger"];
+  }
+  let ledger;
+  try {
+    ledger = parseLedger(JSON.stringify(raw));
+  } catch (error) {
+    return [
+      `verificationLedger is malformed: ${error instanceof Error ? error.message : String(error)}`,
+    ];
+  }
+  const derived = completionStatus(ledger);
+  if (recorded !== undefined && recorded !== derived) {
+    return [
+      `recorded verification "${String(recorded)}" does not match the ledger replay "${derived}"`,
+    ];
+  }
+  return [];
+}
+
 export function verifyReplay(
   events: readonly SessionEvent[],
 ): ReplayVerification {
   const state = foldSession(events);
-  const problems = verifyState(events, state);
+  const problems = [
+    ...verifyState(events, state),
+    ...verifyLedger(state.runComplete),
+  ];
   return { ok: problems.length === 0, problems, state };
 }
 

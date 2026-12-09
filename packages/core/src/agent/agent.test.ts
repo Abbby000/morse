@@ -10,6 +10,10 @@ import type {
   ToolEntry,
 } from "@morse/core";
 import { scriptedProvider } from "../providers/scripted.ts";
+import {
+  createOutputStore,
+  DEFAULT_MAX_TOOL_OUTPUT_CHARS,
+} from "../tools/output-cap.ts";
 import { createAgent } from "./agent";
 import {
   backendUrl,
@@ -21,6 +25,7 @@ import {
   writeAuthFile,
 } from "./agent-support.test";
 import { MorseError } from "./errors";
+import { createWorldModel, entityId } from "../ontology";
 
 test("the loop runs a tool, feeds the result back, and returns the final answer", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));
@@ -257,6 +262,16 @@ test("acceptance criteria are verified from successful tool evidence", async () 
   });
   expect(result.stopReason).toBe("end_turn");
   expect(result.verification).toBe("verified");
+  const claim = result.verificationLedger?.claims[0];
+  expect(claim?.evidenceIds).toEqual(["read-a-0"]);
+  expect(claim?.provenance).toEqual({
+    source: "model",
+    trust: "model-generated",
+  });
+  expect(result.verificationLedger?.evidence[0]?.provenance).toEqual({
+    source: "read",
+    trust: "tool-data",
+  });
 });
 
 test("a run with acceptance criteria but no tool evidence is unverified", async () => {
@@ -340,4 +355,165 @@ test("the loop stops when the model asks for no tools", async () => {
   } finally {
     server.stop(true);
   }
+});
+
+test("dispatch caps tool output through deps.outputStore and keeps the full text expandable", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-output-cap-"));
+  const full = "line one\n".repeat(100);
+  const probe: ToolEntry = {
+    name: "probe",
+    description: "return a large output",
+    schema: z.object({}),
+    async execute() {
+      return { ok: true, output: full };
+    },
+  };
+  const store = createOutputStore();
+  const model = scriptedProvider([
+    { calls: [{ id: "c1", name: "probe", args: {} }] },
+    { text: "done" },
+  ]);
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+      tools: [probe],
+      outputStore: store,
+      maxToolOutputChars: 200,
+    }),
+  });
+  await agent.run("probe");
+
+  const round = model
+    .requests()[1]
+    ?.history.find((item) => "kind" in item && item.kind === "tool_round");
+  if (round === undefined || !("kind" in round) || !round.result.ok) {
+    throw new Error("expected a successful tool round in the second request");
+  }
+  expect(round.result.output.length).toBeLessThanOrEqual(200);
+  expect(round.result.output).toContain("[output capped at 200 of 900 chars");
+  const ref = /expand reference (\S+?)\]/.exec(round.result.output)?.[1];
+  expect(ref).toBeDefined();
+  expect(store.expand(ref ?? "")).toBe(full);
+});
+
+test("dispatch caps tool output by default without a host store", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-output-default-"));
+  const full = "line\n".repeat(10000);
+  const probe: ToolEntry = {
+    name: "probe",
+    description: "return a large output",
+    schema: z.object({}),
+    async execute() {
+      return { ok: true, output: full };
+    },
+  };
+  const model = scriptedProvider([
+    { calls: [{ id: "c1", name: "probe", args: {} }] },
+    { text: "done" },
+  ]);
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+      tools: [probe],
+    }),
+  });
+  await agent.run("probe");
+
+  const round = model
+    .requests()[1]
+    ?.history.find((item) => "kind" in item && item.kind === "tool_round");
+  if (round === undefined || !("kind" in round) || !round.result.ok) {
+    throw new Error("expected a successful tool round in the second request");
+  }
+  expect(round.result.output.length).toBeLessThanOrEqual(
+    DEFAULT_MAX_TOOL_OUTPUT_CHARS,
+  );
+  expect(round.result.output).toContain(
+    `[output capped at ${DEFAULT_MAX_TOOL_OUTPUT_CHARS} of ${full.length} chars`,
+  );
+});
+
+test("ontology mode off keeps the projection out of the prompt", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-ontology-mode-"));
+  const worldModel = createWorldModel();
+  const id = entityId("File:src/a.ts");
+  if (id === null) throw new Error("test entity id is invalid");
+  worldModel.addEntity({
+    id,
+    type: "File",
+    props: { path: "src/a.ts" },
+    provenance: { source: "read tool", trust: "tool-data" },
+  });
+
+  async function instructionsFor(mode: "on" | "off"): Promise<string> {
+    const model = scriptedProvider([{ text: "done" }]);
+    const agent = createAgent({
+      cwd: workspace,
+      ontologyMode: mode,
+      deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+        model,
+        credentials: {
+          access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+          invalidate: async () => {},
+        },
+        models: { list: async () => [MODEL_INFO] },
+        worldModel,
+      }),
+    });
+    await agent.run("inspect src/a.ts");
+    return model.requests()[0]?.instructions ?? "";
+  }
+
+  expect(await instructionsFor("on")).toContain("World model");
+  expect(await instructionsFor("off")).not.toContain("World model");
+});
+
+test("without an output store the same tool output reaches the model unchanged", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "morse-output-uncapped-"));
+  const full = "line one\n".repeat(100);
+  const probe: ToolEntry = {
+    name: "probe",
+    description: "return a large output",
+    schema: z.object({}),
+    async execute() {
+      return { ok: true, output: full };
+    },
+  };
+  const model = scriptedProvider([
+    { calls: [{ id: "c1", name: "probe", args: {} }] },
+    { text: "done" },
+  ]);
+  const agent = createAgent({
+    cwd: workspace,
+    deps: testDeps(join(workspace, "auth.json"), "http://localhost:1", {
+      model,
+      credentials: {
+        access: async () => ({ bearer: "b", account: "acct" as AccountId }),
+        invalidate: async () => {},
+      },
+      models: { list: async () => [MODEL_INFO] },
+      tools: [probe],
+    }),
+  });
+  await agent.run("probe");
+
+  const round = model
+    .requests()[1]
+    ?.history.find((item) => "kind" in item && item.kind === "tool_round");
+  if (round === undefined || !("kind" in round) || !round.result.ok) {
+    throw new Error("expected a successful tool round in the second request");
+  }
+  expect(round.result.output).toBe(full);
 });

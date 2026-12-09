@@ -1,5 +1,7 @@
+import { TRUST_LABELS, type TrustLabel } from "../ontology/types";
 import type {
   ClaimInput,
+  ClaimStatus,
   Evidence,
   ResolvedClaim,
   VerificationLedger,
@@ -33,6 +35,36 @@ export function recordClaim(
   return { ...ledger, claims: [...ledger.claims, claim] };
 }
 
+/** The weakest trust among the claim's source and the evidence it cites. */
+function trustOf(
+  claim: ClaimInput,
+  evidence: readonly Evidence[],
+): TrustLabel | undefined {
+  const labels: TrustLabel[] = [
+    ...(claim.provenance === undefined ? [] : [claim.provenance.trust]),
+    ...evidence.flatMap((item) =>
+      item.provenance === undefined ? [] : [item.provenance.trust],
+    ),
+  ];
+  return labels.reduce<TrustLabel | undefined>(
+    (weakest, label) =>
+      weakest === undefined ||
+      TRUST_LABELS.indexOf(label) > TRUST_LABELS.indexOf(weakest)
+        ? label
+        : weakest,
+    undefined,
+  );
+}
+
+function resolved(
+  claim: ClaimInput,
+  evidence: readonly Evidence[],
+  status: ClaimStatus,
+): ResolvedClaim {
+  const trust = trustOf(claim, evidence);
+  return { ...claim, status, ...(trust === undefined ? {} : { trust }) };
+}
+
 export function resolveClaims(
   ledger: VerificationLedger,
 ): readonly ResolvedClaim[] {
@@ -42,19 +74,19 @@ export function resolveClaims(
       .filter((item): item is Evidence => item !== undefined);
 
     const failed = evidence.find((item) => (item.exitCode ?? 0) !== 0);
-    if (failed !== undefined) return { ...claim, status: "refuted" };
+    if (failed !== undefined) return resolved(claim, evidence, "refuted");
 
     const relevant = evidence.filter((item) => item.subject === claim.subject);
-    if (relevant.length === 0) return { ...claim, status: "unsupported" };
+    if (relevant.length === 0) return resolved(claim, evidence, "unsupported");
 
     const changedAt = ledger.mutations[claim.subject];
     if (
       changedAt !== undefined &&
       relevant.every((item) => item.at < changedAt)
     ) {
-      return { ...claim, status: "stale" };
+      return resolved(claim, evidence, "stale");
     }
-    return { ...claim, status: "supported" };
+    return resolved(claim, evidence, "supported");
   });
 }
 

@@ -8,7 +8,7 @@ import {
   type VerificationLedger,
 } from "../packages/core/src/verify/types.ts";
 
-function parseLedger(text: string): VerificationLedger {
+export function parseLedger(text: string): VerificationLedger {
   const parsed: unknown = JSON.parse(text);
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error("ledger file must contain a JSON object");

@@ -87,3 +87,95 @@ test("a missing route fails as a provider error", async () => {
     "no stable provider route",
   );
 });
+
+test("shadow routing records the candidate pick and executes the real route", async () => {
+  let executedModel: string | undefined;
+  const adapter: ProviderAdapter = {
+    protocol: "openai-chat",
+    async fetchModels() {
+      return [model];
+    },
+    async streamTurn(input) {
+      executedModel = input.model.externalId;
+      return output;
+    },
+  };
+  const provider = createStableProvider({
+    definitions: [definition],
+    route: () => ({
+      definition,
+      model,
+      externalId: model.externalId,
+      secret: "key",
+    }),
+    shadow: {
+      enabled: true,
+      candidate: () => ({
+        definition,
+        model: { ...model, externalId: "shadow-model" },
+        externalId: "shadow-model",
+        secret: "shadow-key",
+      }),
+    },
+    secret: () => "key",
+    models: async () => [model],
+    adapters: () => adapter,
+  });
+
+  await provider.streamTurn(request);
+
+  expect(executedModel).toBe("gpt-test");
+  expect(provider.shadowPicks?.()).toEqual([
+    {
+      candidate: { provider: "openai", model: "shadow-model" },
+      executed: { provider: "openai", model: "gpt-test" },
+    },
+  ]);
+});
+
+test("the shadow off switch stops the experiment", async () => {
+  let candidateCalls = 0;
+  const provider = createStableProvider({
+    definitions: [definition],
+    route: () => ({
+      definition,
+      model,
+      externalId: model.externalId,
+      secret: "key",
+    }),
+    shadow: {
+      enabled: false,
+      candidate: () => {
+        candidateCalls += 1;
+        return null;
+      },
+    },
+    secret: () => "key",
+    models: async () => [model],
+    adapters: () => ({
+      protocol: "openai-chat",
+      async fetchModels() {
+        return [model];
+      },
+      async streamTurn() {
+        return output;
+      },
+    }),
+  });
+
+  await provider.streamTurn(request);
+
+  expect(candidateCalls).toBe(0);
+  expect(provider.shadowPicks?.()).toEqual([]);
+});
+
+test("a provider without shadow config exposes no shadow picks", () => {
+  const provider = createStableProvider({
+    definitions: [definition],
+    route: () => null,
+    secret: () => "key",
+    models: async () => [model],
+  });
+
+  expect(provider.shadowPicks).toBeUndefined();
+});

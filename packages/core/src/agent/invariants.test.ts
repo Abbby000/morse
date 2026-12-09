@@ -577,84 +577,86 @@ describe("invariant 12: deleting a test fails the gate", () => {
 });
 
 describe("invariant 13: adapters cross the same policy gate", () => {
-  test("a denying policy stops a built-in tool too", async () => {
-    const denyAll: PolicyEnforcementPoint = {
-      evaluate: (input) => ({
-        actionId: input.action.id,
-        capability: input.action.capability,
-        decision: {
-          allow: false,
-          mode: input.mode,
-          reason: "not trusted",
-        },
-      }),
-    };
-    const ctx: ToolContext = { ...context(), pep: denyAll };
-    const result = await runTool(
-      "write",
-      { files: [{ path: "gated.txt", content: "x\n" }] },
-      ctx,
-    );
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain("denied by policy");
-    expect(existsSync(join(root, "gated.txt"))).toBe(false);
-  });
+  const allowAll: PolicyEnforcementPoint = {
+    evaluate: (input) => ({
+      actionId: input.action.id,
+      capability: input.action.capability,
+      decision: { allow: true, mode: input.mode, reason: "base allows" },
+    }),
+  };
+  const denyAll: PolicyEnforcementPoint = {
+    evaluate: (input) => ({
+      actionId: input.action.id,
+      capability: input.action.capability,
+      decision: {
+        allow: false,
+        mode: input.mode,
+        reason: "not trusted",
+      },
+    }),
+  };
+  const closedPack: ConstraintPack = {
+    name: "invariant-test-pack",
+    entityTypes: [
+      {
+        name: "File",
+        description: "test entity",
+        capabilities: ["write"],
+        constraints: [],
+        preconditions: [],
+      },
+    ],
+    constraints: [
+      {
+        name: "checkpoint-first",
+        kind: "requires",
+        policy: "deny",
+        capability: "write",
+        requires: "checkpoint-passed",
+      },
+    ],
+  };
+  const openPack: ConstraintPack = {
+    ...closedPack,
+    constraints: [],
+  };
+  const sources: readonly {
+    readonly name: string;
+    readonly deny: PolicyEnforcementPoint;
+    readonly allow: PolicyEnforcementPoint;
+  }[] = [
+    { name: "code-sourced", deny: denyAll, allow: allowAll },
+    {
+      name: "pack-sourced",
+      deny: constraintPep(allowAll, [closedPack]),
+      allow: constraintPep(allowAll, [openPack]),
+    },
+  ];
 
-  test("the same denial sourced from pack constraints, with no hand-written policy", async () => {
-    const allowBase: PolicyEnforcementPoint = {
-      evaluate: (input) => ({
-        actionId: input.action.id,
-        capability: input.action.capability,
-        decision: { allow: true, mode: input.mode, reason: "base allows" },
-      }),
-    };
-    const pack: ConstraintPack = {
-      name: "invariant-test-pack",
-      entityTypes: [
-        {
-          name: "File",
-          description: "test entity",
-          capabilities: ["write"],
-          constraints: [],
-          preconditions: [],
-        },
-      ],
-      constraints: [
-        {
-          name: "checkpoint-first",
-          kind: "requires",
-          policy: "deny",
-          capability: "write",
-          requires: "checkpoint-passed",
-        },
-      ],
-    };
-    const ctx: ToolContext = {
-      ...context(),
-      pep: constraintPep(allowBase, [pack]),
-    };
-    const denied = await runTool(
-      "write",
-      { files: [{ path: "pack-gated.txt", content: "x\n" }] },
-      ctx,
-    );
-    expect(denied.ok).toBe(false);
-    expect(existsSync(join(root, "pack-gated.txt"))).toBe(false);
+  for (const source of sources) {
+    test(`a denying ${source.name} policy stops a built-in tool too`, async () => {
+      const path = `${source.name}-denied.txt`;
+      const ctx: ToolContext = { ...context(), pep: source.deny };
+      const result = await runTool(
+        "write",
+        { files: [{ path, content: "x\n" }] },
+        ctx,
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toContain("denied by policy");
+      expect(existsSync(join(root, path))).toBe(false);
+    });
 
-    const openPack: ConstraintPack = {
-      ...pack,
-      constraints: [],
-    };
-    const ctx2: ToolContext = {
-      ...context(),
-      pep: constraintPep(allowBase, [openPack]),
-    };
-    const allowed = await runTool(
-      "write",
-      { files: [{ path: "pack-open.txt", content: "x\n" }] },
-      ctx2,
-    );
-    expect(allowed.ok).toBe(true);
-    expect(existsSync(join(root, "pack-open.txt"))).toBe(true);
-  });
+    test(`an allowing ${source.name} policy lets the same write through`, async () => {
+      const path = `${source.name}-allowed.txt`;
+      const ctx: ToolContext = { ...context(), pep: source.allow };
+      const result = await runTool(
+        "write",
+        { files: [{ path, content: "x\n" }] },
+        ctx,
+      );
+      expect(result.ok).toBe(true);
+      expect(existsSync(join(root, path))).toBe(true);
+    });
+  }
 });

@@ -21,6 +21,12 @@ Statuses are `verified`, `refuted`, and `unverified`.
 No evidence means unverified.
 Evidence that fails means refuted.
 
+Evidence and claims may carry `provenance` with a source and a trust label.
+A resolved claim reports `trust`, the weakest label among its source and the
+evidence it cites.
+A claim is never more trustworthy than what produced it.
+Resolution status is unchanged by provenance.
+
 The agent loop builds the ledger in `../agent/agent.ts`.
 Sequential tool results can count as evidence for a criterion.
 Keep that wiring in the loop.

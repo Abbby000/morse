@@ -237,6 +237,16 @@ test("compaction summarizes dropped history and injects the handover into the ne
     expect(bodies[0]).toContain("old task");
     expect(bodies[0]).toContain("old answer");
     expect(bodies[0]).toContain("second task");
+    for (const kept of [
+      "goal",
+      "acceptance criteria",
+      "plan",
+      "read receipts",
+      "claims",
+      "constraints",
+    ]) {
+      expect(bodies[0]).toContain(kept);
+    }
     expect(bodies[1]).toContain("handover note: edited auth flow");
   } finally {
     server.stop(true);

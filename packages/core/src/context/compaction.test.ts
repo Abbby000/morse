@@ -91,3 +91,50 @@ test("the newest group is kept even when it alone exceeds the budget", () => {
     plan!.drop.some((item) => !("kind" in item) && item.text === "first"),
   ).toBe(true);
 });
+
+test("a retained item in the oldest group survives the budget with its tool round", () => {
+  const history = [
+    ...exchange("first"),
+    ...exchange("second"),
+    ...exchange("third"),
+  ];
+  const plain = planCompaction(history, 1);
+  expect(plain!.keep).toEqual(exchange("third"));
+
+  const plan = planCompaction(
+    history,
+    1,
+    2000,
+    (item) => !("kind" in item) && item.text === "first",
+  );
+  expect(plan).not.toBeNull();
+  expect(plan!.keep).toEqual([...exchange("first"), ...exchange("third")]);
+  expect(
+    plan!.keep.some((item) => "kind" in item && item.call.id === "call-first"),
+  ).toBe(true);
+  expect(
+    plan!.drop.some((item) => "kind" in item && item.call.id === "call-first"),
+  ).toBe(false);
+});
+
+test("omitting retain keeps the current newest-groups behavior", () => {
+  const history = [...exchange("first"), ...exchange("second")];
+  const omitted = planCompaction(history, 1);
+  expect(omitted).toEqual(planCompaction(history, 1, 2000, undefined));
+  expect(omitted!.keep).toEqual(exchange("second"));
+  expect(omitted!.drop).toEqual(exchange("first"));
+});
+
+test("the same history and retain predicate produce an equal plan twice", () => {
+  const history = [
+    ...exchange("first"),
+    ...exchange("second"),
+    ...exchange("third"),
+  ];
+  const retain = (item: HistoryItem) =>
+    !("kind" in item) && item.text === "second";
+  const first = planCompaction(history, 1, 2000, retain);
+  const second = planCompaction(history, 1, 2000, retain);
+  expect(first).toEqual(second);
+  expect(first!.keep).toEqual([...exchange("second"), ...exchange("third")]);
+});

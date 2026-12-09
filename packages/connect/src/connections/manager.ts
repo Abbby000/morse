@@ -48,6 +48,7 @@ import type {
   ConnectModelView,
   ConnectView,
   RemoteDeps,
+  ShadowRoutingOptions,
 } from "../types";
 
 const COOLDOWN_MS = 5 * 60_000;
@@ -97,6 +98,7 @@ class ConnectManagerImpl implements ConnectManager {
   private readonly dataDir: string;
   private readonly baseUrls: Partial<Record<string, string>>;
   private readonly now: () => number;
+  private readonly shadow: ShadowRoutingOptions | undefined;
   private readonly cooldown = new Map<string, number>();
   private readonly remote: RemoteDeps;
   private selection: AgentSelection;
@@ -106,6 +108,7 @@ class ConnectManagerImpl implements ConnectManager {
     this.dataDir = options.dataDir ?? join(homedir(), ".morse");
     this.baseUrls = options.baseUrls ?? {};
     this.now = options.now ?? Date.now;
+    this.shadow = options.shadow;
     this.master = loadMasterKey({
       dataDir: this.dataDir,
       masterKeyEnv: options.masterKeyEnv,
@@ -416,6 +419,7 @@ class ConnectManagerImpl implements ConnectManager {
       },
       models: (definition, secret, signal) =>
         adapterFor(definition.protocol).fetchModels(definition, secret, signal),
+      ...(this.shadow === undefined ? {} : { shadow: this.shadow }),
     });
   }
 

@@ -6,6 +6,7 @@ import {
   recordClaim,
   recordEvidence,
   recordMutation,
+  type VerificationLedger,
 } from "../verify/index.ts";
 import {
   createContextTracker,
@@ -25,6 +26,7 @@ import { contextBudget, resolveModel } from "./model-selection";
 import { assertNotAborted, requestWithRetry } from "./request";
 import { stableStringify } from "./stable-json";
 import { runToolIn, toolDefinitions, type ToolEntry } from "../tools/index";
+import { createOutputStore } from "../tools/output-cap";
 import type {
   Credential,
   CredentialSource,
@@ -128,6 +130,9 @@ export function createAgent(config: AgentConfig): Agent {
   let pendingSave: Promise<void> = Promise.resolve();
   const tracker = createContextTracker();
   const kernel = createKernel();
+  // One store per agent: the expand tool can read any reference from an
+  // earlier run in this process. A host may supply its own store.
+  const outputStore = deps.outputStore ?? createOutputStore();
 
   async function ensureReady(): Promise<void> {
     const catalog = await deps.models.list();
@@ -144,6 +149,7 @@ export function createAgent(config: AgentConfig): Agent {
 
   function refreshProjection(goal: string): void {
     projectionText = "";
+    if (config.ontologyMode === "off") return;
     const world = deps.worldModel;
     if (world === undefined || model === null) return;
     const budget = contextBudget(model);
@@ -271,6 +277,8 @@ export function createAgent(config: AgentConfig): Agent {
       worldModel: deps.worldModel,
       pep: deps.pep,
       policyMode: deps.policyMode,
+      outputStore,
+      maxToolOutputChars: deps.maxToolOutputChars,
     };
     return runToolIn(deps.tools, call.name, call.args, context);
   }
@@ -306,7 +314,7 @@ export function createAgent(config: AgentConfig): Agent {
             summaries: false,
             tools: [],
             instructions:
-              "You write handover notes for a coding agent that will continue this work. Keep file paths, commands, decisions, and results exact. Drop everything else.",
+              "You write handover notes for a coding agent that will continue this work. Keep file paths, commands, decisions, and results exact. Preserve the goal, acceptance criteria, the plan and its statuses, entities under modification with their read receipts, open claims, decisions with rationale, and user constraints. Drop everything else.",
             cacheKey,
             bearer: credential.bearer,
             account: credential.account,
@@ -338,7 +346,7 @@ export function createAgent(config: AgentConfig): Agent {
       const evidenceByClaim = new Map<string, string[]>();
       let ledger = emptyLedger();
       let evidenceCount = 0;
-      const verification = (): VerificationStatus => {
+      const resolvedLedger = (): VerificationLedger => {
         let current = ledger;
         for (const criterion of acceptance) {
           current = recordClaim(current, {
@@ -346,14 +354,21 @@ export function createAgent(config: AgentConfig): Agent {
             type: criterion.type,
             subject: criterion.subject,
             evidenceIds: evidenceByClaim.get(criterion.id) ?? [],
+            provenance: { source: "model", trust: "model-generated" },
           });
         }
-        return completionStatus(current);
+        return current;
       };
+      const verification = (): VerificationStatus =>
+        completionStatus(resolvedLedger());
       const withVerification = (result: RunResult): RunResult =>
         acceptance.length === 0
           ? result
-          : { ...result, verification: verification() };
+          : {
+              ...result,
+              verification: verification(),
+              verificationLedger: resolvedLedger(),
+            };
       try {
         assertNotAborted(signal);
         if (options.plan !== undefined) {
@@ -427,12 +442,18 @@ export function createAgent(config: AgentConfig): Agent {
               return await finishContextLimit();
             }
             const summaryStartedAt = now();
+            const summaryUsage: Usage = { inputTokens: 0, outputTokens: 0 };
             const summary = await summarize(plan.drop, signal, (part) => {
               usage.inputTokens += part.inputTokens;
               usage.outputTokens += part.outputTokens;
+              summaryUsage.inputTokens += part.inputTokens;
+              summaryUsage.outputTokens += part.outputTokens;
               costUsd += costOf(part);
             });
             modelMs += now() - summaryStartedAt;
+            if (summaryUsage.inputTokens + summaryUsage.outputTokens > 0) {
+              journal.usage(summaryUsage, "compaction");
+            }
             assertNotAborted(signal);
             history = summary
               ? [{ role: "summary", text: summary }, ...plan.keep]
@@ -449,7 +470,7 @@ export function createAgent(config: AgentConfig): Agent {
           usage.outputTokens += output.usage.outputTokens;
           costUsd += costOf(output.usage);
           tracker.record(output.usage);
-          journal.usage(output.usage);
+          journal.usage(output.usage, "turn");
           if (
             config.maxTokens !== undefined &&
             usage.inputTokens + usage.outputTokens > config.maxTokens
@@ -512,6 +533,7 @@ export function createAgent(config: AgentConfig): Agent {
                   summary: `tool ${call.name}`,
                   at: Date.now(),
                   exitCode: result.ok ? 0 : 1,
+                  provenance: { source: call.name, trust: "tool-data" },
                 });
                 evidenceByClaim.set(criterion.id, [
                   ...(evidenceByClaim.get(criterion.id) ?? []),

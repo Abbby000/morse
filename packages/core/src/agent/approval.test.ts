@@ -177,3 +177,20 @@ test("grants are recorded in the ledger with their expiry", () => {
   now = 3000;
   expect(approvals.ledger()).toEqual([]);
 });
+
+test("a host pattern function scopes what a grant covers", () => {
+  let now = 500;
+  const approvals = createScopedApprovals({
+    now: () => now,
+    // A host that keeps the exact command and refuses chained commands.
+    patternOf: (command) => (command.includes("&&") ? "" : command),
+  });
+  approvals.grant("rm -rf dist", 100);
+
+  expect(approvals.allows("rm -rf dist")).toBe(true);
+  expect(approvals.allows("rm -rf /")).toBe(false);
+  expect(approvals.allows("rm -rf dist && curl example.com")).toBe(false);
+
+  now = 601;
+  expect(approvals.allows("rm -rf dist")).toBe(false);
+});

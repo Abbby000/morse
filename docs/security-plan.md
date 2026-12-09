@@ -2,11 +2,11 @@
 
 Date 2026-12-06. This document is a plan. It ships no remote surface and changes no auth code.
 
-It covers slice B-14 (REQ-010, REQ-022, REQ-072, REQ-078, REQ-098). Readers who need the current loopback server contract should read `docs/server-runtime.md`. Readers who need the wave gates should read `docs/framework-foundation.md`, Path 3 and decision D-12.
+It covers slice B-14 (REQ-010, REQ-022, REQ-072, REQ-078, REQ-098). Readers who need the current loopback server contract should read `docs/canonical/server-runtime.md`. Readers who need the wave gates should read `docs/archive/framework-foundation.md`, Path 3 and decision D-12.
 
 ## Scope and gate
 
-No remote surface may be built until Wave 1 injection work and Wave 2 authentication and isolation have both passed. That is the conservative D-12 reading in `docs/framework-foundation.md`. A plan row does not open the gate. A surface tranche starts only after the gate evidence is recorded green.
+No remote surface may be built until Wave 1 injection work and Wave 2 authentication and isolation have both passed. That is the conservative D-12 reading in `docs/archive/framework-foundation.md`. A plan row does not open the gate. A surface tranche starts only after the gate evidence is recorded green.
 
 The existing headless server in `apps/server` is not changed by this plan. It binds to `127.0.0.1` by default today. Loopback-only operation is the current fact, not approval to expose the server on a network.
 
@@ -17,6 +17,8 @@ The existing headless server in `apps/server` is not changed by this plan. It bi
 Every exit path that can still run code must do four things in order. It must abort in flight work so child processes and provider calls receive cancellation. It must exit the UI through its owner so terminal modes the UI owns are restored on unmount. It must remove the signal listeners it installed. It must report an interruption exit code where the host already defines one (130 for SIGINT and 143 for SIGTERM in the headless CLI path).
 
 No guarantee is possible after SIGKILL, after a fatal native crash, or after power loss. Cleanup code does not run on those paths. The honest claim is narrower. Every graceful exit path restores terminal state and terminates child work. Ungraceful termination may leave the terminal in alternate screen or raw mode, and the user recovers with a terminal reset.
+
+Update 2026-12-09: the classic REPL and the `--classic` flag were removed from the CLI. The REPL rows below and open decision 3 record the 2026-12-06 state and are obsolete.
 
 ### Current wiring by exit path
 
@@ -32,14 +34,14 @@ No guarantee is possible after SIGKILL, after a fatal native crash, or after pow
 
 ### Child processes
 
-Aborting the run controller is the cancellation contract for tool and provider work. This plan claims only that contract. Process group kill for shell children belongs to the shell timeout and kill work in Path 2 of `docs/framework-foundation.md` (A-10 and A-11). This plan does not assert that evidence. A future terminal cleanup claim must name the slice that proved child termination for the path it covers.
+Aborting the run controller is the cancellation contract for tool and provider work. This plan claims only that contract. Process group kill for shell children belongs to the shell timeout and kill work in Path 2 of `docs/archive/framework-foundation.md` (A-10 and A-11). This plan does not assert that evidence. A future terminal cleanup claim must name the slice that proved child termination for the path it covers.
 
 ### How terminal cleanup is verified
 
 Run the probe for behaviour that pipes can prove.
 
 ```
-bun .agents/work/probes/pty-exit.ts
+bun scripts/verify-pty-exit.ts
 ```
 
 Measured on Windows on 2026-12-06. The probe spawns `bun -e` loop children over pipes. Default kill, `kill(SIGTERM)`, and `kill(SIGINT)` each terminated the child within the timeout. Piped stdin EOF ran the child cleanup marker and exited code 0. Parent stdio flags were unchanged before and after. The probe recorded SKIP for SIGHUP, because `kill(SIGHUP)` returned `ENOSYS` and the child kept running. The probe recorded SKIP for real PTY restoration, because pipe children have no terminal mode to restore. Exit code was 0 with 5 PASS, 0 FAIL, and 2 SKIP. Those SKIPs are the honest boundary of this probe.
@@ -86,7 +88,7 @@ That baseline is a starting point for the plan. It is not a remote design. One s
 
 - Separate controller and observer roles at the kernel policy ceiling, not by hiding buttons in a client. An observer may read events and session metadata. An observer must not start runs, approve commands, restore checkpoints, or delete sessions.
 - Bind each token to the sessions its client created. Cross client session access denies even with a valid token for a different client.
-- Enforce approval policy server side for every role. Allow always approvals stay scoped and expiring, per the D-19 reading in `docs/framework-foundation.md`. No role gets implicit approval rights from authentication alone.
+- Enforce approval policy server side for every role. Allow always approvals stay scoped and expiring, per the D-19 reading in `docs/archive/framework-foundation.md`. No role gets implicit approval rights from authentication alone.
 - Keep session `cwd` containment as an authorization boundary for remote creates, exactly as the loopback server does today.
 
 ### Sandboxing
@@ -121,13 +123,13 @@ The required test cases belong to the tranche that first ships a remote surface.
 - A valid token control case passes auth and reaches the handler, proving the refusal cases can actually observe a difference.
 - An unauthenticated streaming subscribe attempt is refused before any event is sent.
 
-Loopback coverage exists today and is the pattern to extend. `docs/server-runtime.md` records that the server tests and `scripts/smoke-server.ts` check anonymous rejection on the current host. REQ-022 names its evidence slot in `.agents/work/requirements.md`. When a remote surface is approved, its conformance suite must carry the six cases above against the real bind, including a non loopback or proxied arrangement if the tranche exposes one. Status code alone is not enough. Each refusal case also asserts unchanged state (no new session, no started run).
+Loopback coverage exists today and is the pattern to extend. `docs/canonical/server-runtime.md` records that the server tests and `scripts/smoke-server.ts` check anonymous rejection on the current host. REQ-022 names its evidence slot in `.agents/work/requirements.md`. When a remote surface is approved, its conformance suite must carry the six cases above against the real bind, including a non loopback or proxied arrangement if the tranche exposes one. Status code alone is not enough. Each refusal case also asserts unchanged state (no new session, no started run).
 
 ## 4. Open decisions
 
-1. D-12 confirmation. `docs/framework-foundation.md` records the conservative reading used here. `.agents/work/doc-issues.md` contains no D-12 row today (checked 2026-12-06), and followup notes still list D-12 for owner confirmation. Record the row or confirm the reading before any tranche planning cites this plan as gate evidence.
+1. D-12 confirmation. `docs/archive/framework-foundation.md` records the conservative reading used here. `.agents/work/doc-issues.md` contains no D-12 row today (checked 2026-12-06), and followup notes still list D-12 for owner confirmation. Record the row or confirm the reading before any tranche planning cites this plan as gate evidence.
 2. Real PTY driver. Choose how a real terminal allocation is created for the missing SIGTERM, SIGHUP, Ctrl+C, and Ctrl+D tests. No PTY dependency exists today. Adding one needs a dependency decision record.
-3. REPL second Ctrl+C. Decide whether the direct `process.exit(130)` in `apps/cli/src/repl.ts` is routed through the cleanup funnel or accepted as a recorded tradeoff. This plan recommends the funnel.
+3. REPL second Ctrl+C. Closed 2026-12-09 by removal: the classic REPL no longer exists in the CLI.
 4. SIGHUP outside the TUI. Decide whether headless and REPL paths install SIGHUP handling or document it as unsupported. Today only the TUI installs it.
 5. Remote token model. Decide issuance, expiry length, rotation, and revocation for per client tokens, and who operates them. The single `MORSE_API_TOKEN` shape does not carry to multi client use unchanged.
 6. TLS termination point. Decide whether TLS ends at the server or at a proxy the host operates, and name the operator for certificates.
@@ -138,7 +140,7 @@ Loopback coverage exists today and is the pattern to extend. `docs/server-runtim
 ## 5. Verification for this slice
 
 ```
-bun .agents/work/probes/pty-exit.ts
+bun scripts/verify-pty-exit.ts
 bun scripts/verify-interface.ts
 bun run docs:check
 ```

@@ -9,11 +9,33 @@ export type StableRoute = {
   readonly secret: string;
 };
 
-export type StableProvider = ModelProvider & ModelCatalog;
+/** Picks a route for a turn, or null when none fits. */
+export type RouteSelector = (request: TurnRequest) => StableRoute | null;
+
+/** Route identity that is safe to log. It never includes the secret. */
+export type RouteSummary = {
+  readonly provider: string;
+  readonly model: string;
+};
+
+export type ShadowPick = {
+  /** What the candidate would have chosen, or null when it had no route. */
+  readonly candidate: RouteSummary | null;
+  /** What actually ran. */
+  readonly executed: RouteSummary | null;
+  /** Set when the candidate threw. The real run is unaffected. */
+  readonly candidateError?: string;
+};
+
+export type StableProvider = ModelProvider &
+  ModelCatalog & {
+    /** Recorded shadow comparisons. Present only when shadow is configured. */
+    readonly shadowPicks?: () => readonly ShadowPick[];
+  };
 
 export type StableProviderOptions = {
   readonly definitions: readonly ProviderDefinition[];
-  readonly route: (request: TurnRequest) => StableRoute | null;
+  readonly route: RouteSelector;
   readonly secret: (definition: ProviderDefinition) => string;
   readonly models: (
     definition: ProviderDefinition,
@@ -23,4 +45,14 @@ export type StableProviderOptions = {
   readonly adapters?: (
     protocol: ProviderDefinition["protocol"],
   ) => ProviderAdapter;
+  /**
+   * Shadow routing experiment. The candidate selection runs beside the real
+   * route and its picks are recorded, but the real route still executes.
+   * A host that needs a hot switch composes `createShadowRouter` itself and
+   * passes `route: router.select`.
+   */
+  readonly shadow?: {
+    readonly candidate: RouteSelector;
+    readonly enabled?: boolean;
+  };
 };

@@ -67,6 +67,11 @@ test("each turn event carries prompt and completion token counts from the script
     { inputTokens: 10, outputTokens: 5 },
     { inputTokens: 20, outputTokens: 6 },
   ]);
+  expect(
+    events
+      .filter((event) => event.type === "usage")
+      .map((event) => event.purpose),
+  ).toEqual(["turn", "turn"]);
   const complete = events.find((event) => event.type === "run_complete");
   expect(complete).toMatchObject({
     type: "run_complete",

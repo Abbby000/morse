@@ -11,6 +11,7 @@ Hosts never see protocol wire types from here.
 | ------------ | -------------------------------------------------------- |
 | `types.ts`   | `StableProvider`, `StableProviderOptions`, `StableRoute` |
 | `adapter.ts` | `createStableProvider`, turn execution and routing       |
+| `shadow.ts`  | Shadow routing experiment and its off switch (D-06)      |
 | `index.ts`   | Public exports                                           |
 
 ## Rules that matter here
@@ -27,6 +28,10 @@ Do not widen core types for one wire format.
 
 Credential access goes through `CredentialSource`.
 This folder never reads key material from the store directly.
+
+Shadow routing never changes execution.
+The candidate selection is recorded, the incumbent route runs.
+The off switch stops the candidate from being called at all.
 
 ## Tests
 

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KeyId, TurnRequest } from "@morse/core";
 import { createConnectManager } from "../index";
+import type { StableRoute } from "../model-adapter";
 import type { RemoteDeps } from "../types";
 
 type SeenRequest = {
@@ -492,6 +493,80 @@ test("credential refs export without secret material and validate on import", as
     await expect(
       manager.importCredentialRef({ ...ref, keyId: "key_missing" }),
     ).rejects.toThrow();
+  } finally {
+    manager?.close();
+    openRouter.stop();
+  }
+});
+
+test("shadow routing records the candidate pick while the real route runs", async () => {
+  const dataDir = tempDir();
+  const openRouter = startOpenAiFake();
+  let manager: ReturnType<typeof createConnectManager> | undefined;
+  try {
+    let candidateRoute: StableRoute | null = null;
+    manager = createConnectManager({
+      dataDir,
+      baseUrls: { openrouter: openRouter.url },
+      shadow: { enabled: true, candidate: () => candidateRoute },
+    });
+    await manager.addKey({ provider: "openrouter", secret: "openrouter-a" });
+    await manager.use("openrouter/gpt-test");
+    candidateRoute = {
+      definition: manager.definitionFor("claude"),
+      model: {
+        externalId: "claude-test",
+        displayName: "Claude Test",
+        contextWindow: 16_000,
+        reasoningLevels: [],
+        priority: 0,
+        supportedInApi: true,
+      },
+      externalId: "claude-test",
+      secret: "shadow-secret",
+    };
+
+    const provider = manager.stableProvider();
+    expect(provider.shadowPicks).toBeDefined();
+
+    const remote = manager.remoteDeps() as RemoteDeps;
+    const credential = await remote.credentials.access();
+    const deltas: string[] = [];
+    const request: TurnRequest = {
+      history: [{ role: "user", text: "hello" }],
+      model: { slug: "openrouter/gpt-test" },
+      effort: "low",
+      summaries: false,
+      tools: [],
+      instructions: "be brief",
+      cacheKey: "test",
+      ...credential,
+      signal: new AbortController().signal,
+      onDelta: (delta) => {
+        if (delta.kind === "text") deltas.push(delta.text);
+      },
+    };
+    const output = await provider.streamTurn(request);
+    expect(output.text).toBe("hello world");
+    expect(deltas).toEqual(["hello", " world"]);
+
+    const picks = provider.shadowPicks?.() ?? [];
+    expect(picks).toHaveLength(1);
+    expect(picks[0]?.candidate).toEqual({
+      provider: "claude",
+      model: "claude-test",
+    });
+    expect(picks[0]?.executed).toEqual({
+      provider: "openrouter",
+      model: "gpt-test",
+    });
+    expect(
+      openRouter.seen.some(
+        (item) =>
+          item.path === "/chat/completions" &&
+          item.authorization === "Bearer openrouter-a",
+      ),
+    ).toBe(true);
   } finally {
     manager?.close();
     openRouter.stop();

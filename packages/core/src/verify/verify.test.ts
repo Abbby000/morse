@@ -35,6 +35,44 @@ describe("verification ledger", () => {
     expect(completionStatus(ledger)).toBe("verified");
   });
 
+  test("a resolved claim records its evidence ids and the trust that produced it", () => {
+    let ledger = emptyLedger();
+    ledger = recordEvidence(ledger, {
+      ...evidence("e1", 10, 0),
+      provenance: { source: "read tool", trust: "tool-data" },
+    });
+    ledger = recordEvidence(ledger, {
+      ...evidence("e2", 11, 0),
+      provenance: { source: "user note", trust: "user" },
+    });
+    ledger = recordClaim(ledger, {
+      ...claim("c1", ["e1", "e2"]),
+      provenance: { source: "model", trust: "model-generated" },
+    });
+
+    const resolved = resolveClaims(ledger)[0];
+
+    expect(resolved?.status).toBe("supported");
+    expect(resolved?.evidenceIds).toEqual(["e1", "e2"]);
+    expect(resolved?.provenance).toEqual({
+      source: "model",
+      trust: "model-generated",
+    });
+    expect(resolved?.trust).toBe("tool-data");
+  });
+
+  test("a claim with no provenance keeps its old shape", () => {
+    let ledger = emptyLedger();
+    ledger = recordEvidence(ledger, evidence("e1", 10, 0));
+    ledger = recordClaim(ledger, claim("c1", ["e1"]));
+
+    expect(resolveClaims(ledger)[0]).toEqual({
+      ...claim("c1", ["e1"]),
+      status: "supported",
+    });
+    expect(resolveClaims(ledger)[0]?.trust).toBeUndefined();
+  });
+
   test("refutes a claim when any cited check failed", () => {
     let ledger = emptyLedger();
     ledger = recordEvidence(ledger, evidence("e1", 10, 0));

@@ -112,3 +112,13 @@ test("CLI --metric filtering only checks the named metrics", () => {
     expect(result.status).toBe(0);
   });
 });
+
+test("CLI accepts the committed B-08 baseline metrics file", () => {
+  const result = runCli([
+    "--metrics",
+    join(import.meta.dir, "fixtures", "perf-metrics.json"),
+    "--metric",
+    "client-idle-rss,client-peak-rss,render-rate",
+  ]);
+  expect(result.status).toBe(0);
+});

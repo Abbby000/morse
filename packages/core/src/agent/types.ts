@@ -13,6 +13,7 @@ import type { CommandRunner, ShellKind } from "../ports/runner";
 import type { SessionStore } from "../ports/session";
 import type { ToolEntry } from "../tools/index";
 import type { OutputStore } from "../tools/output-cap";
+import type { VerificationLedger } from "../verify/types.ts";
 
 export type AbsolutePath = string & { readonly __absolute: unique symbol };
 
@@ -37,6 +38,9 @@ export type StopReason =
   | "failure_limit";
 
 export type Usage = { inputTokens: number; outputTokens: number };
+
+/** Why a usage event was emitted. */
+export type UsagePurpose = "turn" | "compaction";
 
 export type ToolResult =
   | { ok: true; output: string }
@@ -129,6 +133,16 @@ export type Deps = {
   instructions: (shell: ShellKind) => string;
   /** Optional durable checkpoint store. */
   sessionStore?: SessionStore;
+  /**
+   * Store holding the full text behind capped tool results. Absent means
+   * dispatch leaves successful outputs uncapped.
+   */
+  outputStore?: OutputStore;
+  /**
+   * Char budget for successful output when outputStore is present.
+   * Defaults to DEFAULT_MAX_TOOL_OUTPUT_CHARS in tools/output-cap.
+   */
+  maxToolOutputChars?: number;
 };
 
 export type ToolCallInfo = {
@@ -146,7 +160,7 @@ export type AgentEvent =
   | { type: "assistant_reset" }
   | { type: "tool_call"; call: ToolCallInfo }
   | { type: "tool_result"; call: ToolCallInfo; result: ToolResult }
-  | { type: "usage"; usage: Usage }
+  | { type: "usage"; usage: Usage; purpose?: UsagePurpose }
   | { type: "compaction"; removed: number }
   | { type: "checkpoint_failed"; error: string }
   | {
@@ -189,6 +203,12 @@ export type RunResult = {
   usage: Usage;
   /** Present when acceptance criteria were supplied for the run. */
   verification?: VerificationStatus;
+  /**
+   * Claims resolved at completion with the evidence and provenance behind
+   * them. Present when acceptance criteria were supplied. A host serves
+   * `ledger.get` from this.
+   */
+  verificationLedger?: VerificationLedger;
   /** Spend for the run, present when token prices were configured. */
   costUsd?: number;
 };
@@ -209,6 +229,11 @@ export type AgentConfig = {
   tokenCost?: { inputUsdPerToken: number; outputUsdPerToken: number };
   /** Stop the run after this many tool failures in a row. */
   maxRepeatedFailures?: number;
+  /**
+   * Whether the world-model projection enters the prompt. Defaults to "on".
+   * "off" is the control arm of the ontology A/B experiment (D-07).
+   */
+  ontologyMode?: "on" | "off";
   /** Clock for run duration and latency attribution. Defaults to `Date.now`. */
   now?: () => number;
   deps: Deps;

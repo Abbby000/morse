@@ -9,7 +9,7 @@ import type {
 } from "./domain";
 import type { ActionRow, DecisionEdgeRow, DecisionRow } from "./store";
 import type { ProviderDefinition } from "./protocols";
-import type { StableProvider } from "./model-adapter";
+import type { RouteSelector, StableProvider } from "./model-adapter";
 
 export type { AgentSelection } from "./domain";
 export type RemoteDeps = Pick<Deps, "model" | "credentials" | "models">;
@@ -50,11 +50,22 @@ export type ConnectView = {
   readonly models: readonly ConnectModelView[];
 };
 
+/**
+ * Shadow routing experiment for the stable provider. The candidate selection
+ * runs beside the real route and its picks are recorded, but the real route
+ * still executes. Off unless `enabled` is true.
+ */
+export type ShadowRoutingOptions = {
+  readonly candidate: RouteSelector;
+  readonly enabled?: boolean;
+};
+
 export type ConnectManagerOptions = {
   readonly dataDir?: string;
   readonly masterKeyEnv?: string;
   readonly baseUrls?: Partial<Record<string, string>>;
   readonly now?: () => number;
+  readonly shadow?: ShadowRoutingOptions;
 };
 
 export type ConnectCredentialRef = {

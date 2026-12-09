@@ -145,3 +145,28 @@ Everything else fans out.
 - If a gate fails, fix the code or shrink a baseline after fixing. Never raise a baseline.
 - If two workstreams collide on a file, the one that does not own it stops and reports.
 - If a test is flaky, quarantine it with an issue; do not delete or weaken it.
+
+## Status 2026-12-09 (measured in the shared checkout)
+
+Rows carry only what was checked this session. "Partial" means the seam exists
+but the deliverable's exit is not met. Sources: `.agents/work/audits/*`.
+
+| Wave | Slot | Status | Evidence |
+| ---- | ---- | ------ | -------- |
+| 0 | P0 `@morse/protocol` package | **partial** | ADR-0002 accepted, but `packages/protocol` does not exist; protocol code lives in `packages/core/src/protocols/` |
+| 0 | A2 policy gate mandatory in every host | **partial** | PEP module and constraint engine exist (`packages/core/src/policy`, `ontology/constraints.ts`); no host composes `constraintPep` (WS-C audit) |
+| 0 | E0 every checker wired | **done** | `scripts/check-static.ts` orchestrates 24 gates; the pack-evals gate was the last unwired checker and is now wired |
+| 0 | D0 ADR-0002 | **done** | `docs/canonical/adr/0002-protocol-package.md` |
+| 1 | P1 event stream + replay | **partial** | domain event journal, JSONL session and SSE exist; `scripts/replay.ts` verifies the 4-event fixture; combined journal+ledger replay is open (C-07) |
+| 1 | P2 all 12 session methods | **partial** | `SESSION_METHODS` declares all 12; `ledger.get` has no implementation (C audit) |
+| 1 | C0 `@morse/client` + memory transport | **open** | `packages/client` does not exist; the TUI client is a 14-line stub (B-12 audit) |
+| 1 | A4 output cap, expand tool, checkpoints | **partial** | expand tool tested; checkpoint rollback done (A-07); the cap is wired opt-in but no host sets it (D-03) |
+| 1 | E3 eval runner repeats + variance | **done** | `evals/runner.ts` supports `--repeat N` and reports pass counts, mean and duration stddev |
+| 2 | P4 kernel daemon over socket | **partial** | kernel process and local socket backend exist; reattach is tested at unit level |
+| 2 | C1 TUI thin client | **partial** | the TUI still calls the in-process agent (B-12); this is the critical-path bottleneck |
+| 2 | A3 acceptance + persisted ledger | **partial** | acceptance and the in-memory verification ledger exist; `ledger.get` persistence is missing (C-06/C-07) |
+| 2 | A7 pack loader + span ingestion | **partial** | packs, constraint engine and projection exist; no pack loads at runtime and projection is not wired into the prompt (C-03/E-03) |
+
+Focus next on the serial spine `P0 -> P1 -> P2 -> P4 -> C1 -> C3`. The
+highest-leverage row is C1, because the TUI still holds agent logic. P0's
+package split and `ledger.get` are the two structural blockers behind it.

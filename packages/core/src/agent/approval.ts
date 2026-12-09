@@ -303,8 +303,15 @@ export function approvalPattern(command: string): string {
  */
 export function createScopedApprovals(options?: {
   now?: () => number;
+  /**
+   * The scope pattern for a command. Defaults to `approvalPattern`. A host
+   * with a stricter matcher (for example one that refuses chained commands)
+   * supplies its own. An empty pattern never matches.
+   */
+  patternOf?: (command: string) => string;
 }): ScopedApprovals {
   const now = options?.now ?? Date.now;
+  const patternOf = options?.patternOf ?? approvalPattern;
   let grants: ScopedApprovalGrant[] = [];
 
   const pruneExpired = (at: number) => {
@@ -325,7 +332,7 @@ export function createScopedApprovals(options?: {
     allows(command, at) {
       const current = at ?? now();
       pruneExpired(current);
-      const pattern = approvalPattern(command);
+      const pattern = patternOf(command);
       if (pattern === "") return false;
       return grants.some((grant) => grant.pattern === pattern);
     },

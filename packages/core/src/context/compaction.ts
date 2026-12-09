@@ -66,28 +66,37 @@ export type CompactionPlan = {
 /**
  * Keeps the newest groups that fit the budget and hands the rest to the
  * summarizer. The newest group is always kept, so a tool call never loses its
- * result and the current task survives.
+ * result and the current task survives. A group containing a retained item is
+ * kept whole even when it exceeds the budget.
  */
 export function planCompaction(
   history: readonly HistoryItem[],
   budgetTokens: number,
   summaryAllowance = 2000,
+  retain?: (item: HistoryItem) => boolean,
 ): CompactionPlan | null {
   const groups = groupHistory(history);
   const keep: HistoryItem[][] = [];
+  const drop: HistoryItem[][] = [];
   let size = 0;
+  let overBudget = false;
   for (let index = groups.length - 1; index >= 0; index -= 1) {
     const group = groups[index];
     if (group === undefined) continue;
+    const pinned = group.some((item) => retain?.(item) === true);
     const cost = estimateTokens(group);
-    const allowance = keep.length > 0 ? summaryAllowance : 0;
-    if (keep.length > 0 && size + cost + allowance > budgetTokens) break;
+    if (!pinned && !overBudget && keep.length > 0) {
+      if (size + cost + summaryAllowance > budgetTokens) overBudget = true;
+    }
+    if (!pinned && overBudget) {
+      drop.unshift(group);
+      continue;
+    }
     keep.unshift(group);
     size += cost;
   }
   if (keep.length === groups.length) return null;
-  const drop = groups.slice(0, groups.length - keep.length).flat();
-  return { keep: keep.flat(), drop };
+  return { keep: keep.flat(), drop: drop.flat() };
 }
 
 /** Plain-text transcript, used as the input to the summarizer. */

@@ -68,45 +68,133 @@ Parity means, together:
       gate green per `state.md`; no commit on `main` yet).
 - [ ] B-13 client memory/render budgets landed (`scripts/check-perf-budgets.ts`
       exists; commit pending B-12).
+      2026-12-09: committed `scripts/fixtures/perf-metrics.json` (the B-08
+      baseline) and a CLI test; `bun scripts/check-perf-budgets.ts --metrics
+      scripts/fixtures/perf-metrics.json --metric client-idle-rss,client-peak-rss,render-rate`
+      exits 0, tests 8 pass. The decision record and static wiring remain;
+      `B-13.md` and `decisions.tsv` are another session's.
 - [ ] B-14 terminal restored on every exit + written remote-auth plan
-      (`docs/security-plan.md` absent; plan only, no remote surface).
+      (`docs/security-plan.md` exists, committed, and its citations are now
+      current; dated note marks the removed classic REPL rows obsolete).
+      2026-12-09 audit: PTY probe 5 PASS / 2 SKIP, interface 10/10, docs:check
+      green. Still open: TUI has no SIGINT handler, no crash handlers, real PTY
+      restoration is SKIPped. Plan only, no remote surface.
+      2026-12-09: the plan's unauthenticated streaming-subscribe refusal case
+      now has a server test (401, no SSE content type, no subscriber added),
+      and a malformed Authorization header (wrong scheme, bare or empty
+      Bearer) is refused with no session created. Server tests 25 pass.
+      The test file also carries three tests from another session, so it has
+      two writers right now.
 - [ ] B-05 follow-up: verify MCP/LSP against official specs for a chosen
       version, or record deliberate non-adoption in the ADR.
 
 ### 3. WS-C — thin ontology on the same gate (after A-13)
 
-- [ ] C-01 core ontology pack, C-02 code-workspace pack, C-08 pack gate.
+- [x] C-01 core ontology pack, C-02 code-workspace pack, C-08 pack gate.
+      2026-12-09: verified by the WS-C audit (packs 6 pass, pack gate 10 pass,
+      `pack evals: ok`); the gate is now wired into `scripts/check-static.ts`.
 - [ ] C-03 constraint engine feeding the PEP; untrusted tools denied
       until annotated.
 - [ ] C-04 invariant suite passes unchanged with ontology-sourced constraints.
+      2026-12-09: invariant 13 is now parameterized over both sources (deny and
+      allow probes against a hand-written PEP and against `constraintPep` with
+      closed/open packs, identical assertions); suite 25 pass. The remaining
+      invariants still run only with hand-written policy.
 - [ ] C-05 scoped, expiring allow-always approvals written to the ledger.
+      2026-12-09: `createScopedApprovals` now accepts a host `patternOf`, so
+      the CLI can keep its safer matcher (approval tests 33 pass with the CLI
+      approve tests). The CLI integration is not done: `apps/cli/src/main.ts`
+      is dirty in another session. Replacing the CLI matcher with the default
+      two-token `approvalPattern` would regress safety (a grant for
+      `rm -rf dist` would cover `rm -rf /`), so the CLI must pass its own
+      pattern function and a TTL.
 - [ ] C-06 ledger-derived report with unverified section.
+      2026-12-09: the report exists and `ledger.get` has a session-handler
+      seam (`protocols/session-handler.ts:346`), but nothing supplies
+      `getLedger` in production; the agent keeps the ledger in memory.
+      `RunResult` now exposes that ledger (`verificationLedger`) so a host
+      can serve `ledger.get`; the host supply is still missing.
 - [ ] C-07 session replay from ledger verifies.
+      2026-12-09: `scripts/replay.ts --verify` now also cross-checks a recorded
+      verification status against the re-derived ledger status, with tamper
+      fixture cases at the unit and CLI level; 10 replay tests pass. Full
+      journal+ledger replay and an external recorded-state fixture remain.
 
 ### 4. WS-D efficiency + WS-E trust (dogfooding gates)
 
-- [ ] D-03 tool output capped before it reaches the model.
-- [ ] D-04 lazy capability catalog.
+- [x] D-03 tool output capped before it reaches the model.
+      2026-12-09: `Deps` carries `outputStore`/`maxToolOutputChars`, dispatch
+      passes them, and the agent creates its own output store when the host
+      supplies none, so successful output is capped by default and the expand
+      tool can read references. Core suite 271 pass across 37 files.
+- [ ] D-04 lazy capability catalog. 2026-12-09 audit: no catalog module exists;
+      depends on C-03 wiring.
 - [ ] D-05 deterministic compaction keeping goal/plan/entities/claims.
-- [ ] D-01 token attribution and D-02 latency attribution in the ledger.
-- [ ] D-06 model routing shadow mode with global off switch.
+      2026-12-09: `planCompaction` gained a `retain` predicate (11 tests pass)
+      and the agent's summary prompt now requires the protected set (goal,
+      acceptance, plan/statuses, entities and read receipts, claims,
+      decisions, constraints; compaction tests 4 pass). Wiring the raw goal
+      through `retain` was tried and rejected: pinning it makes `keep` exceed
+      the budget and forces context_limit. `retain` stays a library API until
+      history carries typed protected items. A post-compaction retention
+      check remains.
+- [x] D-01 token attribution and D-02 latency attribution in the ledger.
+      2026-12-09: D-02 done (model/framework split tested). D-01: usage events
+      now carry an optional `purpose` ("turn" | "compaction") and the
+      compaction summary emits its own usage event; 22 tests pass across the
+      journal, attribution and agent suites.
+- [x] D-06 model routing shadow mode with global off switch.
+      2026-12-09: `createShadowRouter` plus `createStableProvider({ shadow })`
+      landed with 10 tests. `ConnectManagerOptions.shadow` now reaches the
+      stable provider (manager tests 7 pass), so the connect side is complete.
+      App config pass-through remains in `apps/cli/src/main.ts`, another
+      session's file.
 - [ ] D-07 ontology on/off comparison, five runs, kill criteria recorded.
-- [ ] E-01 trust labels on projected context (`tool-data`/`external`
+      2026-12-09: the protocol and concrete kill criteria are pre-registered in
+      `docs/ab-report.md`. `AgentConfig.ontologyMode: "off"` now skips the
+      world-model projection (agent tests 12 pass). `evals/compare.ts` runs both
+      arms five times and records the projection cost: 1097 chars per turn at
+      20 entities, 98.7 percent over the off arm (5/5 runs each, harness 2
+      tests pass). The accuracy arm needs a real model and provider
+      credentials, so the row stays open.
+- [x] E-01 trust labels on projected context (`tool-data`/`external`
       cannot act as instructions; world-model projection exists).
-- [ ] E-02 provenance on claims and observations.
-- [ ] E-03 prompt-injection suite (`evals/injection.test.ts` absent).
-- [ ] E-04 secret canary absent from model context and logs.
+      2026-12-09 audit: 7 projection tests pass plus the injection matrix.
+- [x] E-02 provenance on claims and observations.
+      2026-12-09: `Evidence`/`ClaimInput` carry optional `Provenance`,
+      `ResolvedClaim` carries weakest trust; verify suite 19 pass. The agent
+      now records tool evidence as `tool-data` and claims as `model-generated`,
+      and exposes the ledger on `RunResult` (agent + verify 30 pass).
+- [ ] E-03 prompt-injection suite. 2026-12-09: `evals/injection.test.ts`
+      exists and passes 19 tests including the exact-prompt boundary; the 14
+      cases load from `evals/fixtures/injection-corpus.json` through validated
+      guards. The raw-tool-output blocked case is retired because the
+      agent-level exact-prompt test now covers it; two blocked cases remain
+      (free-text preservation, chat-history spans).
+- [x] E-04 secret canary absent from model context and logs.
+      2026-12-09: the canary CLI scans captured files as well as its samples,
+      the crypto canary test exists, and a scripted run's prompt and event
+      ledger are scanned with the credential canary proven present in the
+      request. There is no separate log surface in this codebase; the event
+      ledger is the log text. Canary tests 6 pass, crypto 4 pass. The canary
+      checker is now a gate in `scripts/check-static.ts` (gate tests 4 pass,
+      `secret canary: ok`).
 - [ ] E-05 license and data-handling decisions recorded.
+      2026-12-09 audit: license checker ok; data-handling record missing.
 
 ### 5. WS-H hygiene leftovers
 
-- [ ] H-02, H-03, H-04, H-15, H-17 (H-01 and H-16 done). Recheck each
-      against HEAD before starting; backlog status column is stale.
+- [ ] H-02, H-03, H-04, H-15, H-17 (H-01 and H-16 done).
+      2026-12-09 audit: H-02, H-15, H-17 done (run checkers/tests pass);
+      H-03 partial (generated docs uncommitted, `docs:check` spawn error);
+      H-04 open (stack facts corrections blocked by the TypeScript migration).
 
 ### 6. Plan only
 
-- [ ] F-01 `docs/surface-backend-plan.md` for S3–S8. No application code.
+- [x] F-01 `docs/surface-backend-plan.md` for S3–S8. No application code.
       Remote surfaces stay blocked by D-12 until Wave 1 and Wave 2 pass.
+      2026-12-09 audit: plan covers S3–S8 with wave gates and conformance
+      suites; no S3–S8 application code exists.
 
 ### Decisions to record when their slice comes up
 

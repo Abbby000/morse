@@ -163,3 +163,19 @@ test("usage and run_complete carry token and latency attribution", () => {
     },
   ]);
 });
+
+test("usage events carry an optional purpose", () => {
+  const events: AgentEvent[] = [];
+  const journal = createRunJournal((event) => events.push(event));
+  journal.usage({ inputTokens: 1, outputTokens: 2 }, "compaction");
+  journal.usage({ inputTokens: 3, outputTokens: 4 });
+
+  expect(events).toEqual([
+    {
+      type: "usage",
+      usage: { inputTokens: 1, outputTokens: 2 },
+      purpose: "compaction",
+    },
+    { type: "usage", usage: { inputTokens: 3, outputTokens: 4 } },
+  ]);
+});

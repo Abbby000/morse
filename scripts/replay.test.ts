@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
 import {
   foldSession,
@@ -101,4 +103,93 @@ describe("session replay", () => {
       "bad.jsonl:1",
     );
   });
+});
+
+const LEDGER = {
+  evidence: [
+    {
+      id: "e1",
+      kind: "command",
+      subject: "tests",
+      summary: "bun test",
+      at: 10,
+      exitCode: 0,
+      provenance: { source: "bash", trust: "tool-data" },
+    },
+  ],
+  mutations: {},
+  claims: [
+    {
+      id: "c1",
+      type: "tests_pass",
+      subject: "tests",
+      evidenceIds: ["e1"],
+      provenance: { source: "model", trust: "model-generated" },
+    },
+  ],
+};
+
+function journalWithLedger(verification: string): string {
+  return [
+    JSON.stringify({ type: "run_start" }),
+    JSON.stringify({
+      type: "run_complete",
+      stopReason: "end_turn",
+      verification,
+      verificationLedger: LEDGER,
+    }),
+  ].join("\n");
+}
+
+function tamperedJournal(verification: string): string {
+  return [
+    JSON.stringify({ type: "run_start" }),
+    JSON.stringify({
+      type: "run_complete",
+      stopReason: "end_turn",
+      verification,
+      verificationLedger: { ...LEDGER, claims: [] },
+    }),
+  ].join("\n");
+}
+
+test("a recorded verification status consistent with its ledger verifies", () => {
+  const result = verifyReplay(
+    parseSessionJsonl(journalWithLedger("verified"), "journal.jsonl"),
+  );
+  expect(result.ok).toBe(true);
+  expect(result.problems).toEqual([]);
+});
+
+test("a tampered verification status fails the ledger replay", () => {
+  const result = verifyReplay(
+    parseSessionJsonl(tamperedJournal("verified"), "journal.jsonl"),
+  );
+  expect(result.ok).toBe(false);
+  expect(result.problems.join("\n")).toContain(
+    "does not match the ledger replay",
+  );
+});
+
+test("a recorded status without a ledger is a problem", () => {
+  const events = parseSessionJsonl(
+    JSON.stringify({ type: "run_complete", verification: "verified" }),
+    "journal.jsonl",
+  );
+  const result = verifyReplay(events);
+  expect(result.ok).toBe(false);
+  expect(result.problems.join("\n")).toContain("no verificationLedger");
+});
+
+test("the CLI exits 1 on a tampered ledger fixture", () => {
+  const dir = mkdtempSync(join(tmpdir(), "morse-replay-"));
+  const path = join(dir, "tampered.jsonl");
+  writeFileSync(path, tamperedJournal("verified"));
+  const result = spawnSync(
+    process.execPath,
+    ["run", join(import.meta.dir, "replay.ts"), "--session", path, "--verify"],
+    { encoding: "utf8" },
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("does not match the ledger replay");
 });

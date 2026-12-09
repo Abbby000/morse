@@ -31,6 +31,7 @@ export const GATES: readonly Gate[] = [
   { name: "cycles", cmd: ["bun", "scripts/check-cycles.ts"] },
   { name: "deadcode", cmd: ["bun", "scripts/check-deadcode.ts"] },
   { name: "secrets", cmd: ["bun", "scripts/check-secrets.ts"] },
+  { name: "canary", cmd: ["bun", "scripts/check-secret-canary.ts"] },
   { name: "api", cmd: ["bun", "scripts/check-api-snapshot.ts"] },
   {
     name: "integrity",
@@ -38,6 +39,7 @@ export const GATES: readonly Gate[] = [
   },
   { name: "licenses", cmd: ["bun", "scripts/check-licenses.ts"] },
   { name: "manifest", cmd: ["bun", "scripts/check-manifest-sync.ts"] },
+  { name: "pack-evals", cmd: ["bun", "scripts/check-pack-evals.ts"] },
   { name: "decisions", cmd: ["bun", "scripts/check-decisions.ts"] },
   { name: "size", cmd: ["bun", "scripts/check-size.ts", "--all"] },
   { name: "diff-size", cmd: ["bun", "scripts/check-diff-size.ts"] },

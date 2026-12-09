@@ -22,6 +22,9 @@ The group includes everything the model did in answer.
 A `tool_round` item is never split across groups.
 The newest group is always kept.
 Over-budget history drops the oldest whole groups first.
+Callers may pass a `retain` predicate.
+Groups holding a retained goal, plan, entity or claim item are kept whole,
+even over budget.
 
 Server-reported input tokens are the true size.
 Core estimates at 4 characters per token before the first server report.
