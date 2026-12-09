@@ -1,0 +1,15 @@
+{
+  "turns": 200,
+  "firstFrameMs": 8.5606,
+  "renderRate": 2515.9606252162152,
+  "clientIdleBytes": 19787776,
+  "clientPeakBytes": 26079232,
+  "kernelGrowthBytes": 6291456,
+  "source": "real session handler + kernel in-process (scripts/bench-harness --surface real); renderRate=measured dispatched turns/sec; firstFrameMs=measured first-turn ms (handshake+create+dispatch+events)",
+  "recordedAt": "2026-12-09T13:18:50.285Z",
+  "platform": "win32",
+  "surface": "real",
+  "totalMs": 79.4925,
+  "eventsReceived": 401,
+  "okTurns": 200
+}
