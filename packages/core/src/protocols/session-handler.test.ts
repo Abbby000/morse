@@ -1,4 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import {
+  capabilityId,
+  createCapabilityRegistry,
+  type CapabilityGrant,
+} from "../capabilities";
 import { createLocalBackend } from "./local-backend";
 import {
   createSessionHandler,
@@ -261,6 +266,31 @@ describe("createSessionHandler", () => {
       req("world.query", { sessionId: "nope" }),
     );
     expect(unknown.error?.code).toBe(SESSION_ERROR_CODES.sessionNotFound);
+  });
+
+  test("capabilities.list delegates to the injected registry; hook overrides", async () => {
+    const grant = (raw: string, scope: CapabilityGrant["capability"]["scope"], allowed: boolean): CapabilityGrant => {
+      const id = capabilityId(raw);
+      if (id === null) throw new Error(`bad test id ${raw}`);
+      return { capability: { id, scope, description: raw }, allowed };
+    };
+    const grants = [
+      grant("fs.read", "fs", true),
+      grant("shell.exec", "shell", false),
+    ];
+    const registry = createCapabilityRegistry(grants);
+
+    const viaRegistry = makeHandler({ capabilities: registry }).handler;
+    const listed = await viaRegistry.dispatch(req("capabilities.list", {}));
+    expect(listed.error).toBeUndefined();
+    expect(listed.result).toEqual({ capabilities: grants });
+
+    const viaHook = makeHandler({
+      capabilities: registry,
+      listCapabilities: () => ({ custom: true }),
+    }).handler;
+    const hooked = await viaHook.dispatch(req("capabilities.list", {}));
+    expect(hooked.result).toEqual({ custom: true });
   });
 
   test("all 12 methods are reachable through dispatch without throwing", async () => {

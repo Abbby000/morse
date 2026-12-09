@@ -4,6 +4,7 @@
  * fail with a typed not-implemented JSON-RPC error instead of throwing.
  */
 import { createEventLog } from "../events/stream";
+import type { CapabilityRegistry } from "../capabilities/registry";
 import { negotiate } from "./handshake";
 import { createLocalBackend, type LocalBackend } from "./local-backend";
 import {
@@ -59,6 +60,13 @@ export type SessionHandlerDeps = {
   readonly listCapabilities?: (input: {
     params: Readonly<Record<string, unknown>>;
   }) => Promise<unknown> | unknown;
+  /**
+   * Host-built capability registry. When no listCapabilities hook is given,
+   * capabilities.list delegates to registry.list(); absent both, it is
+   * typed not-implemented. Hosts build grants (compose.ts) — the handler
+   * never enumerates tools itself.
+   */
+  readonly capabilities?: CapabilityRegistry;
 };
 
 /** JSON-RPC server-error range (-32000..-32099) codes used by this handler. */
@@ -373,8 +381,13 @@ export function createSessionHandler(
               deps.restoreCheckpoint !== undefined,
             );
           case "capabilities.list":
-            if (deps.listCapabilities === undefined) return notImplemented();
-            return ok(await deps.listCapabilities({ params: params ?? {} }));
+            if (deps.listCapabilities !== undefined) {
+              return ok(await deps.listCapabilities({ params: params ?? {} }));
+            }
+            if (deps.capabilities !== undefined) {
+              return ok({ capabilities: deps.capabilities.list() });
+            }
+            return notImplemented();
           default:
             return fail(-32601, `Method not found: ${request.method}`, {
               kind: "method_not_found",
