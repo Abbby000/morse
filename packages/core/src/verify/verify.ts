@@ -1,4 +1,4 @@
-import { TRUST_LABELS, type TrustLabel } from "../ontology/types";
+import { TRUST_LABELS, type TrustLabel } from "@morse/ontology";
 import type {
   ClaimInput,
   ClaimStatus,
