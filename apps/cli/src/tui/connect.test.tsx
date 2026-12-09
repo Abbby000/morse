@@ -278,7 +278,7 @@ describe("connect TUI", () => {
         () => fake.calls.includes("use:openrouter/gpt-test") && reloads >= 2,
       );
       expect(fake.calls).toContain("use:openrouter/gpt-test");
-      expect(driver.frame()).toContain("C:/demo │ openrouter/gpt-test");
+      expect(driver.frame()).toContain("C:/demo │ GPT Test");
       expect(reloads).toBeGreaterThanOrEqual(2);
       expect(driver.runs()).toEqual([]);
     } finally {
@@ -318,7 +318,7 @@ describe("connect TUI", () => {
         () => fake.calls.includes("use:openrouter/gpt-test") && reloads >= 2,
       );
       expect(fake.calls).toContain("use:openrouter/gpt-test");
-      expect(driver.frame()).toContain("C:/demo │ openrouter/gpt-test");
+      expect(driver.frame()).toContain("C:/demo │ GPT Test");
       expect(reloads).toBeGreaterThanOrEqual(2);
     } finally {
       await driver.stop();
