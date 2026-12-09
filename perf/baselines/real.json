@@ -1,15 +1,15 @@
 {
   "turns": 200,
-  "firstFrameMs": 8.5606,
-  "renderRate": 2515.9606252162152,
-  "clientIdleBytes": 19787776,
-  "clientPeakBytes": 26079232,
-  "kernelGrowthBytes": 6291456,
+  "firstFrameMs": 9.3044,
+  "renderRate": 2020.2816070532072,
+  "clientIdleBytes": 19406848,
+  "clientPeakBytes": 25133056,
+  "kernelGrowthBytes": 5726208,
   "source": "real session handler + kernel in-process (scripts/bench-harness --surface real); renderRate=measured dispatched turns/sec; firstFrameMs=measured first-turn ms (handshake+create+dispatch+events)",
-  "recordedAt": "2026-12-09T13:18:50.285Z",
+  "recordedAt": "2026-12-09T13:25:35.895Z",
   "platform": "win32",
   "surface": "real",
-  "totalMs": 79.4925,
+  "totalMs": 98.9961,
   "eventsReceived": 401,
   "okTurns": 200
 }
