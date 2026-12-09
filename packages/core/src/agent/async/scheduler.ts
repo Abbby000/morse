@@ -26,6 +26,8 @@ export type AsyncToolHandle = {
   steer(message: string, opts?: { priority?: number }): boolean;
   /** Cancel this call. See scheduler.cancel. */
   cancel(): boolean;
+  /** Take pending steer messages (host safe point between calls). */
+  drainSteer(): readonly string[];
 };
 
 /** Ledger record emitted for every accepted steer (host persists). */
@@ -51,6 +53,8 @@ export type AsyncToolScheduler = {
   cancel(id: string): boolean;
   /** Queue a steer message; see AsyncToolHandle.steer. */
   steer(id: string, message: string, opts?: { priority?: number }): boolean;
+  /** Take pending steer messages for a call; unknown ids drain empty. */
+  drainSteer(id: string): readonly string[];
 };
 
 type Entry = {
@@ -221,6 +225,7 @@ export function createAsyncToolScheduler(deps: {
       status: "queued",
       steer: (message, opts) => steerEntry(request.id, message, opts),
       cancel: () => cancel(request.id),
+      drainSteer: () => drainSteer(request.id),
     };
     const entry: Entry = {
       request,
@@ -259,11 +264,14 @@ export function createAsyncToolScheduler(deps: {
     return entry.promise;
   };
 
+  const drainSteer = (id: string): readonly string[] =>
+    byId.get(id)?.steerBox.splice(0) ?? [];
+
   const steer = (
     id: string,
     message: string,
     opts?: { priority?: number },
   ): boolean => steerEntry(id, message, opts);
 
-  return { submit, result, cancel, steer };
+  return { submit, result, cancel, steer, drainSteer };
 }
