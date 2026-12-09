@@ -31,6 +31,9 @@ export function createKernelProcess(deps: {
       sessions.add(sessionId);
     },
     runTurn: async (input) => {
+      if (!sessions.has(input.sessionId)) {
+        throw new Error(`unknown session "${input.sessionId}"`);
+      }
       const controller = new AbortController();
       running.set(input.sessionId, controller);
       try {

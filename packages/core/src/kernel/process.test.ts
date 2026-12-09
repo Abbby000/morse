@@ -86,6 +86,19 @@ test("runTurn propagates errors from the injected runTurn", async () => {
   ).rejects.toThrow("boom");
 });
 
+test("runTurn for an unknown session rejects without dispatching", async () => {
+  let dispatches = 0;
+  const kernelProcess = createKernelProcess({
+    runTurn: async () => {
+      dispatches += 1;
+    },
+  });
+  await expect(
+    kernelProcess.runTurn({ sessionId: "nope", text: "hello" }),
+  ).rejects.toThrow('unknown session "nope"');
+  expect(dispatches).toBe(0);
+});
+
 test("start after stop re-registers the session and dispatches turns", async () => {
   const calls: string[] = [];
   const kernelProcess = createKernelProcess({
