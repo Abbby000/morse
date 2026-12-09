@@ -101,3 +101,49 @@ test("deps accept host-provided tools", () => {
 
   expect(deps.tools.map((tool) => tool.name)).toContain("record_decision");
 });
+
+test("deps carry a policy gate and a world model by default", () => {
+  const runtime = createCoreRuntime();
+  const deps = createAgentDeps({ approve: async () => false }, runtime);
+
+  expect(deps.pep).toBeDefined();
+  expect(deps.worldModel).toBeDefined();
+});
+
+test("the policy gate and the world model share one instance", () => {
+  const runtime = createCoreRuntime();
+  const deps = createAgentDeps({ approve: async () => false }, runtime);
+
+  if (deps.pep === undefined) throw new Error("deps carry no policy gate");
+  if (deps.worldModel === undefined)
+    throw new Error("deps carry no world model");
+  const action = {
+    id: "edit-1",
+    capability: "edit",
+    params: { path: "srcx.ts" },
+  };
+  const denied = deps.pep.evaluate({ action, mode: "apply" });
+  expect(denied.decision.allow).toBe(false);
+  expect(denied.decision.reason).toContain("fresh-read-receipt:srcx.ts");
+
+  deps.worldModel.recordRead("srcx.ts", "abc");
+  deps.worldModel.observeFile("srcx.ts", "abc");
+  const allowed = deps.pep.evaluate({ action, mode: "apply" });
+  expect(allowed.decision.allow).toBe(true);
+});
+
+test("the policy gate allows host-provided tools without a pack entry", () => {
+  const runtime = createCoreRuntime();
+  const deps = createAgentDeps({ approve: async () => false }, runtime);
+
+  if (deps.pep === undefined) throw new Error("deps carry no policy gate");
+  const custom = deps.pep.evaluate({
+    action: {
+      id: "decision-1",
+      capability: "record_decision",
+      params: {},
+    },
+    mode: "apply",
+  });
+  expect(custom.decision.allow).toBe(true);
+});

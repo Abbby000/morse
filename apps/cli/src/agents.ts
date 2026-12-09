@@ -10,6 +10,11 @@ import type {
 } from "@morse/core";
 import { createWorldModel } from "@morse/core";
 import {
+  CODE_WORKSPACE_PACK,
+  constraintPep,
+  factsForAction as worldFactsForAction,
+} from "@morse/core/ontology";
+import {
   createTokenSource,
   defaultAuthFile,
   fetchModels,
@@ -53,6 +58,22 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
     createTokenSource(options.authFile ?? defaultAuthFile());
   const tools = options.tools ?? [...runtime.tools];
   const composition = composeCli(cliToolGrants(tools.map((tool) => tool.name)));
+  const worldModel = options.worldModel ?? createWorldModel();
+  const allowBase: NonNullable<Deps["pep"]> = {
+    evaluate: (input) => ({
+      actionId: input.action.id,
+      capability: input.action.capability,
+      decision: { allow: true, mode: input.mode, reason: "base allows" },
+    }),
+  };
+  // The capability registry already gates which host tools may run.
+  // Annotation stays off so host-provided tools are not denied for
+  // lacking a pack entry. Explicit typed rules still deny here.
+  const pep = constraintPep(allowBase, [CODE_WORKSPACE_PACK], {
+    requireAnnotation: false,
+    factsForAction: (action, input) =>
+      worldFactsForAction(worldModel, action, input.cwd),
+  });
   return {
     model: remote?.model ?? {
       streamTurn: (request) =>
@@ -77,7 +98,8 @@ export function createAgentDeps(options: Options, runtime: CoreRuntime): Deps {
     sandbox: composition.sandbox,
     instructions: runtime.instructions,
     sessionStore: options.sessionStore,
-    worldModel: options.worldModel ?? createWorldModel(),
+    worldModel,
+    pep,
   };
 }
 

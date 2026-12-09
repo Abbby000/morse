@@ -23,6 +23,7 @@ const SUBPATH_ALLOWLIST = new Set([
   "@morse/core/errors",
   "@morse/core/kernel",
   "@morse/core/model-selection",
+  "@morse/core/ontology",
   "@morse/core/ports",
   "@morse/core/prompt",
   "@morse/core/runtime",
