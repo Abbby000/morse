@@ -86,6 +86,16 @@ test("runTurn propagates errors from the injected runTurn", async () => {
   ).rejects.toThrow("boom");
 });
 
+test("start is idempotent and interrupt after stop is a no-op", async () => {
+  const kernelProcess = createKernelProcess({ runTurn: async () => {} });
+  await kernelProcess.start({ sessionId: "s1" });
+  await kernelProcess.start({ sessionId: "s1" });
+  expect(kernelProcess.sessionIds()).toEqual(["s1"]);
+  await kernelProcess.stop();
+  await kernelProcess.interruptTurn({ sessionId: "s1" });
+  expect(kernelProcess.sessionIds()).toEqual([]);
+});
+
 test("runTurn for an unknown session rejects without dispatching", async () => {
   let dispatches = 0;
   const kernelProcess = createKernelProcess({
