@@ -694,4 +694,70 @@ describe("real surface conformance", () => {
     client.close();
     transport.close();
   });
+
+  test("wire surface: protocol errors terminate the request, not the session", async () => {
+    const handler = makeRealHandler();
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(handler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "s1" });
+
+    const unknownSession = await client.dispatch("turn.submit", {
+      sessionId: "nope",
+      text: "x",
+    });
+    expect(unknownSession.error?.data).toMatchObject({
+      kind: "session_not_found",
+    });
+
+    const invalidParams = await client.dispatch("turn.submit", {
+      sessionId: "s1",
+    });
+    expect(invalidParams.error?.data).toMatchObject({
+      kind: "invalid_params",
+    });
+
+    const invalidMode = await client.dispatch("mode.set", {
+      sessionId: "s1",
+      mode: "propose",
+    });
+    expect(invalidMode.error?.data).toMatchObject({
+      kind: "invalid_params",
+      field: "mode",
+    });
+
+    const notImplemented = await client.dispatch("ledger.get", {
+      sessionId: "s1",
+    });
+    expect(notImplemented.error?.data).toMatchObject({
+      kind: "not_implemented",
+    });
+
+    const survived = await client.dispatch("turn.submit", {
+      sessionId: "s1",
+      text: "still alive",
+    });
+    expect(survived.error).toBeUndefined();
+
+    const seen: SessionEvent[] = [];
+    for await (const event of client.events) {
+      seen.push(event);
+      if (seen.length >= 3) break;
+    }
+    expect(seen.map((e) => e.type)).toEqual([
+      "session.created",
+      "turn.accepted",
+      "turn.completed",
+    ]);
+    expect(seen.map((e) => e.seq)).toEqual([1, 2, 3]);
+
+    client.close();
+    transport.close();
+  });
 });
