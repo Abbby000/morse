@@ -75,7 +75,18 @@ export function createAsyncToolScheduler(deps: {
   readonly onEvent?: (event: AsyncToolEvent) => void;
   readonly onSteer?: (record: AsyncToolSteerRecord) => void;
   readonly now?: () => string;
+  /**
+   * Backpressure cap on queued (not yet started) calls. Submissions beyond
+   * the cap fail fast with a typed retryable error instead of queueing.
+   */
+  readonly maxQueued?: number;
 }): AsyncToolScheduler {
+  if (
+    deps.maxQueued !== undefined &&
+    (!Number.isInteger(deps.maxQueued) || deps.maxQueued < 0)
+  ) {
+    throw new Error("maxQueued must be a non-negative integer");
+  }
   const now = deps.now ?? (() => new Date().toISOString());
   const byId = new Map<string, Entry>();
   const byIdempotencyKey = new Map<string, Entry>();
@@ -248,6 +259,20 @@ export function createAsyncToolScheduler(deps: {
     }
 
     if (request.concurrencyClass === "serial") {
+      if (
+        deps.maxQueued !== undefined &&
+        serialRunning &&
+        serialQueue.length >= deps.maxQueued
+      ) {
+        settle(request.id);
+        entry.handle.status = "failed";
+        emit(entry, "tool.failed", {
+          error: "queue full: try again later",
+          retryable: true,
+        });
+        entry.reject(new Error("queue full: try again later"));
+        return handle;
+      }
       serialQueue.push(entry);
       pumpSerial();
     } else {

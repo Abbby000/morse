@@ -237,6 +237,66 @@ describe("createAsyncToolScheduler", () => {
     expect(runs).toBe(1);
   });
 
+  test("backpressure: serial queue beyond maxQueued fails fast retryable", async () => {
+    const started: string[] = [];
+    let releaseBlocker!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseBlocker = resolve;
+    });
+    const { events, onEvent } = collect();
+    const scheduler = createAsyncToolScheduler({
+      run: async (request) => {
+        started.push(request.id);
+        if (request.id === "blocker") await gate;
+        return "ok";
+      },
+      onEvent,
+      maxQueued: 1,
+    });
+    scheduler.submit(
+      baseRequest({ id: "blocker", idempotencyKey: "k-b", concurrencyClass: "serial" }),
+    );
+    const queued = scheduler.submit(
+      baseRequest({ id: "queued", idempotencyKey: "k-q", concurrencyClass: "serial" }),
+    );
+    expect(queued.status).toBe("queued");
+    const overflow = scheduler.submit(
+      baseRequest({ id: "overflow", idempotencyKey: "k-o", concurrencyClass: "serial" }),
+    );
+    expect(overflow.status).toBe("failed");
+    await expect(scheduler.result("overflow")).rejects.toThrow(
+      "queue full: try again later",
+    );
+    const failedEvent = events.find(
+      (e) => e.id === "overflow" && e.kind === "tool.failed",
+    );
+    expect(failedEvent?.data).toMatchObject({ retryable: true });
+    releaseBlocker();
+    await scheduler.result("blocker");
+    await scheduler.result("queued");
+    expect(started).toEqual(["blocker", "queued"]);
+  });
+
+  test("maxQueued 0 still admits the first serial call on an idle lane", async () => {
+    const scheduler = createAsyncToolScheduler({
+      run: async () => "ok",
+      maxQueued: 0,
+    });
+    const handle = scheduler.submit(
+      baseRequest({ concurrencyClass: "serial" }),
+    );
+    expect(await scheduler.result(handle.id)).toBe("ok");
+  });
+
+  test("invalid maxQueued is rejected at construction", () => {
+    expect(() =>
+      createAsyncToolScheduler({ run: async () => "ok", maxQueued: -1 }),
+    ).toThrow("maxQueued must be a non-negative integer");
+    expect(() =>
+      createAsyncToolScheduler({ run: async () => "ok", maxQueued: 1.5 }),
+    ).toThrow("maxQueued must be a non-negative integer");
+  });
+
   test("steer on a queued serial call reprioritizes and is drained at start", async () => {
     const order: string[] = [];
     let releaseFirst!: () => void;
