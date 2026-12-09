@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -9,7 +16,9 @@ import type {
   ModelInfo,
   ProviderId,
   RunResult,
+  ToolResult,
 } from "@morse/core";
+import { scriptedProvider } from "@morse/core";
 import type { ConnectManager, RemoteDeps } from "@morse/connect";
 import { createMorseServer, type MorseServerHandle } from "./index";
 
@@ -484,13 +493,14 @@ test("GET /sessions/:id/ws streams buffered events as JSON messages", async () =
 
   const messages: string[] = [];
   // Bun's WebSocket client accepts headers at runtime; lib.dom typing does not.
-  const socket = new (WebSocket as unknown as new (
-    url: string,
-    options: { headers: Record<string, string> },
-  ) => WebSocket)(
-    `ws://127.0.0.1:${handle.port}/sessions/${id}/ws?since=1`,
-    { headers: { authorization: "Bearer test-token" } },
-  );
+  const socket = new (
+    WebSocket as unknown as new (
+      url: string,
+      options: { headers: Record<string, string> },
+    ) => WebSocket
+  )(`ws://127.0.0.1:${handle.port}/sessions/${id}/ws?since=1`, {
+    headers: { authorization: "Bearer test-token" },
+  });
   const received = new Promise<void>((resolve) => {
     socket.addEventListener("message", (event) => {
       messages.push(String(event.data));
@@ -838,5 +848,101 @@ test("a connect manager supplies the server model, credentials, and models", asy
     expect(seen.modelSlug).toBe("connect-model");
   } finally {
     await server.stop();
+  }
+});
+
+test("session agent gate denies edit before a read and allows after", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "morse-server-gate-"));
+  const targetPath = join(dir, "target.txt");
+  await writeFile(targetPath, "before\n");
+  // Relative paths on purpose. The model normally names files
+  // relative to the session cwd. The gate must resolve those to the
+  // absolute receipts the read tool records.
+  const editCall = (id: string) => ({
+    id,
+    name: "edit",
+    args: {
+      path: "target.txt",
+      edits: [{ oldString: "before", newString: "after" }],
+    },
+  });
+  const provider = scriptedProvider([
+    { calls: [editCall("edit-1")] },
+    { calls: [{ id: "read-1", name: "read", args: { path: "target.txt" } }] },
+    { calls: [editCall("edit-2")] },
+    { text: "done" },
+  ]);
+  const model: ModelInfo = {
+    slug: "gate-model",
+    displayName: "Gate Model",
+    contextWindow: 8192,
+    autoCompactTokenLimit: null,
+    baseInstructions: "",
+    reasoningLevels: ["high"],
+    priority: 1,
+    supportedInApi: true,
+  };
+  const credential = {
+    bearer: "gate-token",
+    account: "acct-gate" as AccountId,
+    providerId: "provider-gate" as ProviderId,
+    keyId: "key-gate" as KeyId,
+  };
+  const remote: RemoteDeps = {
+    model: provider,
+    credentials: {
+      async access() {
+        return credential;
+      },
+      async invalidate() {
+        throw new Error("gate credentials should not be invalidated");
+      },
+    },
+    models: {
+      async list() {
+        return [model];
+      },
+    },
+  };
+  const connect = { remoteDeps: () => remote } as ConnectManager;
+  const server = createMorseServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiToken: "test-token",
+    cwd: dir,
+    connect,
+  });
+  try {
+    await server.ready;
+    const created = await server.handler(
+      jsonRequest("/sessions", {
+        method: "POST",
+        body: { model: "gate-model" },
+      }),
+    );
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const agent = server.sessions.get(id)!.agent;
+
+    const results: ToolResult[] = [];
+    await agent.run("edit the file", {
+      onEvent: (event) => {
+        if (event.type === "tool_result") results.push(event.result);
+      },
+    });
+
+    expect(results).toHaveLength(3);
+    const denied = results[0]!;
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) {
+      expect(denied.error).toContain("denied by policy");
+      expect(denied.error).toContain("fresh-read-receipt:");
+    }
+    expect(results[1]!.ok).toBe(true);
+    expect(results[2]!.ok).toBe(true);
+    expect(await readFile(targetPath, "utf8")).toBe("after\n");
+  } finally {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true });
   }
 });

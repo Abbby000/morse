@@ -6,8 +6,14 @@ import {
   resolveInside,
   type Agent,
   type CoreRuntime,
+  type Deps,
   type SessionStore,
 } from "@morse/core";
+import {
+  CODE_WORKSPACE_PACK,
+  constraintPep,
+  factsForAction as ontologyFactsForAction,
+} from "@morse/core/ontology";
 import {
   createFileSessionStore,
   nodeFileSystem,
@@ -134,6 +140,21 @@ export function createServerSessions(
             baseStore.prune?.(keep) ?? Promise.resolve(0),
         }
       : undefined;
+    const worldModel = createWorldModel();
+    const allowBase: NonNullable<Deps["pep"]> = {
+      evaluate: (input) => ({
+        actionId: input.action.id,
+        capability: input.action.capability,
+        decision: { allow: true, mode: input.mode, reason: "base allows" },
+      }),
+    };
+    const pep = constraintPep(allowBase, [CODE_WORKSPACE_PACK], {
+      // The capability registry gates tool availability before the PEP, so
+      // annotation is redundant for host tools. Typed rules still deny.
+      requireAnnotation: false,
+      factsForAction: (action, input) =>
+        ontologyFactsForAction(worldModel, action, input.cwd),
+    });
     return createAgent({
       cwd: session.cwd,
       model: session.model,
@@ -157,7 +178,8 @@ export function createServerSessions(
         sandbox: serverComposition.sandbox,
         instructions: runtime.instructions,
         sessionStore,
-        worldModel: createWorldModel(),
+        worldModel,
+        pep,
       },
     });
   }
