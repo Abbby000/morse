@@ -560,4 +560,89 @@ describe("real surface conformance", () => {
     client.close();
     transport.close();
   });
+
+  test("wire surface: ledger.get returns the provider payload per session", async () => {
+    const ledger = { evidence: [], claims: [], mutations: {} };
+    const ledgerHandler = createSessionHandler({
+      backend: createLocalBackend(),
+      kernel: createKernelProcess({ runTurn: async () => {} }),
+      ledgerForSession: (sessionId) =>
+        sessionId === "s1" ? ledger : undefined,
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(ledgerHandler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "s1" });
+    await client.dispatch("session.create", { sessionId: "s2" });
+
+    const found = await client.dispatch("ledger.get", { sessionId: "s1" });
+    expect(found.error).toBeUndefined();
+    expect(found.result).toEqual({ sessionId: "s1", ledger });
+
+    const missing = await client.dispatch("ledger.get", {
+      sessionId: "s2",
+    });
+    expect(missing.error?.data).toMatchObject({
+      kind: "ledger_not_found",
+      sessionId: "s2",
+    });
+
+    client.close();
+    transport.close();
+  });
+
+  test("wire surface: checkpoint.restore loads from the injected store", async () => {
+    const checkpoint = {
+      version: 1 as const,
+      id: "cp1",
+      createdAt: "2026-12-09T00:00:00.000Z",
+      history: [],
+    };
+    const store = {
+      save: async () => ({ id: checkpoint.id, createdAt: checkpoint.createdAt }),
+      load: async (id?: string) => (id === "cp1" ? checkpoint : null),
+    };
+    const checkpointHandler = createSessionHandler({
+      backend: createLocalBackend(),
+      kernel: createKernelProcess({ runTurn: async () => {} }),
+      sessionStore: store,
+      now: () => "2026-12-09T00:00:00.000Z",
+    });
+    const [clientPeer, serverPeer] = createDuplexPair();
+    const transport = attachSessionTransport(checkpointHandler, serverPeer);
+    const client = createSessionClient(clientPeer);
+
+    await client.handshake({
+      protocolVersion: PROTOCOL_VERSION,
+      approve: "sync",
+      policyCeiling: "apply",
+    });
+    await client.dispatch("session.create", { sessionId: "s1" });
+
+    const restored = await client.dispatch("checkpoint.restore", {
+      sessionId: "s1",
+      checkpointId: "cp1",
+    });
+    expect(restored.error).toBeUndefined();
+    expect(restored.result).toEqual({ sessionId: "s1", checkpoint });
+
+    const unknown = await client.dispatch("checkpoint.restore", {
+      sessionId: "s1",
+      checkpointId: "nope",
+    });
+    expect(unknown.error?.data).toMatchObject({
+      kind: "checkpoint_not_found",
+      checkpointId: "nope",
+    });
+
+    client.close();
+    transport.close();
+  });
 });
