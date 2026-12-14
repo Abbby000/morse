@@ -31,6 +31,12 @@ Subfolders in core, connect, ui, and the TUI have a README too.
 Read the nearest folder README before you edit code in that folder.
 Run `bun scripts/upgrade-score.ts --write` after a scorecard change.
 
+## Plan
+
+This folder records work that is planned but not approved.
+
+- [Framework focus and process plan](plan/framework-focus-and-process.md) owns the focus order and the subagent task list.
+
 ## Archive
 
 These files record audit and implementation state at a point in time.

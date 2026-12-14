@@ -24,6 +24,8 @@
     "lint": "bun scripts/check-lint.ts",
     "boundaries": "bun scripts/check-boundaries.ts",
     "hygiene": "bun scripts/check-hygiene.ts",
+    "comments": "bun scripts/check-comments.ts",
+    "readmes": "bun scripts/check-readmes.ts",
     "cycles": "bun scripts/check-cycles.ts",
     "deadcode": "bun scripts/check-deadcode.ts",
     "secrets": "bun scripts/check-secrets.ts",

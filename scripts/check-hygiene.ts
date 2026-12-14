@@ -65,7 +65,7 @@ type ManifestModule = {
   readonly files: readonly string[];
 };
 
-type Scan = { readonly code: string; readonly comments: string };
+export type Scan = { readonly code: string; readonly comments: string };
 
 const CODE_EXT = /\.(ts|tsx|js|jsx|mts|cts)$/;
 const TEST_FILE = /\.test\.(ts|tsx|js|jsx)$/;
@@ -133,7 +133,7 @@ const AI_COMMENT_PATTERNS: readonly {
 const TS_DIRECTIVE = /@ts-(ignore|nocheck|expect-error)\b/g;
 
 /** Blank strings and comments, keeping code and comments in two aligned views. */
-function scan(source: string): Scan {
+export function scan(source: string): Scan {
   const code: string[] = [];
   const comments: string[] = [];
   const exprDepths: number[] = [];

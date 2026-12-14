@@ -20,6 +20,11 @@ pre-commit:
     hygiene:
       glob: "*.{ts,tsx,js,jsx,mts,cts}"
       run: bun scripts/check-hygiene.ts {staged_files}
+    comments:
+      glob: "*.{ts,tsx,mts,cts}"
+      run: bun scripts/check-comments.ts {staged_files}
+    readmes:
+      run: bun scripts/check-readmes.ts
     boundaries:
       run: bun run boundaries
     modules:

@@ -13,6 +13,8 @@ Packages never import scripts.
 | Module layout           | `check-modules.ts`                                   |
 | File size gate          | `check-size.ts`                                      |
 | Hygiene gate (staged)   | `check-hygiene.ts`                                   |
+| Comment-count gate      | `check-comments.ts`, `comment-baseline.json`         |
+| README-per-folder gate  | `check-readmes.ts`, `readme-baseline.json`           |
 | Lint ratchet            | `check-lint.ts`, `oxlint-baseline.json`              |
 | Import cycles           | `check-cycles.ts`, `cycle-baseline.json`             |
 | Dead code (knip)        | `check-deadcode.ts`, `knip-baseline.json`            |

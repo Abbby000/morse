@@ -4,7 +4,7 @@ import { GATES, selectGates, unknownGateNames } from "./check-static";
 test("gate names are unique and cover the core checks", () => {
   const names = GATES.map((gate) => gate.name);
   expect(new Set(names).size).toBe(names.length);
-  for (const required of ["types", "lint", "hygiene", "cycles", "deadcode", "secrets", "api", "burndown", "diff-size", "test-accompaniment", "hooks"]) {
+  for (const required of ["types", "lint", "hygiene", "comments", "readmes", "cycles", "deadcode", "secrets", "api", "burndown", "diff-size", "test-accompaniment", "hooks"]) {
     expect(names).toContain(required);
   }
 });

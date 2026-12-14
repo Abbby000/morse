@@ -28,6 +28,7 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 | `bun run burndown`           | `bun scripts/check-burndown.ts`                                     |
 | `bun run check`              | `bun check && bun run check:scripts`                                |
 | `bun run check:scripts`      | `bunx tsc -p tsconfig.scripts.json`                                 |
+| `bun run comments`           | `bun scripts/check-comments.ts`                                     |
 | `bun run cycles`             | `bun scripts/check-cycles.ts`                                       |
 | `bun run deadcode`           | `bun scripts/check-deadcode.ts`                                     |
 | `bun run dev`                | `bun run apps/cli/src/main.ts --watch`                              |
@@ -44,6 +45,7 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 | `bun run lint`               | `bun scripts/check-lint.ts`                                         |
 | `bun run modules`            | `bun scripts/check-modules.ts`                                      |
 | `bun run new-module`         | `bun scripts/new-module.ts`                                         |
+| `bun run readmes`            | `bun scripts/check-readmes.ts`                                      |
 | `bun run secrets`            | `bun scripts/check-secrets.ts`                                      |
 | `bun run server`             | `bun run apps/server/src/main.ts`                                   |
 | `bun run setup`              | `bun install && lefthook install`                                   |
