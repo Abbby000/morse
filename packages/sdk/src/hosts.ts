@@ -3,7 +3,7 @@ import {
   type SocketHostDeps,
   type SocketHostHandle,
 } from "@morse/adapters-local";
-import { createHttpEndpoint } from "@morse/client";
+import { createHttpEndpoint } from "./http-endpoint";
 import {
   createKernelHost,
   UnsupportedTransportError,

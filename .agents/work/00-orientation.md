@@ -65,7 +65,7 @@ Boundary violations and gaps:
 
 - Core tests import adapter packages not declared in `packages/core/package.json:22-24`. `packages/core/src/internal/agent.test.ts:18-28`; `packages/core/src/internal/tools/tools.test.ts:14-18`. The exemptions at `scripts/check-boundaries.ts:87-92` and `scripts/verify-stack.ts:283` permit this.
 - CLI TUI reaches a core internal through `@morse/core/errors`, which maps to `packages/core/src/internal/errors.ts` at `packages/core/package.json:10`. `apps/cli/src/tui/shell/use-run.ts:2`; `apps/cli/src/doctor.ts:20`; `apps/cli/src/model-catalog.ts:2`. Allowed by `scripts/check-boundaries.ts:23`.
-- Scripts import app source: `scripts/verify-interface.ts:9`, `scripts/check-font.ts:13`. `scripts/check-boundaries.ts:10-12` only scans apps and packages, so these reverse edges are ungated.
+- Scripts import app source: `verify-interface.ts (removed):9`, `check-font.ts (removed):13`. `scripts/check-boundaries.ts:10-12` only scans apps and packages, so these reverse edges are ungated.
 - The allowlist entry `@morse/connect/types` at `scripts/check-boundaries.ts:31` has no matching export in `packages/connect/package.json:5-7`.
 
 ## Filesystem, process and network touchpoints

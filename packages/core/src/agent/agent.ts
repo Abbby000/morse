@@ -16,7 +16,7 @@ import {
 } from "../context/compaction";
 import { MorseError } from "./errors";
 import { validatePlan } from "./plan";
-import { projectWorldModel } from "@morse/ontology";
+import { commandRunEntity, projectWorldModel } from "@morse/ontology";
 import {
   createRunJournal,
   type ProviderDelta,
@@ -522,6 +522,23 @@ export function createAgent(config: AgentConfig): Agent {
                 : await dispatch(call, signal);
             journal.toolResult(info, result);
             consecutiveFailures = result.ok ? 0 : consecutiveFailures + 1;
+            if (call.name === "bash" && deps.worldModel !== undefined) {
+              const command =
+                "args" in call &&
+                typeof call.args === "object" &&
+                call.args !== null &&
+                "command" in call.args &&
+                typeof call.args["command"] === "string"
+                  ? call.args["command"]
+                  : "";
+              deps.worldModel.addEntity(
+                commandRunEntity({
+                  key: `${call.id || crypto.randomUUID()}`,
+                  command,
+                  exitCode: result.ok ? 0 : 1,
+                }),
+              );
+            }
             if (acceptance.length > 0) {
               for (const criterion of acceptance) {
                 if (criterion.tool !== call.name) continue;

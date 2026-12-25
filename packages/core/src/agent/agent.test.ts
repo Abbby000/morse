@@ -25,7 +25,7 @@ import {
   writeAuthFile,
 } from "./agent-support.test";
 import { MorseError } from "./errors";
-import { createWorldModel, entityId } from "../ontology";
+import { createWorldModel, entityId } from "@morse/ontology";
 
 test("the loop runs a tool, feeds the result back, and returns the final answer", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "morse-loop-"));

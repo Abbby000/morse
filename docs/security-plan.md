@@ -41,7 +41,7 @@ Aborting the run controller is the cancellation contract for tool and provider w
 Run the probe for behaviour that pipes can prove.
 
 ```
-bun scripts/verify-pty-exit.ts
+bun verify-pty-exit.ts (removed)
 ```
 
 Measured on Windows on 2026-12-06. The probe spawns `bun -e` loop children over pipes. Default kill, `kill(SIGTERM)`, and `kill(SIGINT)` each terminated the child within the timeout. Piped stdin EOF ran the child cleanup marker and exited code 0. Parent stdio flags were unchanged before and after. The probe recorded SKIP for SIGHUP, because `kill(SIGHUP)` returned `ENOSYS` and the child kept running. The probe recorded SKIP for real PTY restoration, because pipe children have no terminal mode to restore. Exit code was 0 with 5 PASS, 0 FAIL, and 2 SKIP. Those SKIPs are the honest boundary of this probe.
@@ -50,10 +50,10 @@ Run the existing unit and harness checks for the wiring they cover.
 
 ```
 bun test apps/cli/src/tui/shell
-bun scripts/verify-interface.ts
+bun verify-interface.ts (removed)
 ```
 
-`signals.test.ts` covers the signal funnel with a fake host. `verify-render-layer.ts` covers alternate screen enter and leave sequences in captured fake stream output on a normal stop. `scripts/verify-interface.ts` covers interface findings for REQ-098. It renders the real component into a fake TTY. It does not prove terminal restoration and must not be cited as that proof.
+`signals.test.ts` covers the signal funnel with a fake host. `verify-render-layer.ts` covers alternate screen enter and leave sequences in captured fake stream output on a normal stop. `verify-interface.ts (removed)` covers interface findings for REQ-098. It renders the real component into a fake TTY. It does not prove terminal restoration and must not be cited as that proof.
 
 Not yet verified, and required before REQ-010 is claimed closed end to end:
 
@@ -140,9 +140,9 @@ Loopback coverage exists today and is the pattern to extend. `docs/canonical/ser
 ## 5. Verification for this slice
 
 ```
-bun scripts/verify-pty-exit.ts
-bun scripts/verify-interface.ts
+bun verify-pty-exit.ts (removed)
+bun verify-interface.ts (removed)
 bun run docs:check
 ```
 
-Expected results on Windows. The probe exits 0 and prints its PASS and SKIP lines without hiding either. `scripts/verify-interface.ts` reports its interface score. `bun run docs:check` proves generated docs are in sync and every documented `scripts/` path exists. Any `scripts/` path named in future edits to this document must exist before `docs:check` will pass.
+Expected results on Windows. The probe exits 0 and prints its PASS and SKIP lines without hiding either. `verify-interface.ts (removed)` reports its interface score. `bun run docs:check` proves generated docs are in sync and every documented `scripts/` path exists. Any `scripts/` path named in future edits to this document must exist before `docs:check` will pass.

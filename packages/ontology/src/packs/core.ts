@@ -28,6 +28,8 @@ export type PackConstraint = {
   readonly capability?: string;
   /** Fact the action must carry for kind "requires". */
   readonly requires?: string;
+  /** Optional condition fact (may contain `{path}`) that activates `requires`. */
+  readonly when?: string;
   /** Annotation fact for kind "deny-unless-annotated". */
   readonly annotation?: string;
 };

@@ -81,6 +81,19 @@ function spanLine(entity: Entity, stale: boolean): string {
 function priorityOf(entity: Entity, stale: boolean, goal: string): number {
   let priority = entity.type === "File" ? 5 : 3;
   if (
+    entity.type === "PlanStep" &&
+    (entity.props["state"] === "eligible" || entity.props["state"] === "ready")
+  ) {
+    priority += 3;
+  }
+  if (entity.type === "Claim") {
+    const evidenceIds = entity.props["evidenceIds"];
+    const hasEvidence =
+      Array.isArray(evidenceIds) &&
+      evidenceIds.some((id) => typeof id === "string" && id !== "");
+    if (!hasEvidence) priority += 3;
+  }
+  if (
     goal !== "" &&
     (goal.includes(pathOf(entity)) || goal.includes(entity.id))
   ) {

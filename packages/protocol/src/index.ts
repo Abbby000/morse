@@ -8,6 +8,11 @@ export {
   type ConcurrencyClass,
 } from "./async-tool";
 export {
+  type EndpointInfo,
+  type SessionEndpoint,
+  type Unsubscribe,
+} from "./endpoint";
+export {
   isTransientError,
   MorseError,
   type ErrorKind,

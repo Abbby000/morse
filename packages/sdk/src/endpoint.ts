@@ -1,13 +1,23 @@
 import type { KernelHost, KernelHostTransport } from "@morse/core/kernel";
-import type { EndpointInfo, SessionEndpoint, Unsubscribe } from "@morse/client";
-
-export type {
+import type {
+  EndpointInfo,
+  SessionEndpoint,
   SessionEvent,
   SessionMethod,
   SessionRequest,
   SessionResponse,
+  Unsubscribe,
 } from "@morse/protocol";
-export type { EndpointInfo, SessionEndpoint, Unsubscribe };
+
+export type {
+  EndpointInfo,
+  SessionEndpoint,
+  SessionEvent,
+  SessionMethod,
+  SessionRequest,
+  SessionResponse,
+  Unsubscribe,
+};
 export type { KernelHost, KernelHostTransport };
 
 export interface ToolDescriptor {

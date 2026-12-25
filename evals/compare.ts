@@ -23,7 +23,7 @@ import {
   createWorldModel,
   entityId,
   type WorldModel,
-} from "@morse/core/ontology";
+} from "@morse/ontology";
 import {
   nodeFileSystem,
   resolveShell,

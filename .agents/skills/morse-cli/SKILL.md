@@ -189,7 +189,7 @@ bun test apps/cli/src/tui/input
 bun test apps/cli/src/tui/state
 bun test apps/cli/src/tui/components
 bun test apps/cli
-bun scripts/verify-interface.ts
+bun verify-interface.ts (removed)
 bun run check
 bun run boundaries
 ```

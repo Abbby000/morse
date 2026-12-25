@@ -33,7 +33,7 @@
 | R27 | classic exhaustive renderer                                        | `apps/cli/src/classic/render.ts`                                                                                     | baseline |
 | R28 | NO_COLOR support                                                   | `apps/cli/src/classic/render.ts`                                                                                     | baseline |
 | R29 | width guard                                                        | `apps/cli/src/classic/format.ts`                                                                                     | baseline |
-| R30 | font check                                                         | `scripts/check-font.ts`                                                                                              | baseline |
+| R30 | font check                                                         | `check-font.ts (removed)`                                                                                              | baseline |
 | R31 | narrow composer keeps the insertion point visible                  | `apps/cli/src/tui/composer-view.ts::windowLine`                                                                      | done     |
 | R32 | ESC[J erases by parameter instead of clearing everything           | `apps/cli/src/tui/terminal/screen.ts::createScreen`                                                                  | done     |
 | R35 | ESC[G clamps out-of-range columns to the grid                      | `apps/cli/src/tui/terminal/screen.ts::createScreen`                                                                  | done     |

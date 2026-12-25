@@ -73,6 +73,7 @@ export {
 } from "@morse/ontology";
 export {
   constraintPep,
+  createOntologyPep,
   evaluateConstraints,
   MAX_CONSTRAINT_ROUNDS,
   type ConstraintEvaluation,

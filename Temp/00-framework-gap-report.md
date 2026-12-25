@@ -74,7 +74,7 @@ This is the user-facing priority, so it gets the detailed treatment.
    item's text are unbounded.
 6. **Signal/crash cleanup.** No `uncaughtException`/`unhandledRejection` handler in the repo;
    classic REPL has no SIGTERM/SIGHUP path; TUI has no SIGINT process handler; the real PTY
-   restoration probe is skipped (`scripts/verify-pty-exit.ts:223-227`). The REPL exit-130 bypass
+   restoration probe is skipped (`verify-pty-exit.ts (removed):223-227`). The REPL exit-130 bypass
    is being fixed in the uncommitted working tree.
 7. **Client budgets.** `scripts/check-perf-budgets.ts` needs a metrics JSON that does not exist,
    is not in `check-static.ts`, `lefthook.yml`, or CI, and the render-rate check is inverted

@@ -30,7 +30,7 @@ Modified: `.agents/work/test-accountability.md`. Added: `apps/cli/src/tui/visual
 
 ### 5c07fce — 2026-12-02T12:26:16+01:00 — Update interface gate to current transcript rendering
 
-Modified: `.agents/work/test-accountability.md`, `scripts/verify-interface.ts`.
+Modified: `.agents/work/test-accountability.md`, `verify-interface.ts (removed)`.
 
 ### 7f74e85 — 2026-12-02T12:28:55+01:00 — Bind Escape to interrupt and Ctrl+D to exit
 

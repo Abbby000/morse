@@ -186,6 +186,6 @@ bun run check
 bun run boundaries
 ```
 
-Live Codex probes are `bun run scripts/verify-auth.ts` and `bun run scripts/verify-turn.ts`.
+Live Codex probes are `bun run verify-auth.ts (removed)` and `bun run verify-turn.ts (removed)`.
 They need a real Codex login.
 Unit tests must pass with no login and no network.

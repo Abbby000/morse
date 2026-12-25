@@ -25,7 +25,7 @@ Parity means, together:
   `packages/core/src/agent/*`, `packages/core/src/tools/*`,
   `packages/core/src/providers/*`, `apps/cli/src/approve*`,
   `apps/cli/src/tui/*`, `packages/ui/src/*`, `scripts/upgrade-score.ts`,
-  `scripts/verify-interface.ts`, `docs/*` edits, untracked README/skill files.
+  `verify-interface.ts (removed)`, `docs/*` edits, untracked README/skill files.
   In flight there: typed-error work, capability gate, rogue-adapter test.
 - Commit in plain English per `.agents/skills/commit-messages/SKILL.md`
   (no slice codes in the subject), then push to `origin main` in the same

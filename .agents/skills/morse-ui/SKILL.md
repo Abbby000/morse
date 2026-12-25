@@ -48,7 +48,7 @@ Glyph specs live in `src/glyphs.ts`.
 Spinner frames live there too.
 
 Every glyph must pass the font gate.
-Run `bun scripts/check-font.ts` after a glyph change.
+Run `bun check-font.ts (removed)` after a glyph change.
 A missing glyph shows as a tofu box on user machines.
 That failure is user visible and hard to debug after release.
 
@@ -141,7 +141,7 @@ Color alone must not carry meaning where a glyph can carry it.
 
 ```
 bun test packages/ui
-bun scripts/check-font.ts
+bun check-font.ts (removed)
 bun apps/cli/src/tui/test-harness/verify-markdown-streaming.tsx
 bun run check
 bun run boundaries

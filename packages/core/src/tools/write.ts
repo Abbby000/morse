@@ -6,6 +6,7 @@ import {
   BINARY_PROBE_BYTES,
   describeFsError,
   detectEol,
+  hashBytes,
   looksBinary,
   restoreText,
   stripBom,
@@ -61,6 +62,10 @@ export const writeTool: Tool<WriteArgs> = {
     for (const entry of planned) {
       try {
         await ctx.fs.writeFile(entry.target, entry.content);
+        ctx.worldModel?.observeFile(
+          entry.target,
+          hashBytes(Buffer.from(entry.content, "utf8")),
+        );
       } catch (cause) {
         await checkpoint.rollback().catch(() => undefined);
         return { ok: false, error: describeFsError(cause, entry.target) };
