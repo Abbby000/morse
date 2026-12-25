@@ -4,52 +4,42 @@ Generated from `architecture.json` and `package.json` by `bun run docs:generate`
 
 ## Package boundaries
 
-| Package                 | Source                        | Imports                                                                                                                       | Deep imports denied                                                       |
-| ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `@morse/ui`             | `packages/ui/src`             | relative only                                                                                                                 | none                                                                      |
-| `@morse/connect`        | `packages/connect/src`        | relative, builtins, @morse/core, @morse/protocol, drizzle-orm, zod                                                            | none                                                                      |
-| `@morse/ontology`       | `packages/ontology/src`       | relative only                                                                                                                 | none                                                                      |
-| `@morse/core`           | `packages/core/src`           | relative, all packages except @morse/ui, @morse/cli, @morse/connect, @morse/adapters-codex, @morse/adapters-local, ink, react | none                                                                      |
-| `@morse/cli`            | `apps/cli/src`                | relative, all packages                                                                                                        | @morse/core, @morse/connect, @morse/adapters-codex, @morse/adapters-local |
-| `@morse/server`         | `apps/server/src`             | relative, builtins, @morse/core, @morse/connect, @morse/adapters-codex, @morse/adapters-local, @morse/ontology                | none                                                                      |
-| `@morse/adapters-codex` | `packages/adapters/codex/src` | relative, builtins, @morse/core, @morse/protocol                                                                              | none                                                                      |
-| `@morse/adapters-local` | `packages/adapters/local/src` | relative, builtins, @morse/core, @morse/protocol, @morse/client                                                               | none                                                                      |
-| `@morse/protocol`       | `packages/protocol/src`       | relative, builtins, zod                                                                                                       | none                                                                      |
-| `@morse/client`         | `packages/client/src`         | relative, builtins, @morse/protocol                                                                                           | none                                                                      |
-| `@morse/sdk`            | `packages/sdk/src`            | relative, builtins, @morse/core, @morse/protocol, @morse/client, @morse/adapters-local                                        | none                                                                      |
+| Package | Source | Imports | Deep imports denied |
+| ------- | ------ | ------- | ------------------- |
+| `@morse/ontology` | `packages/ontology/src` | relative only | none |
+| `@morse/core` | `packages/core/src` | relative, all packages except @morse/adapters-local, ink, react | none |
+| `@morse/adapters-local` | `packages/adapters/local/src` | relative, builtins, @morse/core, @morse/protocol | none |
+| `@morse/protocol` | `packages/protocol/src` | relative, builtins, zod | none |
+| `@morse/sdk` | `packages/sdk/src` | relative, builtins, @morse/core, @morse/protocol, @morse/adapters-local | none |
 
 ## Scripts
 
-| Script                       | Command                                                             |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `bun run api`                | `bun scripts/check-api-snapshot.ts`                                 |
-| `bun run boundaries`         | `bun scripts/check-boundaries.ts`                                   |
-| `bun run build`              | `bun build --compile apps/cli/src/main.ts --outfile dist/morse.exe` |
-| `bun run burndown`           | `bun scripts/check-burndown.ts`                                     |
-| `bun run check`              | `bun check && bun run check:scripts`                                |
-| `bun run check:scripts`      | `bunx tsc -p tsconfig.scripts.json`                                 |
-| `bun run cycles`             | `bun scripts/check-cycles.ts`                                       |
-| `bun run deadcode`           | `bun scripts/check-deadcode.ts`                                     |
-| `bun run dev`                | `bun run apps/cli/src/main.ts --watch`                              |
-| `bun run diff-size`          | `bun scripts/check-diff-size.ts`                                    |
-| `bun run docs:check`         | `bun scripts/generate.ts --check && bun test scripts/docs.test.ts`  |
-| `bun run docs:generate`      | `bun scripts/generate.ts`                                           |
-| `bun run dup`                | `jscpd`                                                             |
-| `bun run eval:full`          | `bun evals/runner.ts`                                               |
-| `bun run eval:smoke`         | `bun evals/runner.ts --smoke`                                       |
-| `bun run fmt`                | `bun fmt --no-script`                                               |
-| `bun run fmt:check`          | `bun fmt --no-script --check apps packages scripts evals`           |
-| `bun run hooks`              | `bun scripts/check-hooks.ts`                                        |
-| `bun run hygiene`            | `bun scripts/check-hygiene.ts`                                      |
-| `bun run lint`               | `bun scripts/check-lint.ts`                                         |
-| `bun run modules`            | `bun scripts/check-modules.ts`                                      |
-| `bun run new-module`         | `bun scripts/new-module.ts`                                         |
-| `bun run secrets`            | `bun scripts/check-secrets.ts`                                      |
-| `bun run server`             | `bun run apps/server/src/main.ts`                                   |
-| `bun run setup`              | `bun install && lefthook install`                                   |
-| `bun run size`               | `bun scripts/check-size.ts --all`                                   |
-| `bun run stack:verify`       | `bun run scripts/verify-stack.ts`                                   |
-| `bun run static`             | `bun scripts/check-static.ts`                                       |
-| `bun run test`               | `bun test --timeout 20000`                                          |
-| `bun run test-accompaniment` | `bun scripts/check-test-accompaniment.ts`                           |
-| `bun run verify-connect`     | `bun scripts/verify-connect.ts`                                     |
+| Script | Command |
+| ------ | ------- |
+| `bun run api` | `bun scripts/check-api-snapshot.ts` |
+| `bun run boundaries` | `bun scripts/check-boundaries.ts` |
+| `bun run burndown` | `bun scripts/check-burndown.ts` |
+| `bun run check` | `bun check && bun run check:scripts` |
+| `bun run check:scripts` | `bunx tsc -p tsconfig.scripts.json` |
+| `bun run cycles` | `bun scripts/check-cycles.ts` |
+| `bun run deadcode` | `bun scripts/check-deadcode.ts` |
+| `bun run diff-size` | `bun scripts/check-diff-size.ts` |
+| `bun run docs:check` | `bun scripts/generate.ts --check && bun test scripts/docs.test.ts` |
+| `bun run docs:generate` | `bun scripts/generate.ts` |
+| `bun run dup` | `jscpd` |
+| `bun run eval:full` | `bun evals/runner.ts` |
+| `bun run eval:smoke` | `bun evals/runner.ts --smoke` |
+| `bun run fmt` | `bun fmt --no-script` |
+| `bun run fmt:check` | `bun fmt --no-script --check packages scripts evals` |
+| `bun run hooks` | `bun scripts/check-hooks.ts` |
+| `bun run hygiene` | `bun scripts/check-hygiene.ts` |
+| `bun run lint` | `bun scripts/check-lint.ts` |
+| `bun run modules` | `bun scripts/check-modules.ts` |
+| `bun run new-module` | `bun scripts/new-module.ts` |
+| `bun run secrets` | `bun scripts/check-secrets.ts` |
+| `bun run setup` | `bun install && lefthook install` |
+| `bun run size` | `bun scripts/check-size.ts --all` |
+| `bun run stack:verify` | `bun run scripts/verify-stack.ts` |
+| `bun run static` | `bun scripts/check-static.ts` |
+| `bun run test` | `bun test --timeout 20000` |
+| `bun run test-accompaniment` | `bun scripts/check-test-accompaniment.ts` |

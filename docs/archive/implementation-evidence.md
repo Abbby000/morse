@@ -79,7 +79,7 @@ CLI:
 | `apps/cli/src/resume.ts`                           | `ResumeError`, `Recording`, `readRecording`, `parseRecording`, `readCall`, `readResult`                                                |
 | `apps/cli/src/doctor.ts`                           | `Check`, `DoctorReport`, `DoctorOptions`, `runDoctor`, `failedChecks`, `reportExitCode`, `formatReport`, `readFont`                    |
 | `apps/cli/src/hot.ts`                              | `APPLY`, `startCliHotReload`, `installModule`, `reloadModule`                                                                          |
-| `apps/cli/src/font.ts`                             | TTF font parser used by `scripts/check-font.ts`                                                                                        |
+| `apps/cli/src/font.ts`                             | TTF font parser used by `check-font.ts (removed)`                                                                                        |
 | `apps/cli/src/tui/app.ts`                          | Re-exports `startTui` and `StartTuiOptions` from `shell`                                                                               |
 | `apps/cli/src/tui/shell.tsx`                       | `InkTuiOptions`, `startInkTui`, `MorseTui`, `run`, `askApproval`, `choose`                                                             |
 | `apps/cli/src/tui/state.ts`                        | `TuiConfig`, `initialState`, `reduce`, `settle`, `notice`, `setComposer`, `statusLine`, `settleItems`                                  |
@@ -159,13 +159,13 @@ The earlier misleading `approval.test.ts` title is fixed. The test now asserts t
 
 | Script                        | Behaviour                                                                                                                                      | Wiring                                  |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `scripts/verify-auth.ts`      | Real token acquisition, catalog fetch, prints presence, model fields, default model, context budget, and an instruction preview. No assertions | Documented in README                    |
-| `scripts/verify-turn.ts`      | One live streamed turn, prints text, calls, continuation, and usage                                                                            | Manual; not in `package.json` or README |
-| `scripts/verify-tool-call.ts` | Two live turns with a fake `list_files` tool; exits 0 with "cannot be proved this run" if no call occurs                                       | Manual; undocumented                    |
-| `scripts/verify-reasoning.ts` | One high-effort turn; dumps continuation item types and compares `encodeHistory` variants                                                      | Manual; undocumented                    |
+| `verify-auth.ts (removed)`      | Real token acquisition, catalog fetch, prints presence, model fields, default model, context budget, and an instruction preview. No assertions | Documented in README                    |
+| `verify-turn.ts (removed)`      | One live streamed turn, prints text, calls, continuation, and usage                                                                            | Manual; not in `package.json` or README |
+| `verify-tool-call.ts (removed)` | Two live turns with a fake `list_files` tool; exits 0 with "cannot be proved this run" if no call occurs                                       | Manual; undocumented                    |
+| `verify-reasoning.ts (removed)` | One high-effort turn; dumps continuation item types and compares `encodeHistory` variants                                                      | Manual; undocumented                    |
 | `scripts/check-size.ts`       | Fails on staged source files over 50 KB                                                                                                        | `lefthook.yml` pre-commit               |
 | `scripts/check-boundaries.ts` | Fails when a package imports outside its allowed layer                                                                                         | `lefthook.yml` and CI                   |
-| `scripts/check-font.ts`       | Parses TTF `name` and `cmap`; checks every glyph in `GLYPHS` from `@morse/ui`                                                                  | README Font section                     |
+| `check-font.ts (removed)`       | Parses TTF `name` and `cmap`; checks every glyph in `GLYPHS` from `@morse/ui`                                                                  | README Font section                     |
 
 ## Documentation drift
 

@@ -8,7 +8,7 @@ found, and records the evidence for both states.
 No artifact in the repository defines the 3.2/10 figure. I treated it as a UX
 score for the Ink interface and made the measurement reproducible:
 
-- `scripts/verify-interface.ts` drives the real `MorseTui` component in a fake
+- `verify-interface.ts (removed)` drives the real `MorseTui` component in a fake
   TTY, replays Ink's raw ANSI output onto an 80x24 grid, and checks properties a
   person can see: ordering, duplication, live progress, the run summary, block
   indentation, narrow-width fit, approval choices, error recovery, and help
@@ -16,7 +16,7 @@ score for the Ink interface and made the measurement reproducible:
 - The screen model is `apps/cli/src/tui/screen.ts`. Ink writes diffs, not
   full frames, so replaying those diffs is what makes a full-screen assertion
   possible.
-- Run it with `bun scripts/verify-interface.ts --screens`. Exit code is 0 only
+- Run it with `bun verify-interface.ts (removed) --screens`. Exit code is 0 only
   when every check passes.
 
 Before the change, 4 of 10 checks passed.
@@ -175,7 +175,7 @@ All run from the repository root after the change:
 | `bun run boundaries`                  | `boundaries ok`, exit 0                              |
 | `bun run build`                       | bundle 836 modules, compile `dist/morse.exe`, exit 0 |
 | `bun apps/cli/src/tui/verify-tui.tsx` | 13 probes, exit 0                                    |
-| `bun scripts/verify-interface.ts`     | 10/10 checks, exit 0                                 |
+| `bun verify-interface.ts (removed)`     | 10/10 checks, exit 0                                 |
 
 ## Limits
 

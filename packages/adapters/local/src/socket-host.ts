@@ -1,5 +1,5 @@
 import { connect } from "node:net";
-import { createSocketEndpoint, type SocketStream } from "@morse/client";
+import { createSocketEndpoint, type SocketStream } from "./socket-endpoint";
 import {
   createKernelHost,
   type KernelHostDeps,

@@ -79,7 +79,7 @@ Each item names why it matters, the files, the proof, and what blocks it.
 10. **Terminal-restore guarantee (B-14).** Route the TUI SIGINT through the
     termination funnel, add crash handlers, and get a real PTY test for SIGTERM
     and Ctrl+D restoration. Files: `apps/cli/src/tui/shell/signals.ts`,
-    `main.ts`, `scripts/verify-pty-exit.ts`. Proof: the PTY probe has no restore
+    `main.ts`, `verify-pty-exit.ts (removed)`. Proof: the PTY probe has no restore
     SKIP for the cases it can drive, and every graceful exit restores modes.
     Blocked while the TUI files are another session's.
 

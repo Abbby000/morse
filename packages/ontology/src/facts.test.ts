@@ -232,3 +232,12 @@ test("without cwd a relative target stays relative and misses absolute receipts"
   const facts = factsForAction(world, action("edit", { path: "src/a.ts" }));
   expect(facts.has("fresh-read-receipt:src/a.ts")).toBe(false);
 });
+
+test("stale receipt emits stale-read-receipt and not fresh-read-receipt", () => {
+  const world = createWorldModel();
+  world.recordRead("src/a.ts", "hash-1");
+  world.observeFile("src/a.ts", "hash-2");
+  const facts = factsForAction(world, action("edit", { path: "src/a.ts" }));
+  expect(facts.has("stale-read-receipt:src/a.ts")).toBe(true);
+  expect(facts.has("fresh-read-receipt:src/a.ts")).toBe(false);
+});

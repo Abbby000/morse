@@ -7,7 +7,6 @@
   },
   "dependencies": {
     "@morse/adapters-local": "workspace:*",
-    "@morse/client": "workspace:*",
     "@morse/core": "workspace:*",
     "@morse/protocol": "workspace:*"
   },

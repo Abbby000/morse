@@ -1,5 +1,16 @@
 export { entityId, fileEntityId, normalizePath, type EntityId } from "./ids";
 export {
+  checkpointEntity,
+  claimEntity,
+  commandRunEntity,
+  evidenceEntity,
+  fileEntity,
+  goalEntity,
+  planStepEntity,
+  readReceiptEntity,
+  type PlanStepState,
+} from "./entities";
+export {
   canActAsInstruction,
   TRUST_LABELS,
   type Entity,

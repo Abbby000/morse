@@ -143,7 +143,7 @@ All D-01/D-02 fields below go on these event records.
 - Many test fixtures construct `{ type: "usage", usage: {...} }` literals
   with no extra fields (for example
   `apps/cli/src/tui/state/state.test.ts:249`,
-  `apps/cli/src/render.test.ts:64`, `scripts/verify-interface.ts:58`). If new
+  `apps/cli/src/render.test.ts:64`, `verify-interface.ts (removed):58`). If new
   fields were required on the event type, every one of those fixtures breaks
   and the slice blows its file budget. New fields must be optional in the
   type, and always set by the journal in practice.

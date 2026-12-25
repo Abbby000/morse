@@ -1,10 +1,13 @@
 import {
+  CODE_WORKSPACE_PACK,
+  factsForAction as ontologyFactsForAction,
   targetPathsOf,
   type ConstraintPack,
   type OntologyPack,
   type PackConstraint,
   type PackConstraintKind,
   type PackConstraintPolicy,
+  type WorldModel,
 } from "@morse/ontology";
 import type { ExecutionAction, PolicyDecision } from "../protocols";
 import type {
@@ -167,6 +170,7 @@ function constraintFromUnknown(
     policy: record["policy"] === "allow" ? "allow" : "deny",
     capability: text("capability"),
     requires: text("requires"),
+    when: text("when"),
     annotation: text("annotation"),
   };
   return constraint;
@@ -248,9 +252,16 @@ function missingTemplateFact(
   template: string,
   facts: ReadonlySet<string>,
   targetPaths: readonly string[],
+  whenTemplate?: string,
 ): string | undefined {
-  if (targetPaths.length === 0) return template;
+  if (targetPaths.length === 0) {
+    return whenTemplate === undefined ? template : undefined;
+  }
   for (const path of targetPaths) {
+    if (whenTemplate !== undefined) {
+      const condition = whenTemplate.split("{path}").join(path);
+      if (!facts.has(condition)) continue;
+    }
     const concrete = template.split("{path}").join(path);
     if (!facts.has(concrete)) return concrete;
   }
@@ -263,12 +274,20 @@ function evaluateRequires(
   context: EvaluationContext,
 ): { readonly satisfied: boolean; readonly missing: string } {
   const needed = constraint.requires ?? constraint.annotation ?? ANNOTATED;
+  if (
+    constraint.when !== undefined &&
+    !constraint.when.includes("{path}") &&
+    !facts.has(constraint.when)
+  ) {
+    return { satisfied: true, missing: needed };
+  }
   const template = constraint.requires;
   if (template !== undefined && template.includes("{path}")) {
     const firstMissing = missingTemplateFact(
       template,
       facts,
       context.targetPaths,
+      constraint.when,
     );
     return {
       satisfied: firstMissing === undefined,
@@ -471,4 +490,31 @@ export function constraintPep(
       return base.evaluate(input);
     },
   };
+}
+
+/**
+ * Convenience composition for hosts and the SDK: wraps a base allowing PEP
+ * (or a caller-supplied base) with the ontology pack constraints fed by the
+ * shared `WorldModel` instance. Pass the same `worldModel` into `Deps`.
+ */
+export function createOntologyPep(
+  worldModel: WorldModel,
+  options?: {
+    readonly base?: PolicyEnforcementPoint;
+    readonly packs?: readonly OntologyPack[];
+    readonly requireAnnotation?: boolean;
+  },
+): PolicyEnforcementPoint {
+  const base: PolicyEnforcementPoint = options?.base ?? {
+    evaluate: (input) => ({
+      actionId: input.action.id,
+      capability: input.action.capability,
+      decision: { allow: true, mode: input.mode, reason: "base allows" },
+    }),
+  };
+  return constraintPep(base, options?.packs ?? [CODE_WORKSPACE_PACK], {
+    requireAnnotation: options?.requireAnnotation ?? false,
+    factsForAction: (action, input) =>
+      ontologyFactsForAction(worldModel, action, input.cwd),
+  });
 }

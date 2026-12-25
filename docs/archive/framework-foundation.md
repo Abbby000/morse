@@ -195,7 +195,7 @@ Stage 10, using the agent on real work, waits until every dogfooding gate holds:
 | Eval smoke stable for five consecutive runs | REQ-095     | H-08 runner, five-run invocation           |
 | Long-session context test passes            | REQ-096     | D-05, B-13                                 |
 | A full session replays identically          | REQ-097     | C-07                                       |
-| No open P0 or P1 interface findings         | REQ-098     | B-14 and `bun scripts/verify-interface.ts` |
+| No open P0 or P1 interface findings         | REQ-098     | B-14 and `bun verify-interface.ts (removed)` |
 
 ## Path 6. Plan only
 

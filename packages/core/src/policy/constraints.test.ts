@@ -482,4 +482,48 @@ describe("policy constraints module", () => {
     const base = allowingBase({ count: 0 });
     expect(publicConstraintPep(base, [])).toBe(base);
   });
+
+  test("conditional when guard requires fact only for matching targets", () => {
+    const pack = packWith(
+      ["write"],
+      [
+        {
+          name: "write-needs-fresh-receipt",
+          kind: "requires",
+          policy: "deny",
+          capability: "write",
+          when: "file:{path}",
+          requires: "fresh-read-receipt:{path}",
+        },
+      ],
+    );
+    const newFile = publicEvaluateConstraints(
+      pack,
+      action("write", { files: [{ path: "src/new.ts", content: "hi" }] }),
+      { facts: [] },
+    );
+    expect(newFile.decision.allow).toBe(true);
+
+    const existingWithoutReceipt = publicEvaluateConstraints(
+      pack,
+      action("write", { files: [{ path: "src/old.ts", content: "hi" }] }),
+      { facts: ["file:src/old.ts"] },
+    );
+    expect(existingWithoutReceipt.decision.allow).toBe(false);
+    expect(existingWithoutReceipt.decision.reason).toContain(
+      "fresh-read-receipt:src/old.ts",
+    );
+
+    const mixedWithFresh = publicEvaluateConstraints(
+      pack,
+      action("write", {
+        files: [
+          { path: "src/new.ts", content: "a" },
+          { path: "src/old.ts", content: "b" },
+        ],
+      }),
+      { facts: ["file:src/old.ts", "fresh-read-receipt:src/old.ts"] },
+    );
+    expect(mixedWithFresh.decision.allow).toBe(true);
+  });
 });

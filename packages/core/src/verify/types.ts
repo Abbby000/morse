@@ -1,4 +1,4 @@
-import type { Provenance, TrustLabel } from "../ontology/types";
+import type { Provenance, TrustLabel } from "@morse/ontology";
 
 export type ClaimStatus = "supported" | "unsupported" | "refuted" | "stale";
 

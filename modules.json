@@ -41,6 +41,7 @@
       "directory": "packages/ontology/src",
       "files": [
         "ids.ts",
+        "entities.ts",
         "types.ts",
         "world-model.ts",
         "projection.ts",
@@ -144,63 +145,10 @@
       "rule": "Core owns the built in tools and the tool registry entry point."
     },
     {
-      "directory": "packages/connect/src/model-adapter",
-      "files": ["types.ts", "adapter.ts", "index.ts"],
-      "rule": "Connect wraps its protocol adapters in one ModelProvider."
-    },
-    {
-      "directory": "packages/connect/src/protocols",
-      "files": [
-        "anthropic.ts",
-        "gemini.ts",
-        "openai.ts",
-        "transport.ts",
-        "types.ts",
-        "index.ts"
-      ],
-      "rule": "Connect owns the remote provider wire formats. The model adapter wraps them in one ModelProvider."
-    },
-    {
-      "directory": "packages/connect/src/store",
-      "files": [
-        "database.ts",
-        "mappers.ts",
-        "migrations.ts",
-        "schema.ts",
-        "index.ts"
-      ],
-      "rule": "Connect owns connection persistence. Schema, database, and mappers stay behind the store index."
-    },
-    {
-      "directory": "packages/ui/src/markdown",
-      "files": [
-        "block.ts",
-        "emphasis.ts",
-        "index.ts",
-        "inline.ts",
-        "lexical.ts",
-        "links.ts",
-        "references.ts",
-        "types.ts"
-      ],
-      "rule": "UI owns markdown parsing into renderer neutral blocks and spans."
-    },
-    {
-      "directory": "packages/ui/src/tools",
-      "files": [
-        "details.ts",
-        "groups.ts",
-        "specs.ts",
-        "summary.ts",
-        "types.ts",
-        "index.ts"
-      ],
-      "rule": "UI owns tool call presentation data. Hosts render it."
-    },
-    {
       "directory": "packages/protocol/src",
       "files": [
         "async-tool.ts",
+        "endpoint.ts",
         "errors.ts",
         "execution.ts",
         "handshake.ts",
@@ -209,22 +157,7 @@
         "socket-frames.ts",
         "index.ts"
       ],
-      "rule": "Protocol owns the wire contract schemas, handshake, and protocol errors. It imports zod only."
-    },
-    {
-      "directory": "packages/client/src",
-      "files": ["contract.ts", "endpoint.ts", "index.ts"],
-      "rule": "Client owns the endpoint contract and the client factory every surface renders against."
-    },
-    {
-      "directory": "packages/client/src/state",
-      "files": ["reducer.ts", "selectors.ts", "store.ts"],
-      "rule": "Client folds session events into client state. Reducer, selectors, and store stay behind the client contract."
-    },
-    {
-      "directory": "packages/client/src/transports",
-      "files": ["embed.ts", "http.ts", "socket.ts", "ws.ts"],
-      "rule": "Client owns transports to a host endpoint. Embed runs in process, socket carries NDJSON frames, and HTTP plus SSE serves browser surfaces."
+      "rule": "Protocol owns the wire contract schemas, endpoint contract, handshake, and protocol errors. It imports zod only."
     },
     {
       "directory": "packages/sdk/src",
@@ -232,6 +165,7 @@
         "agent.ts",
         "endpoint.ts",
         "hosts.ts",
+        "http-endpoint.ts",
         "session.ts",
         "index.ts"
       ],

@@ -32,14 +32,14 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 ## Interface gate slice evidence
 
 - Screen probe `.agents/work/probes/tui-doubled-blanks.ts` showed no doubled blank rows; the gate failed on a stale `"Read 1 file"` tool-line assertion. Updated to assert the rendered `{read apps/cli/src/args.ts}` line.
-- `bun scripts/verify-interface.ts` ? `interface score: 10/10`, exit 0 (was 9/10).
-- `scripts/verify-interface.ts` also carried two pre-existing WIP edits adapting composer detection to the "----" rule; they are included because they are required for the same gate to work.
+- `bun verify-interface.ts (removed)` ? `interface score: 10/10`, exit 0 (was 9/10).
+- `verify-interface.ts (removed)` also carried two pre-existing WIP edits adapting composer detection to the "----" rule; they are included because they are required for the same gate to work.
 
 ## Safety keys slice evidence
 
 - `apps/cli/src/tui/input/index.ts`: Escape now interrupts an active run; Ctrl+D exits from an empty idle composer and still deletes forward while editing.
 - `apps/cli/src/tui/input/input.test.ts`: 2 new tests cover both behaviors; focused run 38 pass, 0 fail.
-- `bun scripts/verify-interface.ts` ? 10/10, exit 0 after the change.
+- `bun verify-interface.ts (removed)` ? 10/10, exit 0 after the change.
 
 ## Scripted provider slice evidence
 
@@ -114,7 +114,7 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - Root cause: `packages/ui/src/glyphs.ts` drew 9 code points that Geist Mono does not contain (5 spinner frames plus prompt, done, failed, active). The font gate is a setup check, not a commit gate, and the doctor reported the missing glyphs as tofu boxes.
 - Fix: replaced only the missing glyphs with single-cell characters read from the font's own cmap, so the renderer draws characters the bundled font actually has. `SPINNER_FRAMES` now `["*", "◊", "◌", "╱", "╲"]`; prompt `›`, done `•`, failed `×`, active `»`. The `GLYPHS` registry codes were updated to match, so the check measures what is drawn rather than a trimmed list.
 - Tests: no drawn glyph hardcoded in test assertions. `apps/cli/src/tui/tui.test.tsx` and `apps/cli/src/tui/verify-tui.tsx` now reference `GLYPH.prompt` instead of the old literal, so a font-driven glyph change cannot silently desynchronize the assertions.
-- `bun scripts/check-font.ts` → `Every glyph the renderer draws is present`, `FONT_EXIT=0` (was 9 missing, exit 1).
+- `bun check-font.ts (removed)` → `Every glyph the renderer draws is present`, `FONT_EXIT=0` (was 9 missing, exit 1).
 - Focused `bun test packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx apps/cli/src/tui/tui.test.tsx` → 63 pass, 0 fail.
 - Full `bun test` → 816 pass, 0 fail across 117 files, `TEST_EXIT=0`; `bun run check` → no type errors in 325 files, `CHECK_EXIT=0`; `bun run docs:check` → generated files ok, 3 pass, `DOCS_EXIT=0`.
 
@@ -123,7 +123,7 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - Root cause: tracker row only said "not in command catalog"; a prior stash added catalog entries without wiring, which would have advertised commands that answer "unknown command". Rejected that as a stub.
 - `/resume <file>` now emits a `resume` effect; `use-effects.ts` reads the recording with `readRecording` and calls `agent.resume(recording.items)`, reporting the item count and any dropped calls or unknown types, matching the REPL's behavior. No file shows usage instead of a broken effect.
 - `/compact` reports `statusView(state, "context")` plus the fact that compaction is automatic at the model limit. The kernel has no manual compact API, so the command is honest rather than a silent no-op.
-- `scripts/verify-interface.ts` had hardcoded the old spinner and prompt glyphs; it now imports `GLYPH` and `SPINNER_FRAMES`, so the gate tracks the renderer instead of stale characters. Interface score 10/10, `IFACE_EXIT=0` (was 7/10 after the font slice until this fix).
+- `verify-interface.ts (removed)` had hardcoded the old spinner and prompt glyphs; it now imports `GLYPH` and `SPINNER_FRAMES`, so the gate tracks the renderer instead of stale characters. Interface score 10/10, `IFACE_EXIT=0` (was 7/10 after the font slice until this fix).
 - `input.test.ts` filtered `/co` expecting one match; with `/compact` added it matches two. Updated the prefix to `/conn`, preserving the single-match arrow-key assertion.
 - `commands.test.ts`: 3 new tests (compact report, resume usage, resume effect). Focused run 10 pass, 0 fail.
 - Full `bun test` → 842 pass, 0 fail across 122 files, `TEST_EXIT=0`; `bun run check` → no type errors in 332 files; `bun run docs:check` → generated files ok, 3 pass.
@@ -141,7 +141,7 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 - `toolHeading` in `packages/ui/src/tools/details.ts` now follows the call phase: running calls read present tense (running git status / reading a.ts / editing a.ts / writing a.ts / searching pattern) and settled calls keep the past tense (ran / read / edit / write / search), matching the run headline tense rule and grok-build's tense-aware tool verbs.
 - `packages/ui/src/tools.test.ts`: 2 new tests assert a running execute reads present tense and a running read reads present tense while staying muted; focused run 32 pass, 0 fail.
 - `apps/cli/src/tui/tui.test.tsx` and `apps/cli/src/tui/live-grouping.test.tsx`: assertions updated from `{read a.ts}` / `{ran ls}` to `{reading a.ts}` / `{running ls}` because those flows never emit tool_result and the call is legitimately still running; focused run across the 3 files 75 pass, 0 fail.
-- Full `bun run test` -> 848 pass, 0 fail (FULL_TEST=0). `bun run check` -> no type errors in 335 files. `bun scripts/verify-interface.ts` -> 10/10. `bun fmt --no-script --check` -> clean.
+- Full `bun run test` -> 848 pass, 0 fail (FULL_TEST=0). `bun run check` -> no type errors in 335 files. `bun verify-interface.ts (removed)` -> 10/10. `bun fmt --no-script --check` -> clean.
 
 ## Grok context bar slice
 
@@ -161,14 +161,14 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 
 - `packages/ui/src/progress-bar.ts` copies grok `progress_bar.rs`: eighth-block partial cells, fill rounded to whole eighths over `width * 8`, value clamped to 0..1. `progressBarCells` returns per-cell kinds for styled drawing and `progressBarText` joins them.
 - `contextBarHoverText` in `context-bar.ts` is grok's hover form: bar plus one space plus `fmtPct5`, at exactly the default label width.
-- The seven eighth glyphs join the registry. `bun scripts/check-font.ts` -> every glyph present, exit 0.
+- The seven eighth glyphs join the registry. `bun check-font.ts (removed)` -> every glyph present, exit 0.
 - Evidence: focused `bun test packages/ui/src/progress-bar.test.ts packages/ui/src/context-bar.test.ts packages/ui/src/glyphs.test.ts` -> 21 pass, 0 fail. Commit `a690d5b` with all 8 lefhook gates green, 887 pass (one prior attempt hit two load-flake timeouts in `connect.test.tsx` and passed on retry).
 
 ## Grok table box slice
 
 - `TableView` draws grok's BOX table (`MD\parse.rs` `format_table` with `TableBorders::BOX`): top, header separator, row separators, and bottom borders from `┌┬┐├┼┤└┴┘`, one space of padding per cell side, borders in the border role.
 - `fitColumnWidths` now budgets box overhead: column widths plus three cells per column plus the closing border.
-- The ten box glyphs join the registry. `bun scripts/check-font.ts` -> every glyph present.
+- The ten box glyphs join the registry. `bun check-font.ts (removed)` -> every glyph present.
 - Evidence: focused `bun test apps/cli/src/tui/components/markdown.test.tsx apps/cli/src/tui/components/table-width.test.ts packages/ui/src/glyphs.test.ts` -> 27 pass, 0 fail. Commit `421ca51` with all 8 lefhook gates green, 888 pass.
 
 ## Grok branch in the status line slice (IF-06)
@@ -182,14 +182,14 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 
 - `formatTurnTokens` in `packages/ui/src/format.ts` copies grok `format_tokens_short`: two decimals under 10K, one under 100K, whole thousands under a million, then two decimals in millions under 10M and one above.
 - `PhaseIndicator` draws grok's layout: spinner and label at the left, and at the right the elapsed turn timer plus the token arrow and short count when tokens are present. The old parenthesized `(tokens · elapsed)` suffix is gone.
-- The token arrow is grok's legacy `↓` U+2193 because the bundled Geist Mono lacks `⇣` U+21E3. `bun scripts/check-font.ts` -> every glyph present, exit 0.
+- The token arrow is grok's legacy `↓` U+2193 because the bundled Geist Mono lacks `⇣` U+21E3. `bun check-font.ts (removed)` -> every glyph present, exit 0.
 - Evidence: focused `bun test packages/ui/src/format.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/components/glyphs.test.tsx apps/cli/src/tui/components/improvements.test.tsx` -> 45 pass, 0 fail. Commit `b11f440` with all 8 lefhook gates green, 894 pass.
 
 ## Grok verb group headline slice
 
 - `verbGroupHeader` and `verbGroupHeaderText` in `packages/ui/src/tools/groups.ts` copy grok `verb_group.rs`: buckets in first-appearance order, each segment `{verb} {count} {noun}`, any running call flips every bucket to present tense, and failures append ` · N failed`.
 - `QuietHeadline` draws the grok diamond prefix, colored danger on failure, accent while running, and faint when settled. The failed suffix draws in the danger role.
-- The prefix glyph is the lozenge `◊` because Geist Mono has no diamond: `◈`, `♦`, and `◆` all fail `bun scripts/check-font.ts`, which passes with the lozenge.
+- The prefix glyph is the lozenge `◊` because Geist Mono has no diamond: `◈`, `♦`, and `◆` all fail `bun check-font.ts (removed)`, which passes with the lozenge.
 - Evidence: focused `bun test packages/ui/src/tools.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/live-grouping.test.tsx` -> 52 pass, 0 fail. Commit `400926f` with all 8 lefhook gates green, 895 pass.
 
 ## Shortcuts bar slice
@@ -202,7 +202,7 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 
 - `packages/ui/src/todo.ts` holds the pure model: a show-done filter, empty-state messages that count done and cancelled items, and a height clamped to ten rows and fifteen percent of the view.
 - `TodoPane` draws one icon row per visible item with per-status colors. No core todo events exist yet, so the pane is not wired into the shell. It is ready for that feed.
-- Three of the four status icons are font fallbacks because the bundled Geist Mono lacks the square, check, and ballot glyphs. The circle, triangle, root sign, and multiplication sign pass `bun scripts/check-font.ts` with every glyph present.
+- Three of the four status icons are font fallbacks because the bundled Geist Mono lacks the square, check, and ballot glyphs. The circle, triangle, root sign, and multiplication sign pass `bun check-font.ts (removed)` with every glyph present.
 - Evidence: focused `bun test packages/ui/src/todo.test.ts apps/cli/src/tui/components/todo-pane.test.tsx` -> 5 pass, 0 fail. Commit `6103a03` with all 8 lefhook gates green, 907 pass.
 
 ## Credit bar slice
@@ -220,21 +220,21 @@ Owner directive: every piece of code that needs testing must be accounted for. T
 
 - `packages/ui/src/timeline.ts` holds the pure geometry: eligibility at sixty columns and two turns, a tick window that slides to keep the active turn visible, tail pinning at the bottom, and the chevron stack centered in the available height.
 - `TimelineRail` draws the chevrons and ticks in the sidebar at the content edge. It reads the completed turn count and the viewport offset from state. The component only draws.
-- The chevrons use the filled triangle fallbacks because the bundled Geist Mono lacks the outline triangles. `bun scripts/check-font.ts` passes with every glyph present.
+- The chevrons use the filled triangle fallbacks because the bundled Geist Mono lacks the outline triangles. `bun check-font.ts (removed)` passes with every glyph present.
 - Evidence: focused `bun test packages/ui/src/timeline.test.ts packages/ui/src/glyphs.test.ts apps/cli/src/tui/layout-alignment.test.tsx apps/cli/src/tui/terminal/sidebar-width.test.ts` -> 18 pass, 0 fail.
 
 ## Tool entry rail slice
 
 - Every row of a tool call draws a heavy vertical rail in the phase color before the heading dot, the detail lines, the diff row, and the hidden-lines notice. The rail is static for now, colored by phase.
-- The interface audit patterns updated to the current elapsed and context label layouts. `bun scripts/verify-interface.ts` -> 10/10. `bun scripts/check-font.ts` passes with the rail glyph present.
+- The interface audit patterns updated to the current elapsed and context label layouts. `bun verify-interface.ts (removed)` -> 10/10. `bun check-font.ts (removed)` passes with the rail glyph present.
 - Evidence: focused `bun test apps/cli/src/tui/components` plus the glyph registry -> 64 pass, 0 fail.
 
 ## Running rail wave slice
 
 - A running tool call animates its rail with a traveling shade wave, one shade step per frame and per row. Settled calls keep the solid phase color.
-- Evidence: focused `bun test apps/cli/src/tui/visual-polish.test.tsx apps/cli/src/tui/components` -> 64 pass, 0 fail. `bun scripts/verify-interface.ts` -> 10/10. Commit `ec66004` with all 8 lefhook gates green, 979 pass.
+- Evidence: focused `bun test apps/cli/src/tui/visual-polish.test.tsx apps/cli/src/tui/components` -> 64 pass, 0 fail. `bun verify-interface.ts (removed)` -> 10/10. Commit `ec66004` with all 8 lefhook gates green, 979 pass.
 
 ## Approval heading slice
 
 - The approval prompt heading reads as a plain allow question instead of a warning banner. The command, choices, and hint stay unchanged.
-- Evidence: focused `bun test apps/cli/src/tui/approval.test.ts apps/cli/src/tui/logo.test.ts apps/cli/src/tui/components` -> 63 pass, 0 fail. `bun scripts/verify-interface.ts` -> 10/10.
+- Evidence: focused `bun test apps/cli/src/tui/approval.test.ts apps/cli/src/tui/logo.test.ts apps/cli/src/tui/components` -> 63 pass, 0 fail. `bun verify-interface.ts (removed)` -> 10/10.

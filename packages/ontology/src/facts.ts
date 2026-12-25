@@ -142,8 +142,10 @@ export function factsForAction(
   for (const path of targetPathsOf(action, cwd)) {
     if (world.resolveFile(path) !== undefined) facts.add(`file:${path}`);
     const receipt = world.receiptFor(path);
-    if (receipt !== undefined && world.isReceiptStale(receipt.id) === false) {
-      facts.add(`fresh-read-receipt:${path}`);
+    if (receipt !== undefined) {
+      const stale = world.isReceiptStale(receipt.id);
+      if (stale === false) facts.add(`fresh-read-receipt:${path}`);
+      if (stale === true) facts.add(`stale-read-receipt:${path}`);
     }
     if (guarded.has(path)) facts.add(`checkpoint:${path}`);
   }

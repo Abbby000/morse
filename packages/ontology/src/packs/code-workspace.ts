@@ -7,9 +7,8 @@ import { CORE_PACK, type ConstraintPack } from "./core";
 export const CODE_WORKSPACE_PACK: ConstraintPack = {
   name: "code-workspace",
   extends: CORE_PACK.name,
-  // A write rule needs a conditional fact: a fresh receipt only when
-  // the target file already exists. The engine has no conditional
-  // fact kind yet, so the write precondition stays prose for now and
+  // Typed constraints are mechanically evaluated. `write` only requires a
+  // fresh receipt when the target already has a File entity in memory, so
   // creating a new file is never blocked by a missing receipt.
   constraints: [
     {
@@ -17,6 +16,14 @@ export const CODE_WORKSPACE_PACK: ConstraintPack = {
       kind: "requires",
       policy: "deny",
       capability: "edit",
+      requires: "fresh-read-receipt:{path}",
+    },
+    {
+      name: "write-needs-fresh-receipt",
+      kind: "requires",
+      policy: "deny",
+      capability: "write",
+      when: "file:{path}",
       requires: "fresh-read-receipt:{path}",
     },
   ],

@@ -4,7 +4,7 @@ Production terminal agents use the patterns in this file for rendering, icons, a
 The patterns are starting points for the morse TUI redesign.
 They are not a spec to copy.
 Check each pattern against the target terminal.
-Check each pattern against the font gate in `scripts/check-font.ts`.
+Check each pattern against the font gate in `check-font.ts (removed)`.
 
 Sources are public write-ups and package docs.
 Details drift as terminals and packages change.
